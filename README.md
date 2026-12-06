@@ -33,7 +33,13 @@ the acceptance runs pass.
 
 ```
 README.md
+AGENTS.md                     instructions for coding agents (CLAUDE.md imports it)
+openspec/                     specs (current behaviour) and changes (proposals, tasks); see docs/ai-workflow.md
+.agents/skills/               agent skills shared by Codex, OpenCode and Claude Code (.claude/skills links here)
+skills-lock.json              pinned sources of the installed third-party skills
+.github/workflows/            CI: scripts/validate.sh with every tool installed
 docs/
+  ai-workflow.md              how changes flow through agents: OpenSpec loop, review gates, skills
   implementation-plan.md      phases, acceptance criteria, idempotency check, post-MVP plan, [HW] register
   moonlight-qt-on-debian.md   upstream check: version, install source, Qt version, embedded/gpuslow
   first-test-m720q.md         step-by-step manual vertical test on the M720q (phase 1)
@@ -41,7 +47,7 @@ docs/
   acceptance-test-report.md   template for recording measurements
 scripts/
   build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
-  validate.sh                 local checks (lint, syntax, template rendering)
+  validate.sh                 local checks (lint, syntax, template rendering, agent setup, OpenSpec)
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
   site.yml                    base → hardware → moonlight → kiosk
@@ -114,9 +120,17 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 scripts/validate.sh
 ```
 
-Runs `bash -n`, shellcheck, yamllint, `ansible-inventory`, `ansible-playbook --syntax-check`, an offline
-render of all templates for the kms, kms+DRM and cage variants, and ansible-lint. Tools that are not
-installed are skipped with a message.
+Runs `bash -n`, shellcheck, yamllint, the agent setup check (`AGENTS.md`, skill links), `openspec validate`,
+`ansible-inventory`, `ansible-playbook --syntax-check`, an offline render of all templates for the kms,
+kms+DRM and cage variants, and ansible-lint. Tools that are not installed are skipped with a message;
+CI runs the same script with all of them installed.
+
+## Working with AI agents
+
+The repository is set up for any coding agent (Codex, Claude Code, OpenCode, others) without favouring
+one: shared instructions in [`AGENTS.md`](AGENTS.md), shared skills in `.agents/skills/`, and
+spec-driven changes with [OpenSpec](https://openspec.dev/) in `openspec/`. The flow, the human review
+gates and the skills are described in [`docs/ai-workflow.md`](docs/ai-workflow.md).
 
 ## Out of scope for the MVP
 
