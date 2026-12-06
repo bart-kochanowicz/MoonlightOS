@@ -36,7 +36,7 @@ compositor. Any other value SHALL be rejected. [LOCAL] (AC-HW-KMS-OR-CAGE)
 
 #### Scenario: Default session
 - **WHEN** no session type is configured
-- **THEN** the kiosk environment selects the EGLFS platform on the Intel iGPU's DRM device, and no compositor process runs
+- **THEN** the kiosk environment selects the EGLFS platform with a KMS configuration on the Intel iGPU's DRM device, and the launcher starts Moonlight directly, not under cage
 
 #### Scenario: Cage fallback
 - **WHEN** the session type is `cage`

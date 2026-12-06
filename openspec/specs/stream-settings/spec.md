@@ -1,12 +1,11 @@
-# Spec Delta
+# stream-settings Specification
 
 ## Purpose
-
 Defines which Moonlight stream settings provisioning controls (resolution, frame rate, codec, decoder,
 bitrate and the other kiosk-related options) and which ones it leaves to Moonlight, such as paired
 hosts.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Managed stream profile
 Provisioning SHALL set Moonlight's stream settings for the kiosk user to 3840x2160 at 60 FPS, HEVC,
@@ -18,9 +17,10 @@ the app grid when a stream ends instead of quitting the app on the host. [LOCAL]
 - **THEN** the kiosk user's `Moonlight.conf` has `width=3840`, `height=2160`, `fps=60`, `videocfg=2`, `videodec=1`, `hdr=false` and `quitAppAfter=false` in its `[General]` section
 
 ### Requirement: Provisional bitrate
-The stream bitrate SHALL default to 90 Mb/s and SHALL be configurable. It may be raised to at most
-150 Mb/s only after the bitrate ladder in the implementation plan passes at that step.
-[LOCAL] for the default, [HW] for raising it (AC-STREAM-*, HW-12)
+The stream bitrate SHALL default to 90 Mb/s and SHALL be configurable. A higher value, up to 150 Mb/s,
+is adopted only after the bitrate ladder in the implementation plan passes at that step; this is a
+process rule, and provisioning does not enforce it. [LOCAL] for the default, [HW] for raising it
+(AC-STREAM-*, HW-12)
 
 #### Scenario: Default bitrate
 - **WHEN** no bitrate is configured

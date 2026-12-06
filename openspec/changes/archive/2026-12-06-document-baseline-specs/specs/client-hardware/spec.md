@@ -25,8 +25,9 @@ The client SHALL drive the TV through the DisplayPort to HDMI adapter at 3840x21
 - **THEN** the adapter's DisplayPort connector reports `connected` and offers 3840x2160 at 60 Hz in `modetest`
 
 ### Requirement: Default audio goes to the TV
-The ALSA default device SHALL be the HDMI/DP PCM that carries audio to the TV, with no sound server
-in between. The PCM is configurable, because it depends on the connector the adapter uses. [LOCAL]
+The ALSA default device SHALL be the HDMI/DP PCM that carries audio to the TV, and provisioning SHALL
+NOT install a sound server. The PCM is configurable, because it depends on the connector the adapter
+uses. [LOCAL]
 for the configuration, [HW] for sound on the TV (AC-HW-AUDIO, HW-05, HW-07)
 
 #### Scenario: Configured PCM

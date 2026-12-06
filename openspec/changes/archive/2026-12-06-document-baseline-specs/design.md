@@ -61,6 +61,10 @@ lost:
 - AC-REPO-2 (no real addresses in the repository) is a manual `git grep`. `scripts/validate.sh` does
   not check it, so nothing enforces the rule in `AGENTS.md`. Candidate change: add the grep to
   `validate.sh`.
+- `roles/base` sets `kernel.printk = 3 4 1 3` with the comment "Only errors and worse reach the
+  console". A console log level of 3 prints only levels 0 to 2 (emergency, alert, critical), so
+  errors are hidden too. The quieter behaviour suits the kiosk; the comment should be fixed, and the
+  spec describes the real behaviour.
 - Some defaults are set twice, in the role and in `group_vars/moonlight_clients.yml`
   (`kiosk_moonlight_bitrate_kbps`, `hardware_alsa_hdmi_pcm`, `kiosk_session`, the EGLFS output). The
   group_vars values win. That works, but phase 1 values must be written to group_vars or host_vars,

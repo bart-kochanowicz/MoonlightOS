@@ -23,7 +23,8 @@ SHALL stay on unless the operator turns them off. [LOCAL] for the configuration,
 
 ### Requirement: Persistent journal and a quiet console
 The system journal SHALL survive reboots, so a failed kiosk start can be inspected over SSH later.
-Only kernel errors and worse SHALL reach the console the kiosk shares. [LOCAL]
+Only critical kernel messages and worse (console log level 3) SHALL reach the console the kiosk
+shares. [LOCAL]
 
 #### Scenario: Failure before a reboot
 - **WHEN** the kiosk fails, the client reboots, and the operator connects over SSH
