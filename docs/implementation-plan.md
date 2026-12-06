@@ -51,7 +51,7 @@ checklist, the report template, the Ansible base (4 roles), build and validation
 
 | ID | Criterion | How to check |
 | --- | --- | --- |
-| AC-REPO-1 | `scripts/validate.sh` passes: bash -n, shellcheck, yamllint, inventory parse, `ansible-playbook --syntax-check`, template rendering for kms/kms+DRM/cage, ansible-lint (production profile) | Run it |
+| AC-REPO-1 | `scripts/validate.sh` passes: bash -n and shellcheck on every shell script, yamllint, agent setup (`AGENTS.md`, skill links), address check (AC-REPO-2), `openspec validate --all --strict`, inventory parse, `ansible-playbook --syntax-check`, template rendering for kms/kms+DRM/cage, ansible-lint (production profile) | Run it; CI runs it on every PR and `main` must not merge without it |
 | AC-REPO-2 | No real addresses, users' secrets or keys in the repository | `scripts/validate.sh` (address check) fails on any IPv4 address outside the RFC 5737 documentation ranges (192.0.2.0/24, 198.51.100.0/24), loopback and 0.0.0.0, in tracked and new files; users, keys and secrets are checked by review |
 | AC-REPO-3 | Upstream facts used in the docs are tied to a tag/commit | `moonlight-qt-on-debian.md` |
 

@@ -35,7 +35,8 @@ Tools that are missing locally are skipped; CI (`.github/workflows/validate.yml`
 
 - Non-trivial changes (new behaviour, a new role, a changed default) go through OpenSpec: propose,
   wait for human review of the proposal, apply, verify, archive. Typo and doc fixes do not need a change.
-- One change per branch. Never push to `main`; open a PR. Never merge your own PR.
+- One change per branch. Never push to `main`; open a PR (a ruleset on `main` enforces this and a
+  green `validate` check). Do not merge your own PR unless the user explicitly asks you to.
 - When a session ends mid-change, leave `tasks.md` checkboxes accurate so any other agent can resume.
 
 ## Rules

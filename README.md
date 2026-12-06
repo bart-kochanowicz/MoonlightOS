@@ -117,14 +117,16 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 ## Local validation
 
 ```sh
+python -m pip install -r requirements-dev.txt   # once: the pinned versions CI uses
 scripts/validate.sh
 ```
 
-Runs `bash -n`, shellcheck, yamllint, the agent setup check (`AGENTS.md`, skill links), the address
+Runs `bash -n` and shellcheck on every shell script in the repository, yamllint, the agent setup check (`AGENTS.md`, skill links), the address
 check (no real IPv4 addresses outside the documentation ranges), `openspec validate`,
 `ansible-inventory`, `ansible-playbook --syntax-check`, an offline render of all templates for the kms,
 kms+DRM and cage variants, and ansible-lint. Tools that are not installed are skipped with a message;
-CI runs the same script with all of them installed.
+CI runs the same script with all of them installed, at the versions pinned in `requirements-dev.txt`,
+`ansible/requirements.yml` and `.github/workflows/validate.yml`.
 
 ## Working with AI agents
 

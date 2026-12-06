@@ -44,7 +44,7 @@ the task matches its description, except `grill-me` and `handoff`, which only ru
 | **Gate 1** | — | your edits to the proposal | You approve it; ask for revisions with `openspec-update-change` |
 | Apply | `openspec-apply-change` | code and docs, `tasks.md` boxes ticked | All [LOCAL] tasks are checked |
 | Verify | — | — | `scripts/validate.sh` ends with `All local checks passed.` |
-| **Gate 2** | — | PR | CI is green and a human approved; the agent never merges its own PR |
+| **Gate 2** | — | PR | `validate` is green (the `protect-main` ruleset requires it) and a human approved; the agent merges only when the user explicitly asks |
 | **Gate 3** | `diagnosing-bugs` when something fails | `docs/acceptance-test-report.md` | Every [HW] task has a recorded result |
 | Archive | `openspec-archive-change` | `openspec/specs/` updated, change moved to `openspec/changes/archive/` | `openspec list` no longer shows it |
 
