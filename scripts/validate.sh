@@ -17,16 +17,26 @@ fail() { echo "FAILED: $*" >&2; failures=$((failures + 1)); }
 # A tool counts as installed only if it runs (version-manager shims can exist without the tool).
 have() { command -v "$1" >/dev/null 2>&1 && "$1" --version >/dev/null 2>&1; }
 
-shell_scripts=(
-    scripts/build-moonlight-deb.sh
-    scripts/validate.sh
-    ansible/roles/kiosk/files/kiosk-session
-    ansible/roles/kiosk/files/moonlightos-maintenance
-    ansible/roles/kiosk/files/moonlightos-pair
-    ansible/roles/kiosk/files/moonlightos-diag
-)
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "FAILED: run scripts/validate.sh from a Git checkout; the script and address checks use git" >&2
+    exit 1
+fi
 
-step "bash -n"
+# Every tracked or new (not ignored) file with a sh/bash shebang. Skills under .agents/ are
+# installed by tools and are not ours to lint.
+shell_scripts=()
+while IFS= read -r -d '' file; do
+    [[ -f $file ]] || continue
+    if head -n 1 "$file" | grep -qE '^#!.*(/|env )(ba)?sh( |$)'; then
+        shell_scripts+=("$file")
+    fi
+done < <(git ls-files -z --cached --others --exclude-standard -- . ':!:.agents/')
+if [[ ${#shell_scripts[@]} -eq 0 ]]; then
+    echo "FAILED: no shell scripts found; the discovery in scripts/validate.sh is broken" >&2
+    exit 1
+fi
+
+step "bash -n (${#shell_scripts[@]} scripts)"
 for script in "${shell_scripts[@]}"; do
     bash -n "$script" || fail "bash -n $script"
 done
@@ -96,7 +106,7 @@ step "ansible-lint"
 if have ansible-lint; then
     ansible-lint site.yml tests/render-templates.yml || fail ansible-lint
 else
-    echo "skipped: ansible-lint not installed (pip install ansible-lint)"
+    echo "skipped: ansible-lint not installed (pip install -r requirements-dev.txt)"
 fi
 
 if [[ $failures -gt 0 ]]; then

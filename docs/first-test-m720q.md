@@ -37,6 +37,10 @@ Time needed: about 2-3 hours, most of it in steps 9-11.
 1. Debian 13 netinst (amd64). In "Software selection" select **only** "SSH server" and "standard system
    utilities". No desktop environment.
 2. Create an admin user (example: `admin`) with sudo. Do not create the kiosk user; Ansible does that.
+   Leave the **root password empty**: only then does the installer install `sudo` and add that user to
+   the `sudo` group. If you did set a root password, `sudo` is not installed at all; fix it as root
+   with `su -c 'apt install sudo && usermod -aG sudo admin'`, then log out and in again. Without this,
+   neither the `sudo` steps below nor `ansible-playbook --ask-become-pass` work.
 3. Make sure APT has the `non-free-firmware` component (the installer adds it when it detects firmware
    needs). Check:
 
