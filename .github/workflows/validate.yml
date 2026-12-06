@@ -17,13 +17,13 @@ jobs:
     env:
       DO_NOT_TRACK: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
 
@@ -32,7 +32,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install ansible-core ansible-lint yamllint
           npm install -g @fission-ai/openspec@2.0.0
-          ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections
+          ansible-galaxy collection install -r ansible/requirements.yml
           shellcheck --version
 
       - name: scripts/validate.sh
