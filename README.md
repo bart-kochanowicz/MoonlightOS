@@ -47,7 +47,7 @@ docs/
   acceptance-test-report.md   template for recording measurements
 scripts/
   build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
-  validate.sh                 local checks (lint, syntax, template rendering, agent setup, OpenSpec)
+  validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
   site.yml                    base → hardware → moonlight → kiosk
@@ -120,7 +120,8 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 scripts/validate.sh
 ```
 
-Runs `bash -n`, shellcheck, yamllint, the agent setup check (`AGENTS.md`, skill links), `openspec validate`,
+Runs `bash -n`, shellcheck, yamllint, the agent setup check (`AGENTS.md`, skill links), the address
+check (no real IPv4 addresses outside the documentation ranges), `openspec validate`,
 `ansible-inventory`, `ansible-playbook --syntax-check`, an offline render of all templates for the kms,
 kms+DRM and cage variants, and ansible-lint. Tools that are not installed are skipped with a message;
 CI runs the same script with all of them installed.
