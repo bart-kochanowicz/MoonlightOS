@@ -1,4 +1,8 @@
 ---
+# Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
+# kiosk_session, kiosk_prefer_drm_renderer, kiosk_eglfs_output_*,
+# kiosk_moonlight_bitrate_kbps.
+# Change them there (or in host_vars), not here, or the change has no effect.
 # --- Account -----------------------------------------------------------------------
 kiosk_user: moonlight
 kiosk_user_home: "/home/{{ kiosk_user }}"

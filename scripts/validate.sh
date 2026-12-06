@@ -2,7 +2,8 @@
 # Local checks that do not need the Lenovo:
 #   YAML lint, Ansible syntax check, inventory parse, template rendering,
 #   ansible-lint (if installed), shellcheck (if installed), bash -n,
-#   agent setup (AGENTS.md, skill links), OpenSpec validation (if installed).
+#   agent setup (AGENTS.md, skill links), no real IP addresses (AC-REPO-2),
+#   OpenSpec validation (if installed).
 #
 #   scripts/validate.sh
 set -euo pipefail
@@ -60,6 +61,16 @@ done
 for link in .claude/skills/*; do
     [[ -e "$link" ]] || fail "$link is a broken link"
 done
+
+step "no real IP addresses (AC-REPO-2)"
+# Tracked and new files, git-ignored ones excluded (the real inventory may hold real addresses).
+# Allowed: RFC 5737 documentation ranges used here, loopback, and the unspecified address.
+allowed_addresses=':(192\.0\.2\.[0-9]+|198\.51\.100\.[0-9]+|127(\.[0-9]+){3}|0\.0\.0\.0)$'
+address_hits="$(git grep --untracked -nIoE '([0-9]{1,3}\.){3}[0-9]{1,3}' -- . | grep -vE "$allowed_addresses" || true)"
+if [[ -n $address_hits ]]; then
+    printf '%s\n' "$address_hits" >&2
+    fail "real IP addresses found (file:line:address above); use 192.0.2.0/24 or 198.51.100.0/24 in examples"
+fi
 
 step "openspec validate"
 if have openspec; then

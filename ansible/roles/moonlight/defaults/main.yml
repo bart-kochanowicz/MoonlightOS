@@ -1,4 +1,7 @@
 ---
+# Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
+# moonlight_version, moonlight_package_revision, moonlight_deb_sha256.
+# Change them there (or in host_vars), not here, or the change has no effect.
 # Moonlight Qt release and the package produced by scripts/build-moonlight-deb.sh.
 # See docs/moonlight-qt-on-debian.md for why this is a local build.
 moonlight_version: "6.2.0"
