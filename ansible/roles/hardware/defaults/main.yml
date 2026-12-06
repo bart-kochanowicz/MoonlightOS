@@ -1,4 +1,7 @@
 ---
+# Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
+# hardware_alsa_hdmi_pcm.
+# Change them there (or in host_vars), not here, or the change has no effect.
 # Graphics: i915 firmware (DMC/GuC/HuC, from non-free-firmware), Mesa EGL/GBM,
 # the iHD VA-API driver for HEVC decode, and inspection tools.
 hardware_graphics_packages:

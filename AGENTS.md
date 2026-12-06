@@ -56,6 +56,9 @@ Tools that are missing locally are skipped; CI (`.github/workflows/validate.yml`
 - The qmake options `embedded` and `gpuslow` are not used; their effects are set at run time
   (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW`). See `docs/moonlight-qt-on-debian.md`.
 - No Steam, Gamescope or desktop environment in the default session; `cage` is only the fallback.
+- Site settings (session type, renderer, EGLFS output, bitrate, ALSA PCM, package version and
+  checksum) live in `ansible/inventory/group_vars/moonlight_clients.yml`, which overrides the role
+  defaults. Changing only a role default has no effect.
 - Files under `.agents/skills/` are installed by tools. Do not edit them by hand; see
   `docs/ai-workflow.md#updating-skills`.
 
