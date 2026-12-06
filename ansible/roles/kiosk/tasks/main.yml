@@ -1,0 +1,159 @@
+---
+- name: Validate kiosk settings
+  ansible.builtin.assert:
+    that:
+      - kiosk_session in ['kms', 'cage']
+      - kiosk_user != 'root'
+    fail_msg: "kiosk_session must be 'kms' or 'cage', and the kiosk must not run as root."
+    quiet: true
+
+- name: Install cage for the fallback session
+  ansible.builtin.apt:
+    name: cage
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: kiosk_session == 'cage'
+
+- name: Create the kiosk account
+  ansible.builtin.user:
+    name: "{{ kiosk_user }}"
+    comment: MoonlightOS kiosk
+    home: "{{ kiosk_user_home }}"
+    shell: /bin/bash
+    groups: "{{ kiosk_user_groups }}"
+    append: true
+    password: "!" # locked: no password login; the account is started by systemd only
+    update_password: on_create
+
+- name: Create MoonlightOS directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/moonlightos
+    - /usr/local/libexec/moonlightos
+
+- name: Check for maintenance mode
+  ansible.builtin.stat:
+    path: /etc/moonlightos/maintenance
+  register: kiosk_maintenance_flag
+
+- name: Write MoonlightOS configuration for helper scripts
+  ansible.builtin.template:
+    src: moonlightos.conf.j2
+    dest: /etc/moonlightos/moonlightos.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write kiosk environment
+  ansible.builtin.template:
+    src: kiosk.env.j2
+    dest: /etc/moonlightos/kiosk.env
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart kiosk
+
+- name: Write Qt EGLFS KMS configuration
+  ansible.builtin.template:
+    src: eglfs-kms.json.j2
+    dest: /etc/moonlightos/eglfs-kms.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart kiosk
+
+- name: Install kiosk session launcher
+  ansible.builtin.copy:
+    src: kiosk-session
+    dest: /usr/local/libexec/moonlightos/kiosk-session
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart kiosk
+
+- name: Install maintenance, pairing and diagnostics helpers
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - moonlightos-maintenance
+    - moonlightos-pair
+    - moonlightos-diag
+
+- name: Install PAM service for the kiosk session
+  ansible.builtin.copy:
+    src: pam-moonlightos-kiosk
+    dest: /etc/pam.d/moonlightos-kiosk
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install kiosk systemd unit
+  ansible.builtin.template:
+    src: moonlight-kiosk.service.j2
+    dest: "/etc/systemd/system/{{ kiosk_service_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart kiosk
+
+- name: Manage Moonlight stream settings
+  when: kiosk_manage_moonlight_settings | bool
+  block:
+    - name: Create Moonlight configuration directory
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ kiosk_user }}"
+        group: "{{ kiosk_user }}"
+        mode: "0700"
+      loop:
+        - "{{ kiosk_user_home }}/.config"
+        - "{{ kiosk_user_home }}/.config/Moonlight Game Streaming Project"
+
+    - name: Set Moonlight stream settings
+      community.general.ini_file:
+        path: "{{ kiosk_user_home }}/.config/Moonlight Game Streaming Project/Moonlight.conf"
+        section: General
+        option: "{{ item.key }}"
+        value: "{{ item.value | string }}"
+        no_extra_spaces: true
+        owner: "{{ kiosk_user }}"
+        group: "{{ kiosk_user }}"
+        mode: "0600"
+      loop: "{{ kiosk_moonlight_settings | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}={{ item.value }}"
+      notify: Restart kiosk
+
+- name: Flush handlers before starting the kiosk
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the kiosk service
+  ansible.builtin.systemd_service:
+    name: "{{ kiosk_service_name }}"
+    enabled: true
+
+- name: Start the kiosk service
+  ansible.builtin.systemd_service:
+    name: "{{ kiosk_service_name }}"
+    state: started
+  when: not kiosk_maintenance_flag.stat.exists
+
+- name: Report maintenance mode
+  ansible.builtin.debug:
+    msg: >-
+      /etc/moonlightos/maintenance exists, so the kiosk was not started.
+      Run "sudo moonlightos-maintenance off" on the client to leave maintenance mode.
+  when: kiosk_maintenance_flag.stat.exists

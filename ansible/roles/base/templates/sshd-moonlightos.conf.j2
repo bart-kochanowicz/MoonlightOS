@@ -1,0 +1,9 @@
+# Managed by Ansible (MoonlightOS).
+# sshd uses the first value it reads, so this file sorts early (10-).
+PermitRootLogin no
+KbdInteractiveAuthentication no
+{% if base_ssh_disable_password_auth | bool %}
+PasswordAuthentication no
+{% endif %}
+# The kiosk account never logs in over SSH; use "sudo -iu <kiosk user>" instead.
+DenyUsers {{ kiosk_user | default('moonlight') }}

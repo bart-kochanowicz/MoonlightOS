@@ -1,0 +1,10 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart kiosk
+  ansible.builtin.systemd_service:
+    name: "{{ kiosk_service_name }}"
+    state: restarted
+  when: not (kiosk_maintenance_flag.stat.exists | default(false))

@@ -1,0 +1,64 @@
+---
+# --- Account -----------------------------------------------------------------------
+kiosk_user: moonlight
+kiosk_user_home: "/home/{{ kiosk_user }}"
+# video/render: /dev/dri, input: evdev + hidraw (gamepad, keyboard during setup),
+# audio: /dev/snd. The logind session adds ACLs on top; groups also cover a
+# session that failed to register with logind.
+kiosk_user_groups: [video, render, input, audio]
+
+# --- Session -------------------------------------------------------------------------
+# kms:  Moonlight Qt draws directly with DRM/KMS (Qt EGLFS for the UI, SDL KMSDRM for the stream).
+# cage: Moonlight Qt runs as the only client of the cage Wayland compositor (fallback).
+kiosk_session: kms
+kiosk_tty: tty1
+kiosk_service_name: moonlight-kiosk.service
+kiosk_cage_args: "-s" # -s: keep VT switching (Ctrl+Alt+Fn) for local repair
+
+# Intel iGPU, by PCI path so card0/card1 numbering does not matter.
+kiosk_drm_device: /dev/dri/by-path/pci-0000:00:02.0-card
+# Qt connector name, e.g. "DP1". Empty: Qt uses the first connected output. [HW]
+kiosk_eglfs_output_name: ""
+kiosk_eglfs_output_mode: "3840x2160@60"
+
+# Renderer choice (runtime equivalent of the qmake "gpuslow" option):
+# false -> GL_IS_SLOW=0, EGL renderer importing VA-API surfaces (x86 default).
+# true  -> GL_IS_SLOW=1, try the DRM plane renderer first, fall back to EGL.
+kiosk_prefer_drm_renderer: false
+kiosk_libva_driver: iHD
+kiosk_sdl_audio_driver: alsa
+# Extra environment for experiments, e.g. {"QT_LOGGING_RULES": "qt.qpa.*=true"}.
+kiosk_extra_env: {}
+
+# --- Supervision ---------------------------------------------------------------------
+kiosk_restart_sec: 2
+# More than 5 failed starts within 120 s -> the unit gives up and tty1 gets a login prompt.
+kiosk_start_limit_burst: 5
+kiosk_start_limit_interval_sec: 120
+
+# --- Moonlight settings ----------------------------------------------------------------
+# Keys in the [General] section of Moonlight.conf (QSettings). Ansible owns only these
+# keys; paired hosts and everything else stay under Moonlight's control.
+# Booleans must be the lowercase strings Qt writes back, or every run reports a change.
+kiosk_manage_moonlight_settings: true
+kiosk_moonlight_bitrate_kbps: 90000
+kiosk_moonlight_settings:
+  width: 3840
+  height: 2160
+  fps: 60
+  bitrate: "{{ kiosk_moonlight_bitrate_kbps }}"
+  videocfg: 2 # 0 auto, 1 H.264, 2 HEVC, 4 AV1
+  videodec: 1 # 0 auto, 1 force hardware, 2 force software
+  hdr: "false"
+  yuv444: "false"
+  audiocfg: 0 # 0 stereo, 1 5.1, 2 7.1
+  windowmode: 0 # full screen
+  uidisplaymode: 2 # full-screen UI
+  vsync: "true"
+  framepacing: "false"
+  quitAppAfter: "false" # disconnecting returns to the app grid
+  mdns: "true"
+
+# --- Diagnostics -------------------------------------------------------------------------
+# Sunshine address as seen from the client VLAN; only used by moonlightos-diag.
+kiosk_sunshine_host: ""

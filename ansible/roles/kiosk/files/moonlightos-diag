@@ -1,0 +1,124 @@
+#!/bin/bash
+# MoonlightOS diagnostics. Managed by Ansible.
+#
+#   sudo moonlightos-diag            full report
+#   sudo moonlightos-diag > diag.txt then copy it off the client
+#
+# Read-only: it inspects the system and never changes it.
+set -uo pipefail
+
+# shellcheck source=/dev/null
+[[ -r /etc/moonlightos/moonlightos.conf ]] && source /etc/moonlightos/moonlightos.conf
+MOONLIGHTOS_USER="${MOONLIGHTOS_USER:-moonlight}"
+MOONLIGHTOS_SERVICE="${MOONLIGHTOS_SERVICE:-moonlight-kiosk.service}"
+MOONLIGHTOS_DRM_DEVICE="${MOONLIGHTOS_DRM_DEVICE:-/dev/dri/by-path/pci-0000:00:02.0-card}"
+SUNSHINE_HOST="${SUNSHINE_HOST:-}"
+RENDER_NODE=/dev/dri/by-path/pci-0000:00:02.0-render
+
+section() { printf '\n===== %s =====\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+run() {
+    printf -- '--- $ %s\n' "$*"
+    if have "$1"; then "$@" 2>&1; else echo "(not installed: $1)"; fi
+}
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Note: run as root for complete output (journal, device ACLs)." >&2
+fi
+
+section "System"
+run uname -a
+run cat /etc/debian_version
+run cat /proc/cmdline
+run systemctl --no-pager is-system-running
+
+section "Kiosk service"
+if [[ -e /etc/moonlightos/maintenance ]]; then echo "maintenance flag: present"; else echo "maintenance flag: absent"; fi
+run systemctl --no-pager --lines=0 status "$MOONLIGHTOS_SERVICE"
+run loginctl list-sessions --no-pager
+run id "$MOONLIGHTOS_USER"
+run cat /etc/moonlightos/kiosk.env
+run cat /etc/moonlightos/eglfs-kms.json
+
+section "Moonlight (current boot)"
+run dpkg-query -W -f '${Package} ${Version}\n' moonlight-qt
+if have journalctl; then
+    echo "--- session start, renderer and decoder lines"
+    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o cat 2>/dev/null \
+        | grep -E "moonlightos:|EGLFS|eglfs|KMSDRM|VAAPI|Renderer '|chosen|Initialized|decoder|Unable|failed|error" \
+        | tail -n 60
+    echo "--- last 'Global video stats' block"
+    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o cat 2>/dev/null \
+        | grep -A 16 "Global video stats" | tail -n 17
+    echo "--- restarts this boot"
+    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o cat 2>/dev/null | grep -c "Started MoonlightOS kiosk" || true
+fi
+
+section "GPU and display"
+run lspci -nnk -s 00:02.0
+run ls -l /dev/dri /dev/dri/by-path
+echo "--- kiosk DRM device: ${MOONLIGHTOS_DRM_DEVICE} -> $(readlink -f "$MOONLIGHTOS_DRM_DEVICE" 2>/dev/null || echo missing)"
+for connector in /sys/class/drm/card*-*; do
+    [[ -e $connector/status ]] || continue
+    printf '%s: %s' "${connector##*/}" "$(cat "$connector/status")"
+    if [[ $(cat "$connector/status") == connected ]]; then
+        printf ', modes: %s' "$(head -n 8 "$connector/modes" | tr '\n' ' ')"
+    fi
+    echo
+done
+if have modetest; then
+    echo "--- active CRTC modes (modetest)"
+    modetest -M i915 -p 2>/dev/null | awk '/^CRTCs:/{f=1} /^Planes:/{f=0} f' | head -n 20
+fi
+for info in /sys/kernel/debug/dri/*/i915_display_info; do
+    [[ -r $info ]] && { echo "--- ${info}"; grep -E "^(CRTC|Connector|\s+(mode|hdmi|DP))" "$info" | head -n 30; }
+done
+
+section "VA-API"
+if have vainfo; then
+    echo "--- $ vainfo --display drm --device ${RENDER_NODE}"
+    vainfo --display drm --device "$RENDER_NODE" 2>&1 | grep -E "Driver version|vainfo: VA-API|HEVC|H264|AV1|error"
+else
+    echo "(not installed: vainfo)"
+fi
+
+section "Audio"
+run aplay -l
+echo "--- ELD (which HDMI/DP PCM sees the TV)"
+for eld in /proc/asound/card*/eld*; do
+    [[ -r $eld ]] || continue
+    present=$(awk '/monitor_present/{print $2}' "$eld")
+    name=$(awk -F'\t+' '/monitor_name/{print $2}' "$eld")
+    echo "${eld}: monitor_present=${present:-?} monitor_name=${name:-}"
+done
+run cat /etc/asound.conf
+run amixer -c PCH scontents
+
+section "Input"
+echo "--- Microsoft / Xbox USB devices"
+if have lsusb; then lsusb | grep -iE "045e|xbox|controller|gamepad" || echo "(none matched)"; fi
+run ls -l /dev/input/by-id
+echo "--- joystick-capable input devices"
+grep -B1 -A5 -E "H: Handlers=.*js[0-9]" /proc/bus/input/devices 2>/dev/null || echo "(none)"
+run lsmod
+if have getfacl; then
+    for js in /dev/input/js* /dev/hidraw*; do [[ -e $js ]] && getfacl -p "$js" 2>/dev/null; done
+fi
+
+section "Network"
+run ip -br addr
+run ip route
+if [[ -n $SUNSHINE_HOST ]]; then
+    echo "--- Sunshine ${SUNSHINE_HOST}: TCP ports (UDP 47998-48000 cannot be probed this way)"
+    for port in 47984 47989 48010; do
+        if timeout 3 bash -c "exec 3<>/dev/tcp/${SUNSHINE_HOST}/${port}" 2>/dev/null; then
+            echo "tcp/${port}: open"
+        else
+            echo "tcp/${port}: NOT reachable"
+        fi
+    done
+    echo "--- $ curl http://${SUNSHINE_HOST}:47989/serverinfo"
+    curl -s --max-time 5 "http://${SUNSHINE_HOST}:47989/serverinfo" | grep -oE "<(hostname|appversion|state|PairStatus|mac)>[^<]*" || echo "(no answer)"
+else
+    echo "SUNSHINE_HOST not set in /etc/moonlightos/moonlightos.conf, skipping port checks."
+fi

@@ -1,0 +1,9 @@
+#%PAM-1.0
+# Managed by Ansible (MoonlightOS).
+# PAM service for moonlight-kiosk.service. systemd only runs the account and
+# session stacks here (no authentication); pam_systemd from common-session
+# registers a logind session on the unit's TTY, which makes it the active seat0
+# session and grants device access (DRM, sound, joysticks) via ACLs.
+account  include  common-account
+session  required pam_loginuid.so
+session  include  common-session

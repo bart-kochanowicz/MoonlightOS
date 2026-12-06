@@ -1,0 +1,42 @@
+#!/bin/bash
+# Switch the MoonlightOS client between kiosk mode and maintenance mode.
+# Managed by Ansible.
+#
+#   moonlightos-maintenance on      stop the kiosk, keep it stopped across reboots, login prompt on tty
+#   moonlightos-maintenance off     remove the flag and start the kiosk again
+#   moonlightos-maintenance status  show the current state
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /etc/moonlightos/moonlightos.conf
+flag=/etc/moonlightos/maintenance
+getty="getty@${MOONLIGHTOS_TTY}.service"
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Run as root (sudo $0 $*)" >&2
+    exit 1
+fi
+
+case "${1:-status}" in
+    on)
+        touch "$flag"
+        systemctl stop "$MOONLIGHTOS_SERVICE"
+        systemctl start "$getty"
+        echo "Maintenance mode ON. Kiosk stopped, login prompt on ${MOONLIGHTOS_TTY}."
+        ;;
+    off)
+        rm -f "$flag"
+        systemctl reset-failed "$MOONLIGHTOS_SERVICE" || true
+        # Conflicts= in the kiosk unit stops the getty on this TTY.
+        systemctl start "$MOONLIGHTOS_SERVICE"
+        echo "Maintenance mode OFF. Kiosk started."
+        ;;
+    status)
+        if [[ -e $flag ]]; then echo "maintenance: on"; else echo "maintenance: off"; fi
+        systemctl --no-pager --lines=0 status "$MOONLIGHTOS_SERVICE" || true
+        ;;
+    *)
+        echo "Usage: $0 on|off|status" >&2
+        exit 64
+        ;;
+esac

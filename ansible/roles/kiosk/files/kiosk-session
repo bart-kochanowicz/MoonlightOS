@@ -1,0 +1,25 @@
+#!/bin/bash
+# MoonlightOS kiosk session launcher. Managed by Ansible.
+# Started as the kiosk user by moonlight-kiosk.service (and by moonlightos-pair).
+# Environment comes from /etc/moonlightos/kiosk.env. Arguments are passed to Moonlight.
+set -euo pipefail
+
+session="${MOONLIGHTOS_SESSION:-kms}"
+moonlight=/usr/bin/moonlight-qt
+
+echo "moonlightos: session=${session} GL_IS_SLOW=${GL_IS_SLOW:-unset} LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME:-unset}" \
+     "SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-unset} XDG_SESSION_ID=${XDG_SESSION_ID:-none} args=$*" >&2
+
+case "$session" in
+    kms)
+        exec "$moonlight" "$@"
+        ;;
+    cage)
+        read -r -a cage_args <<< "${MOONLIGHTOS_CAGE_ARGS:--s}"
+        exec /usr/bin/cage "${cage_args[@]}" -- "$moonlight" "$@"
+        ;;
+    *)
+        echo "moonlightos: unknown MOONLIGHTOS_SESSION='${session}' (expected kms or cage)" >&2
+        exit 64
+        ;;
+esac

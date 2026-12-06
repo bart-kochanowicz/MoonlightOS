@@ -1,0 +1,26 @@
+---
+base_supported_major_version: "13"
+
+base_packages:
+  - openssh-server
+  - sudo
+  - ca-certificates
+  - curl
+  - less
+  - htop
+  - pciutils
+  - usbutils
+  - ethtool
+  - dbus
+  - libpam-systemd # logind session for the kiosk (seat0, device ACLs)
+
+# Keep the journal across reboots so a failed kiosk start can be inspected over SSH.
+base_journald_storage: persistent
+base_journald_system_max_use: 200M
+
+# Keep kernel messages off the TV (tty1 is shared with the kiosk).
+base_quiet_console: true
+
+# Disable SSH password logins. Enable only after key-based login works,
+# otherwise you can lock yourself out.
+base_ssh_disable_password_auth: false

@@ -1,0 +1,12 @@
+# Managed by Ansible (MoonlightOS).
+# Default ALSA device = the DisplayPort/HDMI output that feeds the LG TV.
+# Find the right PCM with: aplay -L | grep -A1 '^hdmi:' and grep -H monitor_name /proc/asound/card*/eld*
+pcm.!default {
+    type plug
+    slave.pcm "{{ hardware_alsa_hdmi_pcm }}"
+}
+
+ctl.!default {
+    type hw
+    card {{ hardware_alsa_ctl_card }}
+}

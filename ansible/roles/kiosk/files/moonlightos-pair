@@ -1,0 +1,44 @@
+#!/bin/bash
+# Pair Moonlight with a Sunshine host from an SSH session. Managed by Ansible.
+#
+#   sudo moonlightos-pair <sunshine-address> [PIN]
+#
+# Use this when the host is not discovered automatically (mDNS does not cross
+# VLANs) and no keyboard is attached. The kiosk is stopped, Moonlight's own
+# "pair" command runs on the TV in the same session setup as the kiosk, and the
+# kiosk is started again afterwards. Enter the PIN in the Sunshine web UI.
+# Adding the address this way also stores it as a manual host in Moonlight.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /etc/moonlightos/moonlightos.conf
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Run as root (sudo $0 $*)" >&2
+    exit 1
+fi
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+    echo "Usage: $0 <sunshine-address> [4-digit PIN]" >&2
+    exit 64
+fi
+
+host="$1"
+pin="${2:-$(printf '%04d' $((RANDOM % 10000)))}"
+echo "Pairing with ${host}. Enter PIN ${pin} in the Sunshine web UI (PIN tab) when asked."
+
+systemctl stop "$MOONLIGHTOS_SERVICE"
+trap 'systemctl start "$MOONLIGHTOS_SERVICE" || true' EXIT
+
+systemd-run --wait --collect --quiet --unit=moonlightos-pair \
+    --property=User="$MOONLIGHTOS_USER" \
+    --property=PAMName=moonlightos-kiosk \
+    --property=TTYPath="/dev/${MOONLIGHTOS_TTY}" \
+    --property=TTYReset=yes \
+    --property=TTYVHangup=yes \
+    --property=StandardInput=tty-fail \
+    --property=StandardOutput=journal \
+    --property=StandardError=journal \
+    --property=EnvironmentFile=/etc/moonlightos/kiosk.env \
+    /usr/local/libexec/moonlightos/kiosk-session pair "$host" --pin "$pin"
+
+echo "Done. Check the result with: journalctl -u moonlightos-pair --since -10min"

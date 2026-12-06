@@ -1,0 +1,32 @@
+---
+- name: Check that the non-free-firmware component is enabled
+  ansible.builtin.command: apt-cache policy firmware-intel-graphics
+  register: hardware_firmware_policy
+  changed_when: false
+  check_mode: false
+
+- name: Fail early with a clear message if firmware packages are unavailable
+  ansible.builtin.assert:
+    that:
+      - "'Candidate: (none)' not in hardware_firmware_policy.stdout"
+      - hardware_firmware_policy.stdout | length > 0
+    fail_msg: >-
+      firmware-intel-graphics is not installable. Add the "non-free-firmware" component
+      to the Debian APT sources on the client and run "apt update".
+    quiet: true
+
+- name: Install graphics, audio and input packages
+  ansible.builtin.apt:
+    name: "{{ hardware_graphics_packages + hardware_audio_packages + hardware_input_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Route the ALSA default device to the TV
+  ansible.builtin.template:
+    src: asound.conf.j2
+    dest: /etc/asound.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: hardware_alsa_manage | bool

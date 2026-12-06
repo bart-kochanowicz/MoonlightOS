@@ -1,0 +1,44 @@
+---
+# set_fact outranks the include_vars used to load role defaults.
+- name: Apply case variables ({{ render_case.name }})
+  ansible.builtin.set_fact:
+    kiosk_session: "{{ render_case.kiosk_session }}"
+    kiosk_prefer_drm_renderer: "{{ render_case.kiosk_prefer_drm_renderer }}"
+    kiosk_eglfs_output_name: "{{ render_case.kiosk_eglfs_output_name }}"
+
+- name: Render kiosk and base templates ({{ render_case.name }})
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../roles/{{ item.role }}/templates/{{ item.src }}"
+    dest: "{{ render_root }}/{{ render_case.name }}/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { role: kiosk, src: kiosk.env.j2, dest: kiosk.env }
+    - { role: kiosk, src: eglfs-kms.json.j2, dest: eglfs-kms.json }
+    - { role: kiosk, src: moonlight-kiosk.service.j2, dest: moonlight-kiosk.service }
+    - { role: kiosk, src: moonlightos.conf.j2, dest: moonlightos.conf }
+    - { role: hardware, src: asound.conf.j2, dest: asound.conf }
+    - { role: base, src: journald-moonlightos.conf.j2, dest: journald.conf }
+    - { role: base, src: sshd-moonlightos.conf.j2, dest: sshd.conf }
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Read rendered files ({{ render_case.name }})
+  ansible.builtin.set_fact:
+    rendered_env: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/kiosk.env') }}"
+    rendered_kms: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/eglfs-kms.json') | from_json }}"
+    rendered_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlight-kiosk.service') }}"
+
+- name: Check rendered files ({{ render_case.name }})
+  ansible.builtin.assert:
+    that:
+      - ("MOONLIGHTOS_SESSION=" ~ render_case.kiosk_session) in rendered_env
+      - ("QT_QPA_PLATFORM=eglfs" in rendered_env) == (render_case.kiosk_session == 'kms')
+      - ("GL_IS_SLOW=1" in rendered_env) == render_case.kiosk_prefer_drm_renderer
+      - "'HAS_DESKTOP_ENVIRONMENT=0' in rendered_env"
+      - rendered_kms.device == '/dev/dri/by-path/pci-0000:00:02.0-card'
+      - ('outputs' in rendered_kms) == (render_case.kiosk_eglfs_output_name | length > 0)
+      - "'User=moonlight' in rendered_unit"
+      - "'Restart=always' in rendered_unit"
+      - "'Conflicts=getty@tty1.service' in rendered_unit"
+      - "'PAMName=moonlightos-kiosk' in rendered_unit"
+    quiet: true

@@ -1,0 +1,24 @@
+---
+# Moonlight Qt release and the package produced by scripts/build-moonlight-deb.sh.
+# See docs/moonlight-qt-on-debian.md for why this is a local build.
+moonlight_version: "6.2.0"
+moonlight_package_revision: "1"
+moonlight_deb_filename: "moonlight-qt_{{ moonlight_version }}-{{ moonlight_package_revision }}_amd64.deb"
+# Path on the Ansible controller.
+moonlight_deb_local_path: "{{ playbook_dir }}/../artifacts/{{ moonlight_deb_filename }}"
+# Required. SHA-256 of the .deb, printed by the build script.
+moonlight_deb_sha256: ""
+moonlight_remote_cache_dir: /var/cache/moonlightos
+
+# Runtime pieces the .deb does not pull in on its own:
+# - libqt6opengl6 ships the Qt 6 EGLFS platform plugin and its KMS integration.
+# - fonts: Debian minimal has no fonts, and the Qt Quick UI would render without text.
+moonlight_runtime_packages:
+  - libqt6opengl6
+  - qt6-svg-plugins
+  - fonts-noto-core
+  - fontconfig
+
+moonlight_eglfs_plugins:
+  - /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqeglfs.so
+  - /usr/lib/x86_64-linux-gnu/qt6/plugins/egldeviceintegrations/libqeglfs-kms-integration.so

@@ -1,0 +1,64 @@
+---
+- name: Check that the target is Debian 13 on x86-64
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Debian'
+      - ansible_facts['distribution_major_version'] == base_supported_major_version
+      - ansible_facts['architecture'] == 'x86_64'
+    fail_msg: >-
+      MoonlightOS targets Debian {{ base_supported_major_version }} (trixie) on x86-64, found
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      {{ ansible_facts['architecture'] }}.
+    quiet: true
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure persistent journal
+  ansible.builtin.template:
+    src: journald-moonlightos.conf.j2
+    dest: /etc/systemd/journald.conf.d/90-moonlightos.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
+
+- name: Keep kernel messages off the kiosk console
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-moonlightos-console.conf
+    content: |
+      # Managed by Ansible (MoonlightOS). Only errors and worse reach the console.
+      kernel.printk = 3 4 1 3
+    owner: root
+    group: root
+    mode: "0644"
+  when: base_quiet_console | bool
+  notify: Reload sysctl
+
+- name: Configure SSH daemon hardening drop-in
+  ansible.builtin.template:
+    src: sshd-moonlightos.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-moonlightos.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: Enable SSH daemon
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    enabled: true
+    state: started

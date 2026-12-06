@@ -1,0 +1,18 @@
+---
+# MoonlightOS: configure a Debian 13 client as a Moonlight Qt kiosk.
+#
+#   ansible-playbook site.yml                  # full run
+#   ansible-playbook site.yml --tags kiosk     # one role
+#   ansible-playbook site.yml --check --diff   # dry run (see docs/implementation-plan.md, idempotency)
+- name: Configure MoonlightOS clients
+  hosts: moonlight_clients
+  become: true
+  roles:
+    - role: base
+      tags: [base]
+    - role: hardware
+      tags: [hardware]
+    - role: moonlight
+      tags: [moonlight]
+    - role: kiosk
+      tags: [kiosk]

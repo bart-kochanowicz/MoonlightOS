@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: hardware
+  author: MoonlightOS
+  description: Intel UHD 630 graphics and VA-API, HDMI audio over DisplayPort, gamepad tooling.
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []

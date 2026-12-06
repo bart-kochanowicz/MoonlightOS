@@ -1,0 +1,164 @@
+# Diagnostic checklist
+
+Start with the full report, then go to the section that fails:
+
+```sh
+ssh admin@<client>
+sudo moonlightos-diag | less          # read-only report of everything below
+sudo moonlightos-maintenance status
+```
+
+To work on the client without the kiosk fighting you for the screen:
+
+```sh
+sudo moonlightos-maintenance on       # kiosk stopped (also after reboot), login prompt on tty1
+sudo moonlightos-maintenance off      # kiosk back
+```
+
+## 1. Kiosk does not start or keeps restarting
+
+```sh
+systemctl status moonlight-kiosk
+journalctl -b -u moonlight-kiosk -n 100 --no-pager
+journalctl -b -u moonlight-kiosk -o cat | grep -E "moonlightos:|qt.qpa|EGLFS|KMSDRM|Could not|failed|denied"
+loginctl list-sessions; loginctl session-status <id>   # user moonlight, seat0, tty1, State: active
+```
+
+- [ ] `moonlightos: session=kms ...` line is present: the launcher ran. If not, check `ExecStart` and
+      `/etc/moonlightos/kiosk.env`.
+- [ ] No `Could not open DRM device` / `Permission denied` on `/dev/dri/card*`: the logind session must be
+      active on seat0. If it is not, check `/etc/pam.d/moonlightos-kiosk`, that `libpam-systemd` is
+      installed, and that nothing else (getty with autologin, another compositor) holds tty1 or DRM master.
+- [ ] No `Could not find the EGLFS integration plugin` / `could not load the Qt platform plugin "eglfs"`:
+      `libqt6opengl6` must be installed (`ls /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqeglfs.so`).
+- [ ] Unit is `failed` after 5 starts: fix the cause, then `sudo systemctl reset-failed moonlight-kiosk`
+      and `sudo moonlightos-maintenance off`.
+- [ ] Run it by hand to see everything at once (as the kiosk user, in its own session):
+      `sudo moonlightos-maintenance on`, log in on tty1 as `admin`, then
+      `set -a; . /etc/moonlightos/kiosk.env; set +a; moonlight-qt`.
+- [ ] More Qt detail: `kiosk_extra_env: {QT_LOGGING_RULES: "qt.qpa.*=true"}`; more SDL detail:
+      `SDL_LOGGING: "*=debug"` (or the equivalent for the bundled SDL version).
+
+## 2. HDMI output, 4K and 60 Hz
+
+```sh
+for c in /sys/class/drm/card*-*; do echo "${c##*/}: $(cat $c/status 2>/dev/null)"; done
+cat /sys/class/drm/card*-DP-*/modes
+sudo modetest -M i915 -c | less          # connectors, modes with refresh rates
+sudo modetest -M i915 -p | head -20      # what the CRTC is driving right now
+sudo cat /sys/kernel/debug/dri/*/i915_display_info
+sudo dmesg | grep -iE "i915|drm|dp|link train"
+```
+
+- [ ] The DisplayPort connector is `connected`. If not: adapter seated, TV on the right input, try the
+      other DP port.
+- [ ] `3840x2160` with refresh 60 is in the list. If only 30 Hz: enable HDMI Ultra HD Deep Colour on the
+      LG input; check the adapter is HDMI 2.0 (active, 4K60 rated); try another cable.
+- [ ] The CRTC is actually at 3840x2160@60 while in the menu and while streaming. If Qt picked another
+      mode: set `kiosk_eglfs_output_name` (Qt name, e.g. `DP1`) and `kiosk_eglfs_output_mode: "3840x2160@60"`.
+- [ ] Link training errors in `dmesg` at 4K60 only: adapter or cable bandwidth issue.
+- [ ] Last resort to force the kernel mode: kernel parameter `video=DP-1:3840x2160@60`.
+
+## 3. VA-API and the decoder Moonlight actually uses
+
+```sh
+vainfo --display drm --device /dev/dri/by-path/pci-0000:00:02.0-render
+journalctl -b -u moonlight-kiosk -o cat | grep -E "VAAPI|Renderer '|decoder|software"
+sudo intel_gpu_top                       # during a stream: "Video" engine must be busy
+```
+
+- [ ] `vainfo`: iHD driver, `VAProfileHEVCMain : VAEntrypointVLD`.
+- [ ] Log: `Initialized VAAPI ...`, `Using VAAPI accelerated renderer on KMSDRM`,
+      `Renderer 'EGL' with 'VAAPI' backend chosen` (or `'DRM'` with `GL_IS_SLOW=1`).
+- [ ] With "Force hardware decoding" Moonlight refuses to stream instead of silently decoding in software.
+      If it refuses: wrong driver (`LIBVA_DRIVER_NAME`), missing `intel-media-va-driver`, or no access to
+      `/dev/dri/renderD*` (session/groups).
+- [ ] `intel_gpu_top` Video engine at 0 % and high CPU in `top` = software decode, not acceptable.
+- [ ] Stats overlay during the stream: Select+LB+RB+X (keyboard Ctrl+Alt+Shift+S).
+- [ ] End-of-stream numbers: `journalctl -b -u moonlight-kiosk -o cat | grep -A16 "Global video stats"`.
+
+## 4. Audio over HDMI
+
+```sh
+aplay -l
+grep -H -E "monitor_present|monitor_name" /proc/asound/card*/eld*
+cat /etc/asound.conf
+speaker-test -c 2 -t wav -l 1            # uses the default device from /etc/asound.conf
+amixer -c PCH scontents | grep -A3 IEC958
+```
+
+- [ ] One ELD file shows `monitor_present 1` and the LG name, so the TV is seen on an audio-capable
+      output. ELD file numbers do not map 1:1 to PCM numbers: confirm the PCM `hdmi:CARD=PCH,DEV=n`
+      (n counts HDMI/DP PCMs from 0 in `aplay -L` order) with `speaker-test -D ...` for each n.
+- [ ] `hardware_alsa_hdmi_pcm` matches that PCM; re-run the playbook after changing it.
+- [ ] IEC958 switch for that output is `on`; store with `sudo alsactl store`.
+- [ ] `speaker-test` works but the stream is silent: the kiosk log must not show SDL audio errors;
+      `SDL_AUDIODRIVER=alsa` must be in `/etc/moonlightos/kiosk.env`; no other process may hold the
+      PCM (`fuser -v /dev/snd/*`).
+- [ ] Sound only after a few seconds or crackling: the TV's audio sync / passthrough settings, or try
+      5.1 later; note it in the report.
+
+## 5. Controller
+
+```sh
+lsusb                                    # receiver VID:PID
+sudo dmesg | grep -iE "xpad|xone|usb .*: new|input:"
+grep -B1 -A5 "js[0-9]" /proc/bus/input/devices
+ls -l /dev/input/by-id/
+getfacl /dev/input/js0 /dev/hidraw*      # user moonlight should have an ACL entry or the input group
+sudo evtest                              # raw events
+id moonlight                             # groups: video render input audio
+```
+
+- [ ] The receiver is claimed by a driver (`xpad`, or `xone` for the Xbox Wireless Adapter).
+      `045e:02e6`/`02fe`/`02f9`/`091e` without a driver means the Xbox Wireless Adapter: needs `xone`.
+- [ ] The controller has a `jsN` handler and an `event` node, and `evtest` shows buttons/axes.
+- [ ] Moonlight's menu reacts. If `evtest` works but Moonlight does not: check the device ACL/group, and
+      look for SDL controller mapping messages in the kiosk log.
+- [ ] After disconnecting a stream (Start+Select+LB+RB) the menu still reacts.
+- [ ] Re-plug the receiver and check it is picked up again without restarting Moonlight.
+
+## 6. Sunshine host not found or not reachable (VLANs)
+
+```sh
+. /etc/moonlightos/moonlightos.conf; echo "$SUNSHINE_HOST"
+curl -s http://<sunshine-address>:47989/serverinfo | grep -oE "<(hostname|state|PairStatus)>[^<]*"
+for p in 47984 47989 48010; do timeout 3 bash -c "</dev/tcp/<sunshine-address>/$p" && echo "tcp/$p open"; done
+ip route get <sunshine-address>
+```
+
+- [ ] Automatic discovery uses mDNS, which stays inside one VLAN. Across VLANs either enable the UniFi
+      mDNS reflector for both networks, or add the host manually:
+      - with a keyboard: Moonlight → "Add PC manually" → Sunshine IP;
+      - without a keyboard: `sudo moonlightos-pair <sunshine-address>` (adds and pairs in one go; enter
+        the printed PIN in the Sunshine web UI).
+- [ ] UniFi firewall: client VLAN → Sunshine host, TCP 47984, 47989, 48010 and UDP 47998, 47999, 48000;
+      return traffic allowed (established/related).
+- [ ] `serverinfo` answers but the stream fails right after starting: UDP is blocked. Test from the
+      client during a stream attempt with `sudo tcpdump -ni any udp portrange 47998-48010`.
+- [ ] Host shows as paired on Sunshine but Moonlight says unpaired: the kiosk user has its own config;
+      pair again as the kiosk user (`moonlightos-pair`).
+
+## 7. Stutter, dropped frames, latency
+
+- [ ] Compare "Frames dropped by your network connection" (network/Wi-Fi/switch) with "Frames dropped due
+      to network jitter" (late frames) and "Average decoding time" (client decoder).
+- [ ] Network drops > 0.1 % on a wired link: check link speed (`ethtool <if>` → 1000Mb/s full), UniFi
+      port errors, inter-VLAN routing load on the gateway (inter-VLAN traffic at 150 Mb/s is routed).
+- [ ] Decode time high: confirm hardware decode (section 3); try `kiosk_prefer_drm_renderer` the other way.
+- [ ] Regular stutter with good numbers: V-Sync/frame pacing settings, TV motion processing off,
+      TV in Game mode, host frame rate locked at 60.
+- [ ] Input lag: measure separately (240 fps camera), see the report template.
+
+## 8. Ansible
+
+```sh
+cd ansible
+ansible-playbook site.yml --ask-become-pass --check --diff     # what would change
+ansible-playbook site.yml --ask-become-pass --tags kiosk       # one role
+ansible -m ping moonlight_clients
+```
+
+- [ ] `moonlight_deb_sha256` set and matching the file in `artifacts/`.
+- [ ] `firmware-intel-graphics` not installable: add `non-free-firmware` to the APT sources.
+- [ ] Second run shows changes: see "Idempotency check" in `implementation-plan.md`.

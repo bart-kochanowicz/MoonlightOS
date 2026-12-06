@@ -1,0 +1,6 @@
+{#- Qt EGLFS KMS configuration (QT_QPA_EGLFS_KMS_CONFIG). Managed by Ansible (MoonlightOS). -#}
+{%- set config = {'device': kiosk_drm_device, 'hwcursor': false} -%}
+{%- if kiosk_eglfs_output_name -%}
+{%- set _ = config.update({'outputs': [{'name': kiosk_eglfs_output_name, 'mode': kiosk_eglfs_output_mode}]}) -%}
+{%- endif -%}
+{{ config | to_nice_json(indent=2) }}

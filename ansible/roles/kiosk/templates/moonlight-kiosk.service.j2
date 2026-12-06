@@ -1,0 +1,45 @@
+# Managed by Ansible (MoonlightOS).
+# Moonlight Qt kiosk on {{ kiosk_tty }} as the unprivileged user "{{ kiosk_user }}".
+#
+# Repair over SSH:
+#   sudo moonlightos-maintenance on     # stop kiosk, give tty1 a login prompt, keep it stopped
+#   journalctl -b -u {{ kiosk_service_name }}
+#   sudo moonlightos-maintenance off    # back to kiosk
+[Unit]
+Description=MoonlightOS kiosk (Moonlight Qt, {{ kiosk_session }} session on {{ kiosk_tty }})
+After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service
+After=network-online.target sound.target getty@{{ kiosk_tty }}.service
+Wants=network-online.target
+Conflicts=getty@{{ kiosk_tty }}.service
+ConditionPathExists=/dev/tty0
+ConditionPathExists=!/etc/moonlightos/maintenance
+# Crash loop protection: after {{ kiosk_start_limit_burst }} failed starts in {{ kiosk_start_limit_interval_sec }} s
+# the unit stays failed and {{ kiosk_tty }} gets a normal login prompt instead.
+StartLimitIntervalSec={{ kiosk_start_limit_interval_sec }}
+StartLimitBurst={{ kiosk_start_limit_burst }}
+OnFailure=getty@{{ kiosk_tty }}.service
+
+[Service]
+Type=simple
+User={{ kiosk_user }}
+WorkingDirectory=~
+# Opens a logind session on seat0 for {{ kiosk_tty }}: XDG_RUNTIME_DIR, device ACLs, DRM master.
+PAMName=moonlightos-kiosk
+TTYPath=/dev/{{ kiosk_tty }}
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier={{ kiosk_tty }}
+UtmpMode=user
+EnvironmentFile=/etc/moonlightos/kiosk.env
+ExecStart=/usr/local/libexec/moonlightos/kiosk-session
+# Any exit (crash, or "Exit" chosen in the UI) brings the menu back.
+Restart=always
+RestartSec={{ kiosk_restart_sec }}
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

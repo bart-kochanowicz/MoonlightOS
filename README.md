@@ -1,0 +1,125 @@
+# MoonlightOS
+
+A dedicated game-streaming client for the TV: Debian 13 minimal on a Lenovo ThinkCentre M720q Tiny,
+booting straight into [Moonlight Qt](https://github.com/moonlight-stream/moonlight-qt) full screen,
+operated with an Xbox controller, streaming 4K 60 FPS HEVC from a Sunshine host.
+
+No Steam, no Gamescope, no desktop environment. The default session draws directly with DRM/KMS;
+a cage (Wayland kiosk) session is kept as a fallback.
+
+> Status: **phase 0 done** (repository, plan, Ansible base, local validation).
+> Nothing has run on the M720q yet. Everything marked **[HW]** in the docs still needs the hardware test.
+
+## Hardware
+
+| Role | Hardware |
+| --- | --- |
+| Client | Lenovo M720q Tiny, Core i3-8100T, Intel UHD 630, 8 GB RAM, 256 GB SSD |
+| Display | LG TV through an active DisplayPort → HDMI 2.0 adapter (4K 60 Hz) |
+| Host | Ryzen 7 7800X3D, Radeon RX 7900 XTX, Sunshine |
+| Network | Wired, UniFi; client and host may be on different VLANs |
+| Controller | Xbox controller, 2.4 GHz USB receiver (model to be confirmed) |
+
+## MVP in one paragraph
+
+Power on → `moonlight-kiosk.service` starts Moonlight Qt 6.2.0 on tty1 as the unprivileged user
+`moonlight` → menu on the TV at 3840×2160@60 → pick host and game with the controller → HEVC stream,
+hardware decoded with VA-API (iHD), audio over HDMI → Start+Select+LB+RB ends the stream and returns to
+the menu. If Moonlight crashes or exits, systemd restarts it; if it keeps failing, tty1 gets a login
+prompt and SSH stays available for repair. Stream starts at 90 Mb/s and goes up to 150 Mb/s only after
+the acceptance runs pass.
+
+## Repository layout
+
+```
+README.md
+docs/
+  implementation-plan.md      phases, acceptance criteria, idempotency check, post-MVP plan, [HW] register
+  moonlight-qt-on-debian.md   upstream check: version, install source, Qt version, embedded/gpuslow
+  first-test-m720q.md         step-by-step manual vertical test on the M720q (phase 1)
+  troubleshooting.md          diagnostic checklist (kiosk, display, VA-API, audio, controller, VLANs)
+  acceptance-test-report.md   template for recording measurements
+scripts/
+  build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
+  validate.sh                 local checks (lint, syntax, template rendering)
+artifacts/                    the built .deb goes here (ignored by Git)
+ansible/
+  site.yml                    base → hardware → moonlight → kiosk
+  inventory/hosts.example.yml example inventory (documentation addresses only)
+  inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum)
+  roles/base/                 Debian 13 check, SSH drop-in, persistent journal, quiet console
+  roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI
+  roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
+  roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
+                              moonlightos-maintenance / -pair / -diag helpers
+  tests/                      offline template rendering test
+```
+
+## Moonlight Qt: version and source
+
+**Moonlight Qt 6.2.0**, built locally as a Debian 13 amd64 package with upstream's own packaging recipe
+([`cgutman/moonlight-packaging`](https://github.com/cgutman/moonlight-packaging), target `amd64`/`trixie`,
+pinned commit), against Debian's Qt 6.8.2. Upstream publishes no amd64 Debian package, and the official
+AppImage is built without DRM/EGLFS support, so a local build of the upstream recipe is the only official
+path to direct DRM/KMS on Debian 13 x86-64. The qmake options `embedded` and `gpuslow` are not used; their
+effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Details and code references:
+[`docs/moonlight-qt-on-debian.md`](docs/moonlight-qt-on-debian.md).
+
+## Quick start
+
+1. **Build the package** (any x86-64 Linux machine with Docker; Apple Silicon works through emulation, slowly):
+
+   ```sh
+   scripts/build-moonlight-deb.sh
+   # → artifacts/moonlight-qt_6.2.0-1_amd64.deb and its SHA-256
+   ```
+
+2. **Manual vertical test on the M720q** (before any automation):
+   follow [`docs/first-test-m720q.md`](docs/first-test-m720q.md) and fill in
+   [`docs/acceptance-test-report.md`](docs/acceptance-test-report.md).
+
+3. **Configure Ansible** on your workstation:
+
+   ```sh
+   cd ansible
+   ansible-galaxy collection install -r requirements.yml
+   cp inventory/hosts.example.yml inventory/hosts.yml     # real address and admin user, not committed
+   $EDITOR inventory/group_vars/moonlight_clients.yml     # moonlight_deb_sha256, ALSA PCM, renderer
+   ansible-playbook site.yml --ask-become-pass
+   ```
+
+4. **Pair** with the controller in the Moonlight UI, or over SSH when the host is on another VLAN:
+   `sudo moonlightos-pair <sunshine-address>` and enter the printed PIN in the Sunshine web UI.
+
+5. **Check idempotency**: a second `ansible-playbook site.yml` run must report `changed=0`
+   (see [`docs/implementation-plan.md`](docs/implementation-plan.md#idempotency-check)).
+
+## Operating the client
+
+| Task | How |
+| --- | --- |
+| End a stream | Controller: Start+Select+LB+RB. Keyboard: Ctrl+Alt+Shift+Q |
+| Statistics overlay | Controller: Select+LB+RB+X. Keyboard: Ctrl+Alt+Shift+S |
+| Diagnostics report | `sudo moonlightos-diag` |
+| Stop the kiosk for repair (stays off after reboot) | `sudo moonlightos-maintenance on` |
+| Back to kiosk | `sudo moonlightos-maintenance off` |
+| Kiosk logs | `journalctl -b -u moonlight-kiosk` |
+| Stream statistics of the last session | `journalctl -b -u moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
+| Switch renderer for an A/B test | `kiosk_prefer_drm_renderer: true/false`, re-run the playbook |
+| Switch to the cage fallback session | `kiosk_session: cage`, re-run the playbook |
+
+## Local validation
+
+```sh
+scripts/validate.sh
+```
+
+Runs `bash -n`, shellcheck, yamllint, `ansible-inventory`, `ansible-playbook --syntax-check`, an offline
+render of all templates for the kms, kms+DRM and cage variants, and ansible-lint. Tools that are not
+installed are skipped with a message.
+
+## Out of scope for the MVP
+
+Suspend/wake with the controller, Wake-on-LAN (client and host), LG power and input switching through
+Home Assistant are planned as phase 3. A custom ISO, HDR, MQTT and LG remote control are separate
+extensions. See [`docs/implementation-plan.md`](docs/implementation-plan.md).

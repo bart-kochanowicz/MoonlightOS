@@ -1,0 +1,27 @@
+---
+# Graphics: i915 firmware (DMC/GuC/HuC, from non-free-firmware), Mesa EGL/GBM,
+# the iHD VA-API driver for HEVC decode, and inspection tools.
+hardware_graphics_packages:
+  - firmware-intel-graphics
+  - libgl1-mesa-dri
+  - libegl-mesa0
+  - libgbm1
+  - intel-media-va-driver
+  - vainfo
+  - libdrm-tests # modetest
+  - drm-info
+  - intel-gpu-tools # intel_gpu_top: shows the "Video" (decode) engine load
+
+hardware_audio_packages:
+  - alsa-utils
+
+# evtest/jstest for checking the Xbox receiver before Moonlight sees it.
+hardware_input_packages:
+  - evtest
+  - joystick
+
+# ALSA default device -> HDMI/DP output carrying audio to the TV.
+# The value depends on which DisplayPort connector the adapter uses. [HW]
+hardware_alsa_manage: true
+hardware_alsa_hdmi_pcm: "hdmi:CARD=PCH,DEV=0"
+hardware_alsa_ctl_card: PCH

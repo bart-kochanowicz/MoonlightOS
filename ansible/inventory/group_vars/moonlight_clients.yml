@@ -1,0 +1,33 @@
+---
+# Shared, non-secret settings for all MoonlightOS clients.
+# Per-host values (addresses, ALSA device found on the hardware) belong in
+# inventory/hosts.yml or inventory/host_vars/<host>.yml, both ignored by Git.
+
+# --- Moonlight package (built by scripts/build-moonlight-deb.sh) ---------------
+moonlight_version: "6.2.0"
+moonlight_package_revision: "1"
+# SHA-256 printed by the build script. Must be set before the moonlight role runs.
+moonlight_deb_sha256: ""
+
+# --- Kiosk session ---------------------------------------------------------------
+# kms  = Moonlight Qt directly on DRM/KMS (Qt EGLFS + SDL KMSDRM). Preferred path.
+# cage = Moonlight Qt under the cage Wayland kiosk compositor. Fallback path.
+kiosk_session: kms
+# false: EGL renderer on top of VA-API (upstream default on x86).
+# true:  GL_IS_SLOW=1, try the direct DRM plane renderer first (A/B test in phase 1).
+kiosk_prefer_drm_renderer: false
+
+# Qt KMS output selection. Leave empty to let Qt use the first connected output.
+# Qt names connectors as <type><id>, e.g. "DP1", "DP2", "HDMI1" (not "DP-1"). [HW]
+kiosk_eglfs_output_name: ""
+kiosk_eglfs_output_mode: "3840x2160@60"
+
+# --- Audio -------------------------------------------------------------------------
+# ALSA PCM of the DisplayPort/HDMI output that carries audio to the LG TV.
+# Find it on the hardware (docs/first-test-m720q.md, step 6). [HW]
+hardware_alsa_hdmi_pcm: "hdmi:CARD=PCH,DEV=0"
+
+# --- Moonlight stream settings managed by Ansible -----------------------------------
+# Start of the bitrate ladder: 80-100 Mb/s; raise to 150 Mb/s only after the
+# acceptance runs pass (docs/implementation-plan.md, AC-STREAM-*).
+kiosk_moonlight_bitrate_kbps: 90000

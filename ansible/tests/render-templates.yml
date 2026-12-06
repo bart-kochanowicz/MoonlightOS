@@ -1,0 +1,44 @@
+---
+# Offline test: render the role templates on the controller for both kiosk
+# session types and check the results. No target host is touched.
+#
+#   ansible-playbook -i localhost, -c local tests/render-templates.yml
+- name: Render MoonlightOS templates locally
+  hosts: localhost
+  gather_facts: false
+  vars:
+    render_root: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/moonlightos-render"
+    render_cases:
+      - name: kms
+        kiosk_session: kms
+        kiosk_prefer_drm_renderer: false
+        kiosk_eglfs_output_name: ""
+      - name: kms-drm-dp1
+        kiosk_session: kms
+        kiosk_prefer_drm_renderer: true
+        kiosk_eglfs_output_name: DP1
+      - name: cage
+        kiosk_session: cage
+        kiosk_prefer_drm_renderer: false
+        kiosk_eglfs_output_name: ""
+  tasks:
+    - name: Load role defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../roles/{{ item }}/defaults/main.yml"
+      loop: [base, hardware, kiosk]
+
+    - name: Create render directories
+      ansible.builtin.file:
+        path: "{{ render_root }}/{{ item.name }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ render_cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Render templates
+      ansible.builtin.include_tasks: render-case.yml
+      loop: "{{ render_cases }}"
+      loop_control:
+        loop_var: render_case
+        label: "{{ render_case.name }}"

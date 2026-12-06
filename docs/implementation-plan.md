@@ -1,0 +1,222 @@
+# MoonlightOS implementation plan
+
+Dedicated Moonlight client for the living-room TV: Debian 13 on a Lenovo ThinkCentre M720q Tiny,
+Moonlight Qt full screen from boot, operated with an Xbox controller, streaming from Sunshine.
+
+Markers used below:
+
+- **[HW]** needs the physical M720q (and usually the TV, controller and Sunshine host). Results are
+  only accepted after this test; nothing marked [HW] counts as done from desk work alone.
+- **[LOCAL]** can be checked on the workstation (`scripts/validate.sh`).
+
+## Fixed context
+
+| Item | Value |
+| --- | --- |
+| Client | Lenovo M720q Tiny, Core i3-8100T, Intel UHD 630 (Gen 9.5), 8 GB RAM, 256 GB SSD |
+| Display | LG TV via active DisplayPort → HDMI 2.0 adapter; KDE already runs 4K 60 Hz smoothly on this chain |
+| Host | Ryzen 7 7800X3D, RX 7900 XTX, Sunshine |
+| Network | Wired on both ends, UniFi, client and host possibly on different VLANs |
+| Controller | Xbox controller with a 2.4 GHz USB receiver (exact model to be confirmed) |
+| Known issue to avoid | Bazzite Steam Gaming Mode (Gamescope) stutters in menus on this hardware, hence no Steam/Gamescope/desktop in the default session |
+
+## Architecture (MVP)
+
+```
+power on → systemd (multi-user.target)
+         → moonlight-kiosk.service   User=moonlight, PAMName=moonlightos-kiosk, TTYPath=/dev/tty1
+             → logind session on seat0 (device ACLs, XDG_RUNTIME_DIR, DRM master)
+             → /usr/local/libexec/moonlightos/kiosk-session
+                 kms  (default): moonlight-qt → Qt EGLFS (UI) + SDL KMSDRM (stream)
+                 cage (fallback): cage -s -- moonlight-qt → Qt Wayland + SDL Wayland
+             → VA-API (iHD) HEVC decode → EGL renderer (default) or DRM plane renderer (GL_IS_SLOW=1)
+             → audio: SDL ALSA → /etc/asound.conf default → hdmi:CARD=PCH,DEV=n
+         Restart=always; after 5 failed starts in 120 s → unit failed → getty on tty1
+sshd always runs independently of the kiosk.
+```
+
+- Moonlight Qt **6.2.0**, built with upstream's Debian packaging recipe; see
+  [`moonlight-qt-on-debian.md`](moonlight-qt-on-debian.md) for the source, the version and what
+  `embedded`/`gpuslow` mean. The kiosk sets their run-time equivalents (`HAS_DESKTOP_ENVIRONMENT=0`,
+  `GL_IS_SLOW`).
+- The kiosk account `moonlight` has no root rights and a locked password. Access to the GPU, input and
+  audio comes from the logind session (ACLs) and from the groups `video`, `render`, `input`, `audio`.
+- Repair over SSH: `sudo moonlightos-maintenance on|off|status`, `sudo moonlightos-diag`,
+  `journalctl -b -u moonlight-kiosk`. Pairing without a keyboard: `sudo moonlightos-pair <address>`.
+
+## Phase 0: repository and desk checks (this change)  [LOCAL]
+
+Deliverables: README, this plan, the upstream note, the first-test procedure, the troubleshooting
+checklist, the report template, the Ansible base (4 roles), build and validation scripts.
+
+| ID | Criterion | How to check |
+| --- | --- | --- |
+| AC-REPO-1 | `scripts/validate.sh` passes: bash -n, shellcheck, yamllint, inventory parse, `ansible-playbook --syntax-check`, template rendering for kms/kms+DRM/cage, ansible-lint (production profile) | Run it |
+| AC-REPO-2 | No real addresses, users' secrets or keys in the repository | `git grep -nE "([0-9]{1,3}\.){3}[0-9]{1,3}"` shows only RFC 5737 documentation ranges (192.0.2.0/24, 198.51.100.0/24) |
+| AC-REPO-3 | Upstream facts used in the docs are tied to a tag/commit | `moonlight-qt-on-debian.md` |
+
+## Phase 1: manual vertical test on the M720q  [HW]
+
+Procedure: [`first-test-m720q.md`](first-test-m720q.md). Results: [`acceptance-test-report.md`](acceptance-test-report.md).
+
+| ID | Criterion |
+| --- | --- |
+| AC-HW-DISPLAY | The DisplayPort connector of the adapter reports `connected`, offers 3840x2160 at 60 Hz, and both the Moonlight UI and the stream run at 3840x2160@60 (checked with `modetest`/`i915_display_info`, not by eye). |
+| AC-HW-VAAPI | `vainfo` on the render node shows the iHD driver with `VAProfileHEVCMain : VAEntrypointVLD`. |
+| AC-HW-DECODER | During the stream the log shows `Using VAAPI accelerated renderer on KMSDRM` and `Renderer '<EGL or DRM>' with 'VAAPI' backend chosen`; the overlay shows HEVC at 3840x2160; `intel_gpu_top` shows load on the Video engine. A software-decoding run does not count. |
+| AC-HW-AUDIO | Stream audio plays on the TV through the adapter; the PCM is recorded. |
+| AC-HW-PAD | The controller is detected (`evtest`), navigates the Moonlight UI, works in the stream, ends the stream with Start+Select+LB+RB, and keeps navigating the UI after disconnecting, twice in a row. |
+| AC-HW-RENDERER | EGL and DRM renderers compared on the same content and bitrate; choice recorded with numbers. |
+| AC-HW-KMS-OR-CAGE | Either the direct DRM/KMS session passes all of the above, or the cage session was tested on the same stream and is better; the decision and reason are recorded. |
+
+### Streaming acceptance (part of phase 1, repeated in phase 2 under the kiosk)
+
+All runs: 3840×2160, 60 FPS, SDR, HEVC, hardware decoding forced, wired on both ends, the same
+content with constant motion, **10 minutes** per run, values from the `Global video stats` block
+logged when the stream ends.
+
+| ID | Measure | Target (proposed, confirm after the first run) |
+| --- | --- | --- |
+| AC-STREAM-FPS | "Rendering frame rate" | ≥ 59.5 FPS average |
+| AC-STREAM-DECODE | "Average decoding time" (decoder only) | ≤ 8 ms average, never consistently above the 16.7 ms frame budget |
+| AC-STREAM-NETDROP | "Frames dropped by your network connection" | ≤ 0.1 % |
+| AC-STREAM-JITTER | "Frames dropped due to network jitter" | ≤ 0.5 % |
+| AC-STREAM-QUEUE | "Average frame queue delay" and "Average rendering time (including monitor V-sync latency)" | Recorded; no target, used to compare renderers |
+| AC-STREAM-SMOOTH | Observed smoothness: no periodic stutter or tearing in a pan/UFO test, no audio dropouts | Pass/fail with notes; record a short phone video if anything is seen |
+| AC-STREAM-LAG | End-to-end input lag, 240 fps camera, 20 samples | Reported as median and p90 in ms. **Reported separately from decode time**; no pass threshold in the MVP, but it must be measured before the MVP is closed. |
+
+Bitrate ladder: start at **90 Mb/s** (inside 80-100). Then 100 → 120 → 150 Mb/s, one 10-minute run
+each. Move up only if the previous step passed AC-STREAM-FPS/NETDROP/JITTER/SMOOTH. The kiosk default
+(`kiosk_moonlight_bitrate_kbps`) is the highest step that passed, with one step of margin if the top
+step was borderline. 150 Mb/s is Moonlight's slider maximum without "unlock bitrate".
+
+Decode time is reported on its own because it measures only the client's decoder. Total input lag also
+includes the controller, the host's capture and encode, the network, frame queueing, the display's
+processing and the panel. A good decode time does not prove low input lag, and the other way round.
+
+## Phase 2: autostart, supervision and Ansible  [LOCAL] + [HW]
+
+Steps:
+
+1. Copy `ansible/inventory/hosts.example.yml` to `hosts.yml`, fill in the address and admin user.
+2. Put the phase 1 results into `group_vars/moonlight_clients.yml` or `host_vars/<host>.yml`
+   (`hardware_alsa_hdmi_pcm`, `kiosk_prefer_drm_renderer`, optionally `kiosk_eglfs_output_name`,
+   `kiosk_session`), plus `moonlight_deb_sha256`.
+3. `ansible-galaxy collection install -r requirements.yml`
+4. `ansible-playbook site.yml --ask-become-pass`
+5. Pair for the kiosk user, either with the controller in the UI (host discovered) or with
+   `sudo moonlightos-pair <sunshine-address>` over SSH (host on another VLAN, no keyboard).
+
+| ID | Criterion |
+| --- | --- |
+| AC-KIOSK-BOOT | Cold boot to the Moonlight menu on the TV without any input, in ≤ 60 s from power-on (record the time). |
+| AC-KIOSK-USER | `ps -o user= -C moonlight-qt` shows `moonlight`; the account is not in `sudo`; `loginctl` shows its session on seat0, tty1, active. |
+| AC-KIOSK-CRASH | `sudo pkill -KILL moonlight-qt` → menu back on the TV in ≤ 10 s, controller works. |
+| AC-KIOSK-EXIT | Choosing quit in the Moonlight UI → menu back (Restart=always). |
+| AC-KIOSK-DISCONNECT | Start+Select+LB+RB during a stream → app grid; controller works; repeated 3 times. |
+| AC-KIOSK-NETLOSS | Unplug the client's network cable during a stream for 30 s → Moonlight shows an error and returns to the menu; after re-plugging, a new stream starts from the pad. |
+| AC-KIOSK-PAD-REPLUG | Unplug and re-plug the USB receiver in the menu and during a stream → the controller works again without restarting Moonlight. |
+| AC-KIOSK-CRASHLOOP | With a broken setting (e.g. `kiosk_extra_env: {QT_QPA_PLATFORM: none}`) the unit fails after 5 starts, tty1 shows a login prompt, SSH works, and `sudo moonlightos-maintenance on/off` brings the kiosk back after reverting. |
+| AC-KIOSK-REPAIR | With the kiosk running, `sudo moonlightos-maintenance on` → login prompt on tty1, kiosk stays off after reboot; `off` → kiosk back. |
+| AC-KIOSK-STREAM | The phase 1 streaming acceptance (AC-STREAM-*) passes again under the kiosk service at the chosen bitrate. |
+| AC-ANSIBLE-IDEMPOTENT | See below. |
+
+### Idempotency check
+
+The playbook must not report changes when nothing changed:
+
+```sh
+cd ansible
+ansible-playbook site.yml --ask-become-pass                            # run 1: changes expected
+ansible-playbook site.yml --ask-become-pass | tee /tmp/run2.log        # run 2
+grep -E "^\S+\s+:\s+ok=" /tmp/run2.log                                  # must show changed=0 failed=0
+ansible-playbook site.yml --ask-become-pass --check --diff             # run 3: changed=0, empty diff
+```
+
+Pass: run 2 and run 3 report `changed=0` and `failed=0` for the client, and the kiosk was not
+restarted by run 2 (`systemctl show -p NRestarts,ActiveEnterTimestamp moonlight-kiosk` unchanged).
+
+Known causes of false changes, already handled:
+
+- Moonlight rewrites `Moonlight.conf` and writes booleans as lowercase `true`/`false`; Ansible
+  writes the same strings.
+- `apt` cache refreshes are combined with package installs, so a refresh alone does not count.
+- Read-only `command` tasks have `changed_when: false`.
+
+One deliberate exception: if the kiosk is in maintenance mode, Ansible does not start it and prints a
+note instead.
+
+`--check` on a fresh machine fails at the `.deb` install (the file is not copied in check mode); use
+check mode only after the first real run.
+
+## Phase 3 (after the MVP): power and TV control  [HW]
+
+Order: measure first, automate second. Each item ends with a short note on what worked on this
+hardware.
+
+1. **Suspend and resume of the M720q.**
+   - `systemctl suspend` from SSH; check S3 (`cat /sys/power/mem_sleep` should offer `deep`), resume
+     time, that the display comes back at 4K60, audio works, and Moonlight still has its hosts.
+   - Kiosk behaviour after resume: if Moonlight or SDL loses the DRM output or the controller, add a
+     `systemd-sleep` hook that restarts `moonlight-kiosk.service` after resume.
+   - Idle policy: suspend after N minutes in the menu (no stream). Moonlight has no idle hook, so this
+     needs a small watcher (for example a systemd timer checking for active stream sockets/UDP traffic
+     to Sunshine). Never suspend during a stream.
+2. **Wake the M720q with the controller.** Depends on the receiver, BIOS and driver:
+   - BIOS option for USB wake from S3 must exist and be enabled; Lenovo's Tiny BIOS options vary by
+     version.
+   - `/proc/acpi/wakeup` must have `XHC` enabled, and the receiver's
+     `/sys/bus/usb/devices/<port>/power/wakeup` set to `enabled` (udev rule).
+   - The receiver must signal remote wake when the controller is switched on. The Xbox 360 receiver
+     with `xpad` and the Xbox Wireless Adapter with `xone` behave differently; test, do not assume.
+   - **Alternative: Wake-on-LAN of the M720q.** BIOS "Wake on LAN" enabled, `ethtool -s <if> wol g`
+     persisted with a systemd `.link` file (`WakeOnLan=magic`), and the magic packet sent by Home
+     Assistant (same VLAN, or a directed broadcast/relay on UniFi).
+3. **Wake-on-LAN of the Sunshine host.**
+   - Enable WoL in the host's BIOS and OS (Windows: NIC "Wake on Magic Packet", disable fast startup if
+     it prevents WoL; Linux: `ethtool`).
+   - Moonlight can send WoL for a known offline host ("Wake PC"), but a broadcast does not cross
+     VLANs. Preferred: Home Assistant sends the magic packet on the host's VLAN.
+   - Flow: controller wakes the M720q → kiosk starts → Moonlight shows the host as offline → "Wake PC"
+     or HA automation → host online.
+4. **LG TV power and HDMI input via Home Assistant.**
+   - HA `webostv` integration; TV option "Turn on via Wi-Fi/LAN" (or "Mobile TV On") enabled.
+   - On M720q resume: the client calls an HA webhook (or HA notices the client is up via ping/MQTT later),
+     HA powers the TV on with WoL and runs `media_player.select_source` for the right HDMI input.
+   - HDMI-CEC is not an option on this chain: the Intel iGPU has no CEC on DisplayPort, and the active
+     adapter does not add it.
+   - On TV off/idle: optionally suspend the client.
+
+Acceptance for phase 3 is written once the measurements above are known (for example "controller power
+button to stream-ready menu on the TV in ≤ 20 s").
+
+## Separate extensions (not part of the MVP)
+
+| Extension | Notes |
+| --- | --- |
+| Custom installer ISO | Debian preseed or `live-build` with the playbook baked in. Only after the playbook is stable. |
+| HDR | Needs HEVC Main10 decode (UHD 630 has it), the DRM renderer (Moonlight only sends HDR metadata to the display from the DRM renderer on Linux), 10-bit output through the DP→HDMI adapter at 4K60 (bandwidth limits: 4K60 10-bit needs 4:2:2/4:2:0 on HDMI 2.0), and HDR on the Sunshine side. Separate test plan. |
+| MQTT | Publish kiosk state (menu/streaming/maintenance) and receive commands (restart kiosk, suspend). Useful with Home Assistant, but not required for phase 3. |
+| LG remote control | Navigate Moonlight with the TV remote. Needs CEC (not available here) or an HA → client bridge that injects key events (uinput). |
+| Xbox Wireless Adapter (`xone`) automation | Only if the receiver turns out to need it: DKMS, firmware, Secure Boot signing. |
+| Unattended upgrades | Security updates without breaking the kiosk; pin/hold `moonlight-qt`. |
+
+## Hardware verification register
+
+Assumptions made in the repository that only the M720q can confirm. Update the status column after
+the test.
+
+| ID | Assumption | Where it is used | Status |
+| --- | --- | --- | --- |
+| HW-01 | The adapter's connector shows up as `DP-n`, offers 3840x2160@60, and Qt's default (preferred mode) picks it | `kiosk_eglfs_output_*` | open |
+| HW-02 | The iGPU is at PCI 00:02.0, so `/dev/dri/by-path/pci-0000:00:02.0-card` and `-render` exist | `kiosk_drm_device`, `moonlightos-diag` | open |
+| HW-03 | iHD (intel-media-va-driver 25.2) decodes HEVC Main 4K60 on UHD 630 with Moonlight 6.2.0 | `kiosk_libva_driver` | open |
+| HW-04 | EGL renderer vs DRM plane renderer: which one is smoother/faster | `kiosk_prefer_drm_renderer` | open |
+| HW-05 | HDMI audio passes through the active adapter; PCM `hdmi:CARD=PCH,DEV=n` | `hardware_alsa_hdmi_pcm` | open |
+| HW-06 | The 2.4 GHz receiver works with the in-kernel `xpad` driver | role `hardware`, phase 3 wake | open |
+| HW-07 | SDL's ALSA backend opens the default device (no PulseAudio/PipeWire running) with acceptable latency | `kiosk_sdl_audio_driver` | open |
+| HW-08 | The logind session from `PAMName=moonlightos-kiosk` becomes active on seat0 and Qt/SDL get DRM master | kiosk unit | open |
+| HW-09 | `moonlight-qt pair` run by `moonlightos-pair` shows its dialog on tty1 and exits after pairing | `moonlightos-pair` | open |
+| HW-10 | Moonlight returns to the app grid after Start+Select+LB+RB and after network loss under KMSDRM | AC-KIOSK-* | open |
+| HW-11 | cage 0.2.0 drives 3840x2160@60 by default (fallback only) | `kiosk_session: cage` | open |
+| HW-12 | 80-150 Mb/s HEVC 4K60 stays within AC-STREAM-* on this network | bitrate ladder | open |

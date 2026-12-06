@@ -1,0 +1,67 @@
+---
+- name: Check that the package checksum is configured
+  ansible.builtin.assert:
+    that:
+      - moonlight_deb_sha256 is match('^[0-9a-f]{64}$')
+    fail_msg: >-
+      Set moonlight_deb_sha256 (lowercase hex SHA-256 of {{ moonlight_deb_filename }}).
+      Build the package with scripts/build-moonlight-deb.sh, which prints the value.
+    quiet: true
+
+- name: Inspect the Moonlight package on the controller
+  ansible.builtin.stat:
+    path: "{{ moonlight_deb_local_path }}"
+    checksum_algorithm: sha256
+  delegate_to: localhost
+  become: false
+  register: moonlight_local_deb
+
+- name: Verify the Moonlight package on the controller
+  ansible.builtin.assert:
+    that:
+      - moonlight_local_deb.stat.exists
+      - moonlight_local_deb.stat.checksum == moonlight_deb_sha256
+    fail_msg: >-
+      {{ moonlight_deb_local_path }} is missing or its SHA-256 does not match moonlight_deb_sha256.
+    quiet: true
+
+- name: Create package cache directory
+  ansible.builtin.file:
+    path: "{{ moonlight_remote_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy the Moonlight package to the client
+  ansible.builtin.copy:
+    src: "{{ moonlight_deb_local_path }}"
+    dest: "{{ moonlight_remote_cache_dir }}/{{ moonlight_deb_filename }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Moonlight runtime packages
+  ansible.builtin.apt:
+    name: "{{ moonlight_runtime_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install Moonlight Qt {{ moonlight_version }}
+  ansible.builtin.apt:
+    deb: "{{ moonlight_remote_cache_dir }}/{{ moonlight_deb_filename }}"
+    state: present
+
+- name: Check the Qt EGLFS KMS plugins
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ moonlight_eglfs_plugins }}"
+  register: moonlight_eglfs_stat
+
+- name: Verify the Qt EGLFS KMS plugins are installed
+  ansible.builtin.assert:
+    that: moonlight_eglfs_stat.results | rejectattr('stat.exists') | list | length == 0
+    fail_msg: "Missing Qt EGLFS plugin(s): {{ moonlight_eglfs_stat.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+    quiet: true
+  when: not ansible_check_mode

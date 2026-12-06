@@ -1,0 +1,23 @@
+# Locally built Moonlight Qt packages (see scripts/build-moonlight-deb.sh)
+artifacts/*
+!artifacts/.gitkeep
+!artifacts/README.md
+
+# Build workspace for the upstream packaging recipe
+.build/
+
+# Real inventory and per-host data (addresses, users) stay local
+ansible/inventory/hosts.yml
+ansible/inventory/host_vars/
+
+# Ansible / Python leftovers
+*.retry
+.venv/
+__pycache__/
+
+# Test notes with real addresses or screenshots
+test-results/
+
+# Created by ansible-lint / ansible-galaxy in the working tree
+.ansible/
+ansible/collections/
