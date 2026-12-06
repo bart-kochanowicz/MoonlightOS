@@ -1,0 +1,16 @@
+---
+# Runs only when the package file on the client changed but apt did not install it in this run,
+# which means the version is the same and only the content differs.
+- name: Reinstall Moonlight package
+  ansible.builtin.command:
+    argv:
+      - apt-get
+      - install
+      - --reinstall
+      - --yes
+      - "{{ moonlight_remote_cache_dir }}/{{ moonlight_deb_filename }}"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: moonlight_deb_install is not changed
+  changed_when: true
+  notify: Restart kiosk
