@@ -40,6 +40,9 @@
     owner: root
     group: root
     mode: "0644"
+  # Reports a change only when the content differs. apt compares versions only, so a rebuild with
+  # the same version is reinstalled by the handler.
+  notify: Reinstall Moonlight package
 
 - name: Install Moonlight runtime packages
   ansible.builtin.apt:
@@ -52,6 +55,9 @@
   ansible.builtin.apt:
     deb: "{{ moonlight_remote_cache_dir }}/{{ moonlight_deb_filename }}"
     state: present
+  register: moonlight_deb_install
+  # Handler of the kiosk role: the running kiosk must pick up the new binary.
+  notify: Restart kiosk
 
 - name: Check the Qt EGLFS KMS plugins
   ansible.builtin.stat:
