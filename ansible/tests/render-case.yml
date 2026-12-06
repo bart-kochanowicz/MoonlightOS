@@ -41,4 +41,5 @@
       - "'Restart=always' in rendered_unit"
       - "'Conflicts=getty@tty1.service' in rendered_unit"
       - "'PAMName=moonlightos-kiosk' in rendered_unit"
+      - "'network-online.target' not in rendered_unit"
     quiet: true

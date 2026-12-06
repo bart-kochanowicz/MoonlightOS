@@ -110,6 +110,7 @@ Steps:
 | ID | Criterion |
 | --- | --- |
 | AC-KIOSK-BOOT | Cold boot to the Moonlight menu on the TV without any input, in ≤ 60 s from power-on (record the time). |
+| AC-KIOSK-BOOT-OFFLINE | Cold boot with the client's network cable unplugged → Moonlight menu on the TV in ≤ 60 s (record the time); after plugging the cable in, paired hosts become reachable without restarting Moonlight. |
 | AC-KIOSK-USER | `ps -o user= -C moonlight-qt` shows `moonlight`; the account is not in `sudo`; `loginctl` shows its session on seat0, tty1, active. |
 | AC-KIOSK-CRASH | `sudo pkill -KILL moonlight-qt` → menu back on the TV in ≤ 10 s, controller works. |
 | AC-KIOSK-EXIT | Choosing quit in the Moonlight UI → menu back (Restart=always). |
@@ -220,3 +221,4 @@ the test.
 | HW-10 | Moonlight returns to the app grid after Start+Select+LB+RB and after network loss under KMSDRM | AC-KIOSK-* | open |
 | HW-11 | cage 0.2.0 drives 3840x2160@60 by default (fallback only) | `kiosk_session: cage` | open |
 | HW-12 | 80-150 Mb/s HEVC 4K60 stays within AC-STREAM-* on this network | bitrate ladder | open |
+| HW-13 | With the kiosk started before the network link, Moonlight reaches manual and mDNS-discovered hosts once the link comes up, without a restart | kiosk unit ordering (AC-KIOSK-BOOT-OFFLINE) | open |

@@ -8,8 +8,10 @@
 [Unit]
 Description=MoonlightOS kiosk (Moonlight Qt, {{ kiosk_session }} session on {{ kiosk_tty }})
 After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service
-After=network-online.target sound.target getty@{{ kiosk_tty }}.service
-Wants=network-online.target
+# Deliberately not ordered after the network being online: Moonlight shows its menu without a
+# network and polls hosts on its own, so a missing link at boot must not keep the TV black
+# (AC-KIOSK-BOOT-OFFLINE).
+After=sound.target getty@{{ kiosk_tty }}.service
 Conflicts=getty@{{ kiosk_tty }}.service
 ConditionPathExists=/dev/tty0
 ConditionPathExists=!/etc/moonlightos/maintenance
