@@ -1,0 +1,27 @@
+---
+# OpenSpec project settings. Workflow and conventions: docs/ai-workflow.md, AGENTS.md.
+schema: spec-driven
+
+context: |
+  MoonlightOS provisions one physical machine (Lenovo M720q Tiny, Debian 13) with Ansible so that it
+  boots into Moonlight Qt full screen. There is no application code; the deliverables are Ansible roles,
+  shell helpers, systemd units and Markdown docs.
+  Write every artifact in English.
+  Most behaviour can only be proven on the hardware. Mark each requirement, scenario and task as [LOCAL]
+  (provable with scripts/validate.sh on a workstation) or [HW] (needs the M720q, the TV, the controller
+  or the Sunshine host). A [HW] item is never done from desk work alone.
+  Reuse the acceptance criterion IDs from docs/implementation-plan.md (AC-REPO-*, AC-HW-*, AC-STREAM-*)
+  when a requirement maps to one, and add new IDs there in the same style.
+  Never write real IP addresses, hostnames, users or secrets; use RFC 5737 ranges (192.0.2.0/24,
+  198.51.100.0/24) in examples.
+  Pin every upstream version, tag or commit that a decision depends on.
+
+rules:
+  proposal:
+    - State what stays out of scope, and which phase of docs/implementation-plan.md the change belongs to
+    - Name the [HW] checks the change will need, even if they cannot run yet
+  design:
+    - Record the rejected alternatives and why, when the change picks between session types, renderers or install sources
+  tasks:
+    - End every change with a task that runs scripts/validate.sh, and a task for the second playbook run reporting changed=0 when Ansible roles change
+    - Put [HW] tasks in their own group so they can stay open after the [LOCAL] work is merged
