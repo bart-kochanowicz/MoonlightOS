@@ -48,6 +48,7 @@ if have journalctl; then
     echo "--- session start, renderer and decoder lines (journalctl -b -t ${log_id})"
     journalctl -b -t "$log_id" --no-pager -o cat 2>/dev/null \
         | grep -E "moonlightos:|EGLFS|eglfs|KMSDRM|VAAPI|Renderer '|chosen|Initialized|decoder|Unable|failed|error" \
+        | grep -vE "FFmpeg: \[VAAPI @ [^]]*\] Format 0x" \
         | tail -n 60
     echo "--- last 'Global video stats' block"
     journalctl -b -t "$log_id" --no-pager -o cat 2>/dev/null \
