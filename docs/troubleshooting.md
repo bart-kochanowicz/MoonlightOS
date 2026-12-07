@@ -154,7 +154,29 @@ ip route get <sunshine-address>
       TV in Game mode, host frame rate locked at 60.
 - [ ] Input lag: measure separately (240 fps camera), see the report template.
 
-## 8. Ansible
+## 8. Client does not sleep or wake
+
+```sh
+journalctl -b -t moonlightos-pad-sleep            # each decision: counting, blocked, suspending
+systemctl status moonlightos-pad-sleep            # running = counting down or blocked
+cat /sys/bus/usb/devices/usb*/power/wakeup        # every root hub must say "enabled"
+lsusb | grep -i <vendor>                          # receiver ID with the pad on and off
+journalctl -b -k | grep -E "PM: suspend|Waking up from"
+```
+
+- [ ] Does not sleep: the log says why (stream running, maintenance mode, SSH session). An open SSH
+      login blocks it on purpose; log out. If the log is empty, the receiver's ID with the pad on does
+      not match `power_pad_usb_vendor` / `power_pad_usb_product`.
+- [ ] Sleeps but does not wake with the pad: a root hub shows `disabled` (rule not applied:
+      `sudo udevadm trigger --action=add --subsystem-match=usb --sysname-match='usb*'`), or the BIOS
+      cuts USB power in S3 (enable USB wake, disable ErP). The receiver must change its ID when the pad
+      is switched on; a model that does not re-enumerate cannot wake the client this way.
+- [ ] Wakes again right away: something else on USB changed state; check `journalctl -b -k` around
+      the wake for `usb` lines.
+- [ ] After wake the TV stays black: the display path did not come back; `sudo systemctl restart
+      moonlight-kiosk` and note it in the report (AC-POWER-RESUME).
+
+## 9. Ansible
 
 ```sh
 cd ansible

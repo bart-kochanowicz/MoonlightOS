@@ -1,0 +1,13 @@
+# Managed by Ansible (MoonlightOS).
+# Started (restarted) by udev each time the controller disappears. Suspends the client once the
+# controller has been gone for {{ power_pad_sleep_grace_sec }} s with no stream, no maintenance mode and no SSH
+# session; ends as soon as the controller is back.
+#   journalctl -b -t moonlightos-pad-sleep
+[Unit]
+Description=MoonlightOS: suspend after the controller has been off for {{ power_pad_sleep_grace_sec }} s
+ConditionPathExists=/etc/moonlightos/power.conf
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/moonlightos/pad-sleep
+SyslogIdentifier=moonlightos-pad-sleep

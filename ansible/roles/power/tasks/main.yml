@@ -1,0 +1,84 @@
+---
+- name: Validate power settings
+  ansible.builtin.assert:
+    that:
+      - power_pad_usb_vendor is match('^[0-9A-Fa-f]{4}$')
+      - power_pad_usb_product is match('^[0-9A-Fa-f]{4}$')
+      - power_pad_sleep_grace_sec | int >= 0
+      - power_pad_sleep_poll_sec | int >= 1
+    fail_msg: >-
+      power_pad_usb_vendor and power_pad_usb_product must be 4 hex digits each (as lsusb shows them),
+      power_pad_sleep_grace_sec a number of seconds and power_pad_sleep_poll_sec at least 1.
+    quiet: true
+
+# Also created by the kiosk role; repeated so that --tags power works on its own.
+- name: Create MoonlightOS directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/moonlightos
+    - /usr/local/libexec/moonlightos
+
+- name: Write power settings for the pad sleep helper
+  ansible.builtin.template:
+    src: power.conf.j2
+    dest: /etc/moonlightos/power.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the pad sleep helper
+  ansible.builtin.copy:
+    src: pad-sleep
+    dest: /usr/local/libexec/moonlightos/pad-sleep
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the pad sleep unit
+  ansible.builtin.template:
+    src: moonlightos-pad-sleep.service.j2
+    dest: /etc/systemd/system/moonlightos-pad-sleep.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd units for power
+
+- name: Let every USB root hub wake the client
+  ansible.builtin.copy:
+    src: 90-moonlightos-usb-wakeup.rules
+    dest: /etc/udev/rules.d/90-moonlightos-usb-wakeup.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload udev rules
+    - Apply USB wakeup to the running system
+
+- name: Start the countdown to suspend when the controller is switched off
+  ansible.builtin.template:
+    src: 91-moonlightos-pad-sleep.rules.j2
+    dest: /etc/udev/rules.d/91-moonlightos-pad-sleep.rules
+    owner: root
+    group: root
+    mode: "0644"
+  when: power_pad_sleep_enabled | bool
+  notify: Reload udev rules
+
+- name: Remove the pad sleep rule when pad sleep is off
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/91-moonlightos-pad-sleep.rules
+    state: absent
+  when: not (power_pad_sleep_enabled | bool)
+  notify: Reload udev rules
+
+# Removing the rule does not end a countdown that is already running.
+- name: Stop a running countdown when pad sleep is off
+  ansible.builtin.systemd_service:
+    name: moonlightos-pad-sleep.service
+    state: stopped
+  when: not (power_pad_sleep_enabled | bool)

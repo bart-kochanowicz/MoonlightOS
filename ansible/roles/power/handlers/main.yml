@@ -1,0 +1,13 @@
+---
+- name: Reload systemd units for power
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Reload udev rules
+  ansible.builtin.command: udevadm control --reload
+  changed_when: true
+
+# Re-run the "add" rules for the root hubs only, so their power/wakeup is set without a reboot.
+- name: Apply USB wakeup to the running system
+  ansible.builtin.command: udevadm trigger --action=add --subsystem-match=usb --sysname-match=usb*
+  changed_when: true

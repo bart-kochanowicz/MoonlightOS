@@ -33,3 +33,12 @@ hardware_alsa_hdmi_pcm: "hdmi:CARD=PCH,DEV=0"
 # Start of the bitrate ladder: 80-100 Mb/s; raise to 150 Mb/s only after the
 # acceptance runs pass (docs/implementation-plan.md, AC-STREAM-*).
 kiosk_moonlight_bitrate_kbps: 90000
+
+# --- Power: sleep and wake with the controller (phase 3) -----------------------------
+# Switching the pad on wakes the client (USB root hub wakeup). Switching it off suspends the
+# client after power_pad_sleep_grace_sec without the pad, unless a stream is running, maintenance
+# mode is on or someone is logged in over SSH. USB ID: the receiver while the pad is on.
+power_pad_sleep_enabled: true
+power_pad_usb_vendor: "3537" # GameSir 2.4 GHz receiver, XInput mode
+power_pad_usb_product: "1040"
+power_pad_sleep_grace_sec: 900

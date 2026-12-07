@@ -163,6 +163,11 @@ hardware.
    - Idle policy: suspend after N minutes in the menu (no stream). Moonlight has no idle hook, so this
      needs a small watcher (for example a systemd timer checking for active stream sockets/UDP traffic
      to Sunshine). Never suspend during a stream.
+   - **Measured 2026-12-07 (monitor, not the TV):** `mem_sleep` is `s2idle [deep]`; S3 entry and resume
+     work; resume takes about 1 s, the kiosk keeps running (no restart), the display comes back at
+     4K60, audio and the controller work, and the Sunshine host is online again about 9 s later. A
+     stream right after resume was normal. Implemented as "suspend after the controller has been off
+     for 15 minutes" (role `power`, OpenSpec change `sleep-and-wake-with-controller`).
 2. **Wake the M720q with the controller.** Depends on the receiver, BIOS and driver:
    - BIOS option for USB wake from S3 must exist and be enabled; Lenovo's Tiny BIOS options vary by
      version.
@@ -170,6 +175,11 @@ hardware.
      `/sys/bus/usb/devices/<port>/power/wakeup` set to `enabled` (udev rule).
    - The receiver must signal remote wake when the controller is switched on. The Xbox 360 receiver
      with `xpad` and the Xbox Wireless Adapter with `xone` behave differently; test, do not assume.
+   - **Measured 2026-12-07:** the GameSir receiver declares no remote wakeup (`bmAttributes 0x80`) and
+     has no `power/wakeup` attribute, but it re-enumerates when the pad is switched on (`3537:2106` →
+     `3537:1040`). With `power/wakeup` enabled on the root hub (`usb1`), that wakes the client from S3.
+     Switching the pad off wakes it too, which is why the client only suspends after the pad is off
+     (HW-14). BIOS M1UKT79A needed no change.
    - **Alternative: Wake-on-LAN of the M720q.** BIOS "Wake on LAN" enabled, `ethtool -s <if> wol g`
      persisted with a systemd `.link` file (`WakeOnLan=magic`), and the magic packet sent by Home
      Assistant (same VLAN, or a directed broadcast/relay on UniFi).
@@ -188,8 +198,15 @@ hardware.
      adapter does not add it.
    - On TV off/idle: optionally suspend the client.
 
-Acceptance for phase 3 is written once the measurements above are known (for example "controller power
-button to stream-ready menu on the TV in ≤ 20 s").
+Acceptance for the parts implemented so far (role `power`):
+
+| ID | Criterion |
+| --- | --- |
+| AC-POWER-PAD-WAKE | Client suspended, controller switched on → Moonlight menu on the TV and the controller moves the focus, without a kiosk restart, in ≤ 20 s (record the time). |
+| AC-POWER-PAD-SLEEP | Controller switched off in the menu → the client suspends after `power_pad_sleep_grace_sec` (15 minutes); it does not suspend if the controller is back within that time, during a stream, in maintenance mode, or with an SSH session open; `journalctl -t moonlightos-pad-sleep` says why. |
+| AC-POWER-RESUME | After resume, a stream started from the controller plays at the configured mode with sound and controller input. |
+
+The TV power and input items (4) and the Sunshine host wake (3) get their criteria once measured.
 
 ## Separate extensions (not part of the MVP)
 
@@ -222,3 +239,4 @@ the test.
 | HW-11 | cage 0.2.0 drives 3840x2160@60 by default (fallback only) | `kiosk_session: cage` | open |
 | HW-12 | 80-150 Mb/s HEVC 4K60 stays within AC-STREAM-* on this network | bitrate ladder | open |
 | HW-13 | With the kiosk started before the network link, Moonlight reaches manual and mDNS-discovered hosts once the link comes up, without a restart | kiosk unit ordering (AC-KIOSK-BOOT-OFFLINE) | open |
+| HW-14 | The controller's receiver re-enumerates when the pad is switched on or off, and a wake-enabled USB root hub turns that into a wake from S3 | role `power` | passed by hand on the monitor, 2026-12-07; repeat with the role and on the TV |

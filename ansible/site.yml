@@ -16,3 +16,5 @@
       tags: [moonlight]
     - role: kiosk
       tags: [kiosk]
+    - role: power
+      tags: [power]

@@ -29,7 +29,7 @@ Tools that are missing locally are skipped; CI (`.github/workflows/validate.yml`
 - `docs/implementation-plan.md`: phases and acceptance criteria (AC-* IDs), [HW] register.
 - `docs/ai-workflow.md`: how work flows from idea to merged change, and the skills that drive it.
 - `openspec/specs/`: what the system does now. `openspec/changes/`: proposed and in-progress changes.
-- `ansible/roles/{base,hardware,moonlight,kiosk}`: applied in that order by `ansible/site.yml`.
+- `ansible/roles/{base,hardware,moonlight,kiosk,power}`: applied in that order by `ansible/site.yml`.
 
 ## How to work
 
