@@ -84,17 +84,23 @@ Pass:
 
 If 4K60 is offered but the picture drops out or flickers at 60 Hz while 30 Hz is stable, the DP to HDMI
 link cannot carry the 594 MHz HDMI 2.0 rate. On the first TV test this was a 2 m "DP to HDMI 2.0 4K
-60Hz" cable with the converter in the DP plug. The LG TV rejected reduced-blanking 4K60 timings (533 and
-540 MHz) as "no signal", and Kaby Lake cannot send YCbCr 4:2:0 over DP, so software cannot work around
-it. Use a short **active** DP 1.2 to HDMI 2.0 adapter (4K60 RGB/4:4:4, 18 Gbps, for example Club 3D
-CAC-1070/CAC-2070, Delock 62734, CalDigit or Belkin DP 1.2 to HDMI 2.0) and a certified Premium High
-Speed or Ultra High Speed HDMI cable of 1-2 m. Until then, stay at or below the HDMI 1.4 rate
-(340 MHz) in `host_vars`: 4K30 or 1080p120 (297 MHz) work, 1440p120 (498 MHz) does not. Moonlight's
-full-screen mode switches the TV to the stream's resolution and frame rate, so lower the stream as well
-(`kiosk_moonlight_settings` width, height, fps), not only `kiosk_eglfs_output_mode`; otherwise the
-menu shows but the TV loses the signal when a stream starts. Such converters can also
-hand out a generic 1920x1080 EDID (manufacturer `RGT`) when they fail to read the TV; replug the cable
-rather than forcing a re-probe (`echo detect > .../status`).
+60Hz" cable with the converter in the DP plug. Kaby Lake cannot send YCbCr 4:2:0 over DP, so the
+options are:
+
+- A short **active** DP 1.2 to HDMI 2.0 adapter (4K60 RGB/4:4:4, 18 Gbps, for example Club 3D
+  CAC-1070/CAC-2070, Delock 62734, CalDigit or Belkin DP 1.2 to HDMI 2.0) and a certified Premium
+  High Speed or Ultra High Speed HDMI cable of 1-2 m.
+- A slower 4K60 timing. The TV rejected CVT reduced blanking (533.25 MHz, vertical total 2222), but
+  after the input settings above were right it accepted 540 MHz (CTA vertical timing, horizontal
+  total 4000), and that cable carried it. A Qt modeline alone is not enough: Moonlight switches the
+  TV to the matching mode from the connector's list (594 MHz) when a stream starts, in full-screen
+  and borderless mode alike. Only a mode list without the 594 MHz entries keeps it at 540 MHz.
+- Until one of those is in place, stay at or below the HDMI 1.4 rate (340 MHz) in `host_vars` for both
+  the display (`kiosk_eglfs_output_mode`) and the stream (`kiosk_moonlight_settings` width, height,
+  fps): 4K30 or 1080p120 (297 MHz) work, 1440p120 (498 MHz) does not.
+
+Such converters can also hand out a generic 1920x1080 EDID (manufacturer `RGT`) when they fail to read
+the TV; replug the cable rather than forcing a re-probe (`echo detect > .../status`).
 
 Write down the connector (for example `card1-DP-1`). For Qt the same connector is called `DP1`
 (type name plus id, no dash), which is what `kiosk_eglfs_output_name` expects if you need to force it.
