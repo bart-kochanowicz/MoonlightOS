@@ -8,7 +8,7 @@ all:
       hosts:
         tv-client:
           ansible_host: 192.0.2.10 # Lenovo M720q, client VLAN
-          ansible_user: admin # admin account created by the Debian installer
+          ansible_user: tvadmin # admin account created by the Debian installer ("admin" is reserved)
           # Sunshine host as reachable from the client VLAN. Used only by the
           # diagnostics script (port checks); Moonlight stores paired hosts itself.
           kiosk_sunshine_host: 198.51.100.20
