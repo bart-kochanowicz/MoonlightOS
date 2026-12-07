@@ -1,0 +1,3 @@
+# Managed by Ansible (MoonlightOS). Use the pinned TV EDID on {{ hardware_edid_override_connector }} from boot on.
+# File: /usr/lib/firmware/edid/moonlightos-tv.bin (made with scripts/make-tv-edid.py).
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT drm.edid_firmware={{ hardware_edid_override_connector }}:edid/moonlightos-tv.bin"

@@ -28,3 +28,10 @@ hardware_input_packages:
 hardware_alsa_manage: true
 hardware_alsa_hdmi_pcm: "hdmi:CARD=PCH,DEV=0"
 hardware_alsa_ctl_card: PCH
+
+# Optional pinned EDID for the TV, made with scripts/make-tv-edid.py: a path on the controller
+# (keep it in the git-ignored ansible/inventory/edid/). The kernel then uses this file instead of
+# what the TV reports on hardware_edid_override_connector (kernel name, e.g. DP-1), from boot on.
+# Empty: use the TV's own EDID. Changes to the TV's settings are not seen while it is set. [HW]
+hardware_edid_override_file: ""
+hardware_edid_override_connector: DP-1

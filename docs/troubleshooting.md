@@ -62,6 +62,10 @@ sudo dmesg | grep -iE "i915|drm|dp|link train"
       `first-test-m720q.md` step 4. Until the adapter is replaced, pin a mode at or below 340 MHz
       (4K30, 1080p120) in `host_vars` for both the display and the stream; Moonlight's full-screen
       mode switches the TV to the stream's resolution.
+- [ ] A pinned EDID is in use (`drm.edid_firmware` in `/proc/cmdline`): the mode list comes from
+      `/usr/lib/firmware/edid/moonlightos-tv.bin`, not from the TV, so TV setting changes are not
+      seen. To read the TV again, empty `hardware_edid_override_file`, run the playbook and reboot,
+      then make a new file with `scripts/make-tv-edid.py`.
 - [ ] The mode list is 1920x1080 only and `edid-decode` shows manufacturer `RGT`: the converter failed
       to read the TV and handed out its own EDID; replug the cable (TV end first, then the client).
 - [ ] The CRTC is actually at 3840x2160@60 while in the menu and while streaming. If Qt picked another

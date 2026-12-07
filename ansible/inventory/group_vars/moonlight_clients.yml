@@ -23,6 +23,8 @@ kiosk_prefer_drm_renderer: false
 # Qt names connectors as <type><id>, e.g. "DP1", "DP2", "HDMI1" (not "DP-1"). [HW]
 kiosk_eglfs_output_name: ""
 kiosk_eglfs_output_mode: "3840x2160@60"
+# Per host, in host_vars: hardware_edid_override_file pins a modified TV EDID (for example 4K60 at
+# 540 MHz for a DP-to-HDMI link that cannot carry 594 MHz); see docs/first-test-m720q.md, step 4.
 
 # --- Audio -------------------------------------------------------------------------
 # ALSA PCM of the DisplayPort/HDMI output that carries audio to the LG TV.

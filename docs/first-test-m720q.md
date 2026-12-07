@@ -95,6 +95,18 @@ options are:
   total 4000), and that cable carried it. A Qt modeline alone is not enough: Moonlight switches the
   TV to the matching mode from the connector's list (594 MHz) when a stream starts, in full-screen
   and borderless mode alike. Only a mode list without the 594 MHz entries keeps it at 540 MHz.
+  To get one, pin a modified copy of the TV's EDID:
+
+  ```sh
+  (client)     cat /sys/class/drm/card0-DP-1/edid > /tmp/tv.bin    # TV on, on its input, no pin active
+  (controller) scp tvadmin@<client-address>:/tmp/tv.bin /tmp/tv.bin
+  (controller) mkdir -p ansible/inventory/edid      # git-ignored
+  (controller) scripts/make-tv-edid.py /tmp/tv.bin ansible/inventory/edid/<host>.bin
+  ```
+
+  Then set `hardware_edid_override_file: "{{ inventory_dir }}/edid/<host>.bin"` in
+  `host_vars/<host>.yml`, run the playbook and reboot. Re-run the script after changing the TV's
+  input settings or the TV; remove the setting when a better adapter carries the standard timing.
 - Until one of those is in place, stay at or below the HDMI 1.4 rate (340 MHz) in `host_vars` for both
   the display (`kiosk_eglfs_output_mode`) and the stream (`kiosk_moonlight_settings` width, height,
   fps): 4K30 or 1080p120 (297 MHz) work, 1440p120 (498 MHz) does not.

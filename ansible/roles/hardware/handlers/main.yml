@@ -1,0 +1,23 @@
+---
+- name: Update initramfs
+  ansible.builtin.command: update-initramfs -u
+  changed_when: true
+
+- name: Update GRUB
+  ansible.builtin.command: update-grub
+  changed_when: true
+
+# Until the next boot: hand the same EDID to the running driver (debugfs), re-probe the
+# connector and let the kiosk set its mode again.
+- name: Apply the pinned EDID now
+  ansible.builtin.shell: |
+    set -eu
+    for dir in /sys/kernel/debug/dri/*/{{ hardware_edid_override_connector }}; do
+        [ -e "$dir/edid_override" ] || continue
+        cat /usr/lib/firmware/edid/moonlightos-tv.bin > "$dir/edid_override"
+    done
+    for status in /sys/class/drm/card*-{{ hardware_edid_override_connector }}/status; do
+        [ -e "$status" ] && echo detect > "$status"
+    done
+  changed_when: true
+  notify: Restart kiosk
