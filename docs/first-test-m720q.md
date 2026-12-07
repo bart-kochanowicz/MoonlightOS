@@ -88,8 +88,11 @@ link cannot carry the 594 MHz HDMI 2.0 rate. On the first TV test this was a 2 m
 540 MHz) as "no signal", and Kaby Lake cannot send YCbCr 4:2:0 over DP, so software cannot work around
 it. Use a short **active** DP 1.2 to HDMI 2.0 adapter (4K60 RGB/4:4:4, 18 Gbps, for example Club 3D
 CAC-1070/CAC-2070, Delock 62734, CalDigit or Belkin DP 1.2 to HDMI 2.0) and a certified Premium High
-Speed or Ultra High Speed HDMI cable of 1-2 m. Until then, pin 4K30 in `host_vars`
-(`kiosk_eglfs_output_name: DP1`, `kiosk_eglfs_output_mode: "3840x2160@30"`). Such converters can also
+Speed or Ultra High Speed HDMI cable of 1-2 m. Until then, stay at or below the HDMI 1.4 rate
+(340 MHz) in `host_vars`: 4K30 or 1080p120 (297 MHz) work, 1440p120 (498 MHz) does not. Moonlight's
+full-screen mode switches the TV to the stream's resolution and frame rate, so lower the stream as well
+(`kiosk_moonlight_settings` width, height, fps), not only `kiosk_eglfs_output_mode`; otherwise the
+menu shows but the TV loses the signal when a stream starts. Such converters can also
 hand out a generic 1920x1080 EDID (manufacturer `RGT`) when they fail to read the TV; replug the cable
 rather than forcing a re-probe (`echo detect > .../status`).
 

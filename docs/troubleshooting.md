@@ -59,7 +59,9 @@ sudo dmesg | grep -iE "i915|drm|dp|link train"
       number), then replug; check the adapter is HDMI 2.0 (active, 4K60 rated); try another cable.
 - [ ] Picture cut off at the edges: the TV overscans; set the input icon to PC or turn on Just Scan.
 - [ ] 4K60 drops out or flickers while 4K30 is stable: the adapter or cable cannot carry 594 MHz; see
-      `first-test-m720q.md` step 4. Pin 4K30 in `host_vars` until the adapter is replaced.
+      `first-test-m720q.md` step 4. Until the adapter is replaced, pin a mode at or below 340 MHz
+      (4K30, 1080p120) in `host_vars` for both the display and the stream; Moonlight's full-screen
+      mode switches the TV to the stream's resolution.
 - [ ] The mode list is 1920x1080 only and `edid-decode` shows manufacturer `RGT`: the converter failed
       to read the TV and handed out its own EDID; replug the cable (TV end first, then the client).
 - [ ] The CRTC is actually at 3840x2160@60 while in the menu and while streaming. If Qt picked another
