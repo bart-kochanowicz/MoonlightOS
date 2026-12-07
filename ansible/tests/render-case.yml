@@ -95,6 +95,9 @@
       - ('WantedBy=sleep.target' in rendered_sound_off.splitlines()) == (power_sound_on_sleep | bool)
       - ('WantedBy=poweroff.target halt.target' in rendered_sound_off.splitlines()) == (power_sound_on_poweroff | bool)
       - (('After=' ~ sleep_targets) in rendered_sound_on.splitlines())
+      # At boot the card appears after sound.target; the "on" unit waits for it.
+      - ("ExecStartPre=/usr/bin/timeout 10 /bin/sh -c 'until [ -e /proc/asound/PCH ]; do sleep 0.2; done'" in rendered_sound_on.splitlines())
+      - "'TimeoutStartSec=15' in rendered_sound_on.splitlines()"
       - "'DefaultDependencies=no' in rendered_sound_off.splitlines()"
       - "'Before=sleep.target shutdown.target umount.target' in rendered_sound_off.splitlines()"
       # A reboot stays silent.
@@ -103,8 +106,8 @@
       - "'User=moonlight' in rendered_sound_on.splitlines()"
       - "'User=moonlight' in rendered_sound_off.splitlines()"
       - "'TimeoutStartSec=3' in rendered_sound_off.splitlines()"
-      - ('ExecStartPre=' in rendered_sound_on) == (power_sound_mixer | length > 0)
-      - ('ExecStartPre=' in rendered_sound_off) == (power_sound_mixer | length > 0)
+      - ('ExecStartPre=-/usr/bin/amixer' in rendered_sound_on) == (power_sound_mixer | length > 0)
+      - ('ExecStartPre=-/usr/bin/amixer' in rendered_sound_off) == (power_sound_mixer | length > 0)
       - (power_sound_mixer | length == 0) or ("sset 'Master' 100%% unmute" in rendered_sound_on)
       # A bare "%" is a systemd specifier: "100%" must be rendered as "100%%".
       - rendered_sound_on | regex_search('(^|[^%])%([^%]|$)', multiline=True) is none

@@ -48,7 +48,11 @@ default `Conflicts=shutdown.target` would keep it from starting during shutdown)
 sound card are still there. Both are oneshot, run as the kiosk
 user with the `audio` group, play `plughw:CARD=<card>,DEV=<device>` directly, apply the mixer list
 with `ExecStartPre=-amixer ...` (a missing control is ignored), have `TimeoutStartSec=3` and are
-sandboxed (`ProtectSystem=strict`, `PrivateNetwork=yes`, ...). A failed or timed-out oneshot that is
+sandboxed (see below). The "on" unit first waits up to 10 s for `/proc/asound/<card>` and has
+`TimeoutStartSec=15`: on the first [HW] boot the HDA codec registered about 0.9 s after the unit
+started (`After=sound.target` does not wait for a particular card), so it failed with "Invalid card
+number". After a resume the card is already there and the wait returns at once. Sandboxing for
+both: `ProtectSystem=strict`, `PrivateNetwork=yes`, and so on. A failed or timed-out oneshot that is
 only *wanted* does not stop the target, so a broken sound cannot block sleep or resume. Because
 `systemctl enable` does not drop links for targets removed from `[Install]`, a handler runs
 `systemctl reenable` whenever the unit file changes. Alternatives:
