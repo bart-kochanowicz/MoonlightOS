@@ -19,6 +19,7 @@
     - { role: kiosk, src: moonlight-kiosk.service.j2, dest: moonlight-kiosk.service }
     - { role: kiosk, src: moonlightos.conf.j2, dest: moonlightos.conf }
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
+    - { role: hardware, src: moonlightos-edid.cfg.j2, dest: edid-grub.cfg }
     - { role: base, src: journald-moonlightos.conf.j2, dest: journald.conf }
     - { role: base, src: sshd-moonlightos.conf.j2, dest: sshd.conf }
     - { role: power, src: power.conf.j2, dest: power.conf }
@@ -32,6 +33,7 @@
     rendered_env: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/kiosk.env') }}"
     rendered_kms: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/eglfs-kms.json') | from_json }}"
     rendered_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlight-kiosk.service') }}"
+    rendered_edid_grub: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/edid-grub.cfg') }}"
     rendered_power_conf: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/power.conf') }}"
     rendered_pad_rule: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/pad-sleep.rules') }}"
     rendered_pad_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-pad-sleep.service') }}"
@@ -57,5 +59,7 @@
       - ("PAD_USB_VENDOR=" ~ (render_case.power_pad_usb_vendor | lower)) in rendered_power_conf
       - ("PAD_USB_PRODUCT=" ~ (render_case.power_pad_usb_product | lower)) in rendered_power_conf
       - "'GRACE=900' in rendered_power_conf"
+      - "'drm.edid_firmware=DP-1:edid/moonlightos-tv.bin' in rendered_edid_grub"
+      - "'$GRUB_CMDLINE_LINUX_DEFAULT ' in rendered_edid_grub"
       - "'SyslogIdentifier=moonlightos-pad-sleep' in rendered_pad_unit"
     quiet: true

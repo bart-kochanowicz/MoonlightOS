@@ -30,3 +30,76 @@
     group: root
     mode: "0644"
   when: hardware_alsa_manage | bool
+
+- name: Pin the TV EDID
+  when: hardware_edid_override_file | length > 0
+  block:
+    - name: Validate the EDID override settings
+      ansible.builtin.assert:
+        that:
+          - hardware_edid_override_connector is match('^[A-Za-z]+-[A-Za-z0-9-]+$')
+        fail_msg: "hardware_edid_override_connector must be a kernel connector name such as DP-1."
+        quiet: true
+
+    - name: Create the EDID firmware directory
+      ansible.builtin.file:
+        path: /usr/lib/firmware/edid
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the pinned TV EDID
+      ansible.builtin.copy:
+        src: "{{ hardware_edid_override_file }}"
+        dest: /usr/lib/firmware/edid/moonlightos-tv.bin
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Update initramfs
+        - Apply the pinned EDID now
+
+    - name: Add the pinned EDID to the initramfs
+      ansible.builtin.copy:
+        src: initramfs-hook-moonlightos-edid
+        dest: /etc/initramfs-tools/hooks/moonlightos-edid
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Update initramfs
+
+    - name: Create the GRUB drop-in directory
+      ansible.builtin.file:
+        path: /etc/default/grub.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Load the pinned EDID at boot
+      ansible.builtin.template:
+        src: moonlightos-edid.cfg.j2
+        dest: /etc/default/grub.d/moonlightos-edid.cfg
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Update GRUB
+        - Apply the pinned EDID now # the connector may have changed
+
+- name: Remove a pinned TV EDID
+  when: hardware_edid_override_file | length == 0
+  block:
+    - name: Remove the pinned EDID, its initramfs hook and boot option
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/default/grub.d/moonlightos-edid.cfg
+        - /etc/initramfs-tools/hooks/moonlightos-edid
+        - /usr/lib/firmware/edid/moonlightos-tv.bin
+      notify:
+        - Update GRUB
+        - Update initramfs
+        - Clear the pinned EDID now

@@ -21,3 +21,6 @@ test-results/
 # Created by ansible-lint / ansible-galaxy in the working tree
 .ansible/
 ansible/collections/
+
+# Pinned TV EDID files (scripts/make-tv-edid.py); specific to one TV
+ansible/inventory/edid/

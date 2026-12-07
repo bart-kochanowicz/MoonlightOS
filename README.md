@@ -54,7 +54,8 @@ ansible/
   inventory/hosts.example.yml example inventory (documentation addresses only)
   inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum)
   roles/base/                 Debian 13 check, SSH drop-in, persistent journal, quiet console
-  roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI
+  roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
+                              optional pinned TV EDID (scripts/make-tv-edid.py)
   roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
                               moonlightos-maintenance / -pair / -diag helpers

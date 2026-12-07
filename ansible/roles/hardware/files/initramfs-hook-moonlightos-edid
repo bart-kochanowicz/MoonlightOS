@@ -1,0 +1,11 @@
+#!/bin/sh
+# Managed by Ansible (MoonlightOS). Put the pinned TV EDID into the initramfs too, in case the
+# graphics driver is loaded from there (drm.edid_firmware reads it with request_firmware).
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0 ;;
+esac
+# shellcheck source=/dev/null
+. /usr/share/initramfs-tools/hook-functions
+copy_file firmware /usr/lib/firmware/edid/moonlightos-tv.bin

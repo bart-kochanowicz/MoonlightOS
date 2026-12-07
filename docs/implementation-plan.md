@@ -240,3 +240,4 @@ the test.
 | HW-12 | 80-150 Mb/s HEVC 4K60 stays within AC-STREAM-* on this network | bitrate ladder | open |
 | HW-13 | With the kiosk started before the network link, Moonlight reaches manual and mDNS-discovered hosts once the link comes up, without a restart | kiosk unit ordering (AC-KIOSK-BOOT-OFFLINE) | open |
 | HW-14 | The controller's receiver re-enumerates when the pad is switched on or off, and a wake-enabled USB root hub turns that into a wake from S3 | role `power` | passed by hand on the monitor, 2026-12-07; repeat with the role and on the TV |
+| HW-15 | A pinned EDID (`drm.edid_firmware`) with 4K60 at 540 MHz keeps the menu and the stream at 540 MHz through a DP-to-HDMI cable that cannot carry 594 MHz | `hardware_edid_override_file` | passed on the LG TV, 2026-12-07 (menu and stream after a reboot) |
