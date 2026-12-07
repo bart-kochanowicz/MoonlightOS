@@ -17,10 +17,9 @@ configuration, [HW] for the behaviour (AC-POWER-PAD-WAKE)
 
 ### Requirement: Sleep when the controller is switched off
 When the configured controller has been gone without a break for a grace period (15 minutes unless
-`power_pad_sleep_grace_sec` sets another number of seconds), the client SHALL suspend, unless a stream is running,
-maintenance mode is on, or someone is logged in over SSH. Each decision SHALL be logged with the
-identifier `moonlightos-pad-sleep`. Setting `power_pad_sleep_enabled: false` SHALL turn this off.
-[LOCAL] for the configuration, [HW] for the behaviour (AC-POWER-PAD-SLEEP)
+`power_pad_sleep_grace_sec` sets another number of seconds), the client SHALL suspend, unless a
+stream is running, maintenance mode is on, or someone is logged in over SSH. While one of those holds,
+the grace period SHALL NOT run. [HW] (AC-POWER-PAD-SLEEP)
 
 #### Scenario: Pad switched off in the menu
 - **WHEN** the controller is switched off while the menu is shown and stays off for the grace period
@@ -37,6 +36,19 @@ identifier `moonlightos-pad-sleep`. Setting `power_pad_sleep_enabled: false` SHA
 #### Scenario: Maintenance or SSH
 - **WHEN** the controller is switched off while maintenance mode is on or an SSH session is open
 - **THEN** the client stays awake, and the journal says why
+
+### Requirement: Sleep decisions are logged and can be turned off
+Each decision of the sleep helper (counting, blocked and why, suspending, controller back) SHALL be
+logged with the identifier `moonlightos-pad-sleep`. Setting `power_pad_sleep_enabled: false` SHALL
+remove the trigger, while waking with the controller stays on. [LOCAL]
+
+#### Scenario: Pad sleep turned off
+- **WHEN** `power_pad_sleep_enabled` is false and the playbook runs
+- **THEN** the udev rule that starts the sleep helper is absent, and the root hubs still have wakeup enabled
+
+#### Scenario: Reading the decisions
+- **WHEN** the operator runs `journalctl -b -t moonlightos-pad-sleep`
+- **THEN** every start of the helper shows what it waited for and what it did
 
 ### Requirement: Working session after resume
 After resume, the display mode, audio output, controller and paired hosts SHALL work as before the

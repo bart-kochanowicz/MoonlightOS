@@ -28,7 +28,7 @@ for the configured `PRODUCT` prefix (`3537/1040/`). `remove` events cannot pull 
 `SYSTEMD_WANTS`, so the rule runs `systemctl --no-block start moonlightos-pad-sleep.service`. The
 service polls every 10 s until the controller has been absent for `power_pad_sleep_grace_sec` without a
 break (default 900); if it comes back at any point, the service ends and the next `remove` event starts
-the count again. Then it suspends only if all hold:
+the count again. It counts only while all of these hold, and starts the count again whenever one stops holding:
 
 - no USB device with the configured vendor and product ID is present;
 - `/etc/moonlightos/maintenance` does not exist;
@@ -36,7 +36,9 @@ the count again. Then it suspends only if all hold:
   (checked with `ss -Hunp`);
 - no logind session with `Remote=yes` exists (an SSH login, including an Ansible run).
 
-Each decision is logged under `journalctl -t moonlightos-pad-sleep`. Alternatives:
+Each decision is logged under `journalctl -t moonlightos-pad-sleep`. After a resume without the
+controller (keyboard, power button) it keeps running and counts again, so the client goes back to sleep
+if nobody picks up the pad. Alternatives:
 
 - Suspend right away, or after a short delay: an accidental pad off, or a receiver replug
   (AC-KIOSK-PAD-REPLUG), would put the client to sleep. The client draws only a few watts in the menu,
