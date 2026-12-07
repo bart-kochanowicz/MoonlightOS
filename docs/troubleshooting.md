@@ -55,7 +55,13 @@ sudo dmesg | grep -iE "i915|drm|dp|link train"
 - [ ] The DisplayPort connector is `connected`. If not: adapter seated, TV on the right input, try the
       other DP port.
 - [ ] `3840x2160` with refresh 60 is in the list. If only 30 Hz: enable HDMI Ultra HD Deep Colour on the
-      LG input; check the adapter is HDMI 2.0 (active, 4K60 rated); try another cable.
+      LG input the client is on (the first digit of the EDID's source physical address is the input
+      number), then replug; check the adapter is HDMI 2.0 (active, 4K60 rated); try another cable.
+- [ ] Picture cut off at the edges: the TV overscans; set the input icon to PC or turn on Just Scan.
+- [ ] 4K60 drops out or flickers while 4K30 is stable: the adapter or cable cannot carry 594 MHz; see
+      `first-test-m720q.md` step 4. Pin 4K30 in `host_vars` until the adapter is replaced.
+- [ ] The mode list is 1920x1080 only and `edid-decode` shows manufacturer `RGT`: the converter failed
+      to read the TV and handed out its own EDID; replug the cable (TV end first, then the client).
 - [ ] The CRTC is actually at 3840x2160@60 while in the menu and while streaming. If Qt picked another
       mode: set `kiosk_eglfs_output_name` (Qt name, e.g. `DP1`) and `kiosk_eglfs_output_mode: "3840x2160@60"`.
 - [ ] Link training errors in `dmesg` at 4K60 only: adapter or cable bandwidth issue.
@@ -90,7 +96,9 @@ amixer -c PCH scontents | grep -A3 IEC958
 ```
 
 - [ ] One ELD file shows `monitor_present 1` and the LG name, so the TV is seen on an audio-capable
-      output. ELD file numbers do not map 1:1 to PCM numbers: confirm the PCM `hdmi:CARD=PCH,DEV=n`
+      output. `monitor_present 1` with `eld_valid 0` and the kernel's `SAD count 0` (with drm debug)
+      means the TV listed no audio formats, typical with a soundbar on HDMI eARC: set the TV's HDMI input
+      audio format to PCM for that input and replug the cable. ELD file numbers do not map 1:1 to PCM numbers: confirm the PCM `hdmi:CARD=PCH,DEV=n`
       (n counts HDMI/DP PCMs from 0 in `aplay -L` order) with `speaker-test -D ...` for each n.
 - [ ] `hardware_alsa_hdmi_pcm` matches that PCM; re-run the playbook after changing it.
 - [ ] IEC958 switch for that output is `on`; store with `sudo alsactl store`.

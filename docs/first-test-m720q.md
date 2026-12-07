@@ -27,10 +27,16 @@ Time needed: about 2-3 hours, most of it in steps 9-11.
 2. BIOS: leave the iGPU enabled (it is the only GPU). Note down the settings for "Wake on LAN" and USB
    wake; they are used after the MVP, do not change them yet.
 3. LG TV: on the HDMI input used by the adapter enable **HDMI Ultra HD Deep Colour** (name differs by
-   model year). Without it many LG sets only offer 4K at 30 Hz or 4:2:0. KDE already ran 4K60 on this
-   setup, so keep whatever setting was used then.
-4. LG TV: optionally set the input type/icon to "PC" for 4:4:4 and lower processing latency, and enable
-   Game Optimizer / Game mode. Record which picture mode you used; it affects input lag.
+   model year; on recent webOS it may sit directly under General, or be found with the search in All
+   Settings). It is set **per input**: check the input number the client is on (the first digit of the
+   EDID's "Source physical address" is the input, so 3 means HDMI 3). Without it the TV offers HDMI 1.4
+   modes only (maximum TMDS clock 300-340 MHz), so 4K stops at 30 Hz.
+4. LG TV: set the input icon to "PC" (Home Dashboard, edit inputs) or turn on **Just Scan** (Picture,
+   aspect ratio settings). Without either the TV overscans and cuts off the edges of the Moonlight
+   menu. Enable Game Optimizer / Game mode. Record which picture mode you used; it affects input lag.
+5. LG TV with a soundbar or receiver on **HDMI eARC**: set the HDMI input audio format of the client's
+   input to **PCM**, then unplug and replug the cable. Otherwise the TV can pass on an empty list of
+   audio formats (`SAD count 0`, `eld_valid 0`) and the client has no sound (step 6).
 
 ## 2. Install Debian 13
 
@@ -75,6 +81,17 @@ Pass:
 - Its mode list contains `3840x2160`, and `modetest` lists a `3840x2160` mode with refresh 60
   (often 59.94 and 60).
 - The DMC firmware loaded without errors.
+
+If 4K60 is offered but the picture drops out or flickers at 60 Hz while 30 Hz is stable, the DP to HDMI
+link cannot carry the 594 MHz HDMI 2.0 rate. On the first TV test this was a 2 m "DP to HDMI 2.0 4K
+60Hz" cable with the converter in the DP plug. The LG TV rejected reduced-blanking 4K60 timings (533 and
+540 MHz) as "no signal", and Kaby Lake cannot send YCbCr 4:2:0 over DP, so software cannot work around
+it. Use a short **active** DP 1.2 to HDMI 2.0 adapter (4K60 RGB/4:4:4, 18 Gbps, for example Club 3D
+CAC-1070/CAC-2070, Delock 62734, CalDigit or Belkin DP 1.2 to HDMI 2.0) and a certified Premium High
+Speed or Ultra High Speed HDMI cable of 1-2 m. Until then, pin 4K30 in `host_vars`
+(`kiosk_eglfs_output_name: DP1`, `kiosk_eglfs_output_mode: "3840x2160@30"`). Such converters can also
+hand out a generic 1920x1080 EDID (manufacturer `RGT`) when they fail to read the TV; replug the cable
+rather than forcing a re-probe (`echo detect > .../status`).
 
 Write down the connector (for example `card1-DP-1`). For Qt the same connector is called `DP1`
 (type name plus id, no dash), which is what `kiosk_eglfs_output_name` expects if you need to force it.
