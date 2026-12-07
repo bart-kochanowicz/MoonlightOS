@@ -14,7 +14,9 @@ moonlight_deb_sha256: ""
 # cage = Moonlight Qt under the cage Wayland kiosk compositor. Fallback path.
 kiosk_session: kms
 # false: EGL renderer on top of VA-API (upstream default on x86).
-# true:  GL_IS_SLOW=1, try the direct DRM plane renderer first (A/B test in phase 1).
+# true:  GL_IS_SLOW=1, try the direct DRM plane renderer first.
+# Phase 1 A/B on the M720q (same scene, 4K60 HEVC 90 Mb/s): EGL had about 7 ms lower rendering
+# time and fewer frames dropped for jitter (0.6 % vs 3.7 %), so EGL stays the default.
 kiosk_prefer_drm_renderer: false
 
 # Qt KMS output selection. Leave empty to let Qt use the first connected output.

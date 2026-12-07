@@ -3,7 +3,7 @@
 Start with the full report, then go to the section that fails:
 
 ```sh
-ssh admin@<client>
+ssh tvadmin@<client>
 sudo moonlightos-diag | less          # read-only report of everything below
 sudo moonlightos-maintenance status
 ```
@@ -34,7 +34,7 @@ loginctl list-sessions; loginctl session-status <id>   # user moonlight, seat0, 
 - [ ] Unit is `failed` after 5 starts: fix the cause, then `sudo systemctl reset-failed moonlight-kiosk`
       and `sudo moonlightos-maintenance off`.
 - [ ] Run it by hand to see everything at once (as the kiosk user, in its own session):
-      `sudo moonlightos-maintenance on`, log in on tty1 as `admin`, then
+      `sudo moonlightos-maintenance on`, log in on tty1 as `tvadmin`, then
       `set -a; . /etc/moonlightos/kiosk.env; set +a; moonlight-qt`.
 - [ ] More Qt detail: `kiosk_extra_env: {QT_LOGGING_RULES: "qt.qpa.*=true"}`; more SDL detail:
       `SDL_LOGGING: "*=debug"` (or the equivalent for the bundled SDL version).

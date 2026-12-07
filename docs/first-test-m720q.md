@@ -36,10 +36,11 @@ Time needed: about 2-3 hours, most of it in steps 9-11.
 
 1. Debian 13 netinst (amd64). In "Software selection" select **only** "SSH server" and "standard system
    utilities". No desktop environment.
-2. Create an admin user (example: `admin`) with sudo. Do not create the kiosk user; Ansible does that.
+2. Create an admin user with sudo (example: `tvadmin`; the installer rejects `admin` as a reserved
+   name). Do not create the kiosk user; Ansible does that.
    Leave the **root password empty**: only then does the installer install `sudo` and add that user to
    the `sudo` group. If you did set a root password, `sudo` is not installed at all; fix it as root
-   with `su -c 'apt install sudo && usermod -aG sudo admin'`, then log out and in again. Without this,
+   with `su -c 'apt install sudo && usermod -aG sudo tvadmin'`, then log out and in again. Without this,
    neither the `sudo` steps below nor `ansible-playbook --ask-become-pass` work.
 3. Make sure APT has the `non-free-firmware` component (the installer adds it when it detects firmware
    needs). Check:
@@ -48,7 +49,7 @@ Time needed: about 2-3 hours, most of it in steps 9-11.
    (client) grep -rh "^Components\|^deb " /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null
    ```
 
-4. (controller) `ssh-copy-id admin@<client-address>` and confirm `ssh admin@<client-address>` works.
+4. (controller) `ssh-copy-id tvadmin@<client-address>` and confirm `ssh tvadmin@<client-address>` works.
 
 ## 3. Install the test tools
 
@@ -141,6 +142,7 @@ Decide by the USB ID:
 | --- | --- | --- | --- |
 | Xbox 360 Wireless Receiver (and many third-party 2.4 GHz Xbox-compatible pads) | `045e:0719` or a vendor ID with an XInput interface | `xpad` (in kernel) | Nothing to install. |
 | Third-party pad whose receiver shows up as a wired Xbox controller | varies | `xpad` (in kernel) | Nothing to install. |
+| GameSir pad with a 2.4 GHz receiver (seen: Nova Lite) | `3537:1040` in XInput mode; `3537:1041` in HID/Android mode; `3537:2106` while no pad is connected | `xpad` in XInput mode, `hid-generic` otherwise | Switch the pad to XInput (Xbox) mode; see its manual for the button combination. SDL has no Linux mapping for the HID mode. |
 | Xbox Wireless Adapter (Xbox One/Series protocol, not Bluetooth) | `045e:02e6`, `045e:02fe`, `045e:02f9`, `045e:091e` | none in Debian's kernel | Needs the out-of-tree `xone` driver (DKMS, firmware from Microsoft, Secure Boot signing). Stop here and decide; this is outside the MVP automation. |
 
 Pass: `evtest` shows all buttons, both sticks and both triggers, and a `jsN` handler exists.
@@ -148,7 +150,7 @@ Pass: `evtest` shows all buttons, both sticks and both triggers, and a `jsN` han
 ## 8. Install Moonlight and check the network path to Sunshine
 
 ```sh
-(controller) scp artifacts/moonlight-qt_6.2.0-1_amd64.deb admin@<client-address>:/tmp/
+(controller) scp artifacts/moonlight-qt_6.2.0-1_amd64.deb tvadmin@<client-address>:/tmp/
 (client)     sha256sum /tmp/moonlight-qt_6.2.0-1_amd64.deb          # must match the build output
 (client)     sudo apt install /tmp/moonlight-qt_6.2.0-1_amd64.deb
 (client)     ls /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqeglfs.so \
@@ -167,7 +169,7 @@ If this fails, fix the UniFi firewall rules first: client VLAN → Sunshine host
 
 ## 9. First run on the TV: DRM/KMS session, EGL renderer  [HW]
 
-Log in **locally on tty1** with the USB keyboard as `admin`. A local login creates a logind seat session,
+Log in **locally on tty1** with the USB keyboard as `tvadmin`. A local login creates a logind seat session,
 which gives this user access to the GPU, sound devices and the controller without root. Then:
 
 ```sh
@@ -176,7 +178,7 @@ which gives this user access to the GPU, sound devices and the controller withou
 (client, tty1) moonlight-qt 2>&1 | tee ~/moonlight-run1-egl.log
 ```
 
-In a second terminal, over SSH, follow the log: `tail -f ~admin/moonlight-run1-egl.log`.
+In a second terminal, over SSH, follow the log: `tail -f ~tvadmin/moonlight-run1-egl.log`.
 
 1. **UI:** the Moonlight menu fills the TV, text is readable, the controller moves the focus.
    Check the mode the UI set: `sudo cat /sys/kernel/debug/dri/*/i915_display_info | grep -A3 "pipe A"`
@@ -184,7 +186,9 @@ In a second terminal, over SSH, follow the log: `tail -f ~admin/moonlight-run1-e
    `QT_QPA_EGLFS_KMS_CONFIG` to a file with `{"device": "/dev/dri/by-path/pci-0000:00:02.0-card", "outputs": [{"name": "DP1", "mode": "3840x2160@60"}]}`.
 2. **Settings** (gamepad or keyboard): Resolution 4K, 60 FPS, video bitrate **90 Mb/s**, display mode
    Full-screen, V-Sync on, frame pacing off, video codec **HEVC**, video decoder **Force hardware decoding**,
-   HDR off, audio Stereo.
+   HDR off, audio Stereo. Turn HDR off on the host display too, or let Sunshine switch it per client
+   request: an HDR host desktop streamed as SDR looks washed out and too bright, while the Moonlight
+   menu itself looks normal.
 3. **Add the host:** if Sunshine appears automatically, select it. If not (mDNS does not cross VLANs),
    use "Add PC manually" and type the Sunshine IP with the keyboard.
 4. **Pair:** select the host, Moonlight shows a PIN, enter it in the Sunshine web UI → PIN.
@@ -199,7 +203,8 @@ In a second terminal, over SSH, follow the log: `tail -f ~admin/moonlight-run1-e
 6. **Disconnect from the pad:** press **Start+Select+LB+RB**. Moonlight must return to the app grid
    of the host and the controller must still navigate the menu. Start the stream again and quit it the
    same way once more.
-7. Exit Moonlight from the SSH session with `pkill -INT moonlight-qt`. Ctrl+C on tty1 does not reach it
+7. Quit the stream first (Start+Select+LB+RB), then exit Moonlight from the SSH session with
+   `pkill -INT moonlight-qt`. During a stream it ignores the signal. Ctrl+C on tty1 does not reach it
    while Qt owns the keyboard.
 
 Check the log:
@@ -256,7 +261,7 @@ Repeat step 11 with the same content and compare. Expected log: `Detected Waylan
 ## 13. Collect and decide
 
 ```sh
-(controller) mkdir -p test-results && scp 'admin@<client-address>:~/moonlight-run*.log' test-results/
+(controller) mkdir -p test-results && scp 'tvadmin@<client-address>:~/moonlight-run*.log' test-results/
 ```
 
 `test-results/` is ignored by Git (logs contain addresses). Fill in
@@ -269,4 +274,4 @@ Repeat step 11 with the same content and compare. Expected log: `Detected Waylan
 - `kiosk_session: cage` only if step 12 was needed and better.
 
 Then move to phase 2 (Ansible, autostart) in [`implementation-plan.md`](implementation-plan.md).
-The manual pairing data stays in `~admin/.config`, so phase 2 pairs again for the kiosk user.
+The manual pairing data stays in `~tvadmin/.config`, so phase 2 pairs again for the kiosk user.
