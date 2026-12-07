@@ -10,7 +10,7 @@ blocks it. [HW] (AC-POWER-GUIDE-SLEEP)
 
 #### Scenario: Hold until the pad switches off
 - **WHEN** the operator holds Home in the menu until the controller switches itself off
-- **THEN** the client plays the sleep sound and suspends within 5 s of the controller going off, and the journal says it was a Home-button request
+- **THEN** the client plays the power sound and suspends within 5 s of the controller going off, and the journal says it was a Home-button request
 
 #### Scenario: Short press
 - **WHEN** the operator presses Home for less than `power_guide_hold_sec` seconds
