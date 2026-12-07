@@ -73,6 +73,17 @@ change; 1 frame = 4.17 ms.
 | AC-KIOSK-STREAM | | |
 | AC-ANSIBLE-IDEMPOTENT | | run 2 recap: ; run 3 (check) recap: |
 
+## Power checks (phase 3)
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| AC-POWER-PAD-WAKE | | pad on to menu: s |
+| AC-POWER-PAD-SLEEP | | |
+| AC-POWER-RESUME | | |
+| AC-POWER-SOUND-WAKE | | pad wake: ms; power button: ms; boot: heard yes/no |
+| AC-POWER-SOUND-SLEEP | | before suspend: s; before power-off: s; reboot silent yes/no |
+| AC-POWER-GUIDE-SLEEP | | pad off to suspend: s; short press / timeout / stream: |
+
 ## Decisions taken
 
 | Setting | Value | Reason |

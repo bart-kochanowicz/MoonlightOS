@@ -175,6 +175,12 @@ hardware.
      beep was heard; the kiosk was not affected. A 4 kHz, 0.20 s beep was picked by ear over a jingle,
      a chord swell and lower beeps. Implemented as one sound at boot, after resume, before suspend and
      before power-off (OpenSpec change `power-sounds-and-guide-sleep`, HW-16).
+   - **Power sound with the role, 2026-12-07 (no display connected):** the sound unit started 10-15 ms
+     after a pad, power-button or RTC wake; before a suspend it played for about 1.0 s, and before
+     power-off it finished before `shutdown.target`; a reboot was silent. At boot the HDA codec
+     registered about 0.9 s after `sound.target`, so the "on" unit waits for `/proc/asound/PCH`.
+     With `power_sound_device` pointing at a missing device, suspend and resume still worked and the
+     units logged `audio open error`.
 2. **Wake the M720q with the controller.** Depends on the receiver, BIOS and driver:
    - BIOS option for USB wake from S3 must exist and be enabled; Lenovo's Tiny BIOS options vary by
      version.
@@ -191,6 +197,11 @@ hardware.
      `BTN_MODE` (316); a short press lasted 0.22 s. Held, the pad switched itself off after about 4.9 s
      and the receiver went back to `3537:2106`. A hold of `power_guide_hold_sec` (3 s) therefore makes
      the next "controller gone" suspend right away, through `pad-sleep` and its guards (HW-17).
+     With the role: Home held 3 s → request; the pad went off 2 s later; `pad-sleep` took the request
+     and the client was asleep about 1.4 s after the pad went off, with the sound. A short press left
+     no request; with `power_guide_sleep_enabled: false` a hold only switched the pad off and the
+     normal grace period applied. Not yet checked: a pad that times out by itself, a hold during a
+     stream.
    - **Alternative: Wake-on-LAN of the M720q.** BIOS "Wake on LAN" enabled, `ethtool -s <if> wol g`
      persisted with a systemd `.link` file (`WakeOnLan=magic`), and the magic packet sent by Home
      Assistant (same VLAN, or a directed broadcast/relay on UniFi).
@@ -255,5 +266,5 @@ the test.
 | HW-13 | With the kiosk started before the network link, Moonlight reaches manual and mDNS-discovered hosts once the link comes up, without a restart | kiosk unit ordering (AC-KIOSK-BOOT-OFFLINE) | open |
 | HW-14 | The controller's receiver re-enumerates when the pad is switched on or off, and a wake-enabled USB root hub turns that into a wake from S3 | role `power` | passed by hand on the monitor, 2026-12-07; repeat with the role and on the TV |
 | HW-15 | A pinned EDID (`drm.edid_firmware`) with 4K60 at 540 MHz keeps the menu and the stream at 540 MHz through a DP-to-HDMI cable that cannot carry 594 MHz | `hardware_edid_override_file` | passed on the LG TV, 2026-12-07 (menu and stream after a reboot) |
-| HW-16 | The internal speaker is `plughw:CARD=PCH,DEV=0` (ALC233 Analog), the mixer has `Master` and `Speaker`, and a sound unit ordered after the sleep targets plays within 1 s of waking | `power_sound_*` | passed by hand with a prototype unit, 2026-12-07 (RTC and power-button wake); repeat with the role, and check power-off |
-| HW-17 | The controller reports Home as `BTN_MODE` and switches itself off when Home is held for about 5 s; its `event` device carries `ID_VENDOR_ID=3537`, `ID_MODEL_ID=1040` | `power_guide_*` | `BTN_MODE` and the self switch-off seen by hand, 2026-12-07; udev properties and the role still to check |
+| HW-16 | The internal speaker is `plughw:CARD=PCH,DEV=0` (ALC233 Analog), the mixer has `Master` and `Speaker`, and a sound unit ordered after the sleep targets plays within 1 s of waking | `power_sound_*` | passed with the role, 2026-12-07: pad, power-button and RTC wake, boot, suspend, power-off, silent reboot, missing device (no display connected) |
+| HW-17 | The controller reports Home as `BTN_MODE` and switches itself off when Home is held for about 5 s; its `event` device carries `ID_VENDOR_ID=3537`, `ID_MODEL_ID=1040` | `power_guide_*` | passed with the role, 2026-12-07: udev properties match, watcher per `event` device, hold → suspend 1.4 s after pad off; pad time-out and hold during a stream still to check |
