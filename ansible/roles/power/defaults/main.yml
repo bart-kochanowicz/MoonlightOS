@@ -1,6 +1,8 @@
 ---
 # Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
-# power_pad_sleep_enabled, power_pad_usb_vendor, power_pad_usb_product, power_pad_sleep_grace_sec.
+# power_pad_sleep_enabled, power_pad_usb_vendor, power_pad_usb_product, power_pad_sleep_grace_sec,
+# power_sound_on_*, power_sound_card, power_sound_device, power_sound_mixer,
+# power_guide_sleep_enabled, power_guide_hold_sec.
 # Change them there (or in host_vars), not here, or the change has no effect.
 
 # Suspend the client once the controller has been switched off for power_pad_sleep_grace_sec
@@ -13,3 +15,30 @@ power_pad_usb_product: "1040"
 # 15 minutes: the client draws a few watts in the menu, so there is no hurry.
 power_pad_sleep_grace_sec: 900
 power_pad_sleep_poll_sec: 10
+
+# --- Power sound ---------------------------------------------------------------------------
+# One original beep (scripts/make-power-sound.py) on the internal speaker at every power
+# transition. A reboot stays silent. Test on the client:
+#   sudo systemctl start moonlightos-wake-sound.service
+power_sound_on_boot: true
+power_sound_on_wake: true
+power_sound_on_sleep: true
+power_sound_on_poweroff: true
+# Analog (internal speaker) device of the onboard HDA codec; HDMI/DP are on the same card at
+# higher device numbers ("aplay -l"). ALC233 Analog on the M720q.
+power_sound_card: PCH
+power_sound_device: 0
+# amixer settings applied before each sound, so a muted or quiet codec does not swallow it.
+# Missing controls are ignored. [] leaves the mixer alone. Names: "amixer -c PCH scontrols".
+power_sound_mixer:
+  - { name: Master, value: "100% unmute" }
+  - { name: Speaker, value: "100% unmute" }
+# Unprivileged account that plays the sound (member of "audio"); the kiosk user by default.
+power_sound_user: "{{ kiosk_user | default('moonlight') }}"
+
+# --- Sleep with the Home button -------------------------------------------------------------
+# Holding Home for power_guide_hold_sec makes the next "controller gone" (the GameSir pad switches
+# itself off after about 5 s of holding) suspend right away instead of after the grace period.
+# The pad-sleep guards still apply.
+power_guide_sleep_enabled: true
+power_guide_hold_sec: 3

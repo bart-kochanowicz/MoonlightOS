@@ -1,0 +1,39 @@
+# Managed by Ansible (MoonlightOS).
+# Power sound, "on" side: the beep on the internal speaker (card {{ power_sound_card }}, device {{ power_sound_device }})
+# {{ 'after every resume' if power_sound_on_wake | bool else '' }}{{ ' and ' if (power_sound_on_wake | bool and power_sound_on_boot | bool) else '' }}{{ 'at boot' if power_sound_on_boot | bool else '' }}.
+# Wanted by the sleep targets and ordered after them, systemd starts it once the system is back.
+# The "off" side is moonlightos-sleep-sound.service; both play the same file.
+#   sudo systemctl start moonlightos-wake-sound.service
+#   journalctl -b -u moonlightos-wake-sound
+[Unit]
+Description=MoonlightOS power sound after boot and resume (internal speaker)
+After=sound.target
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+User={{ power_sound_user }}
+SupplementaryGroups=audio
+# At boot the HDA codec registers about 1 s after sound.target (measured 2026-12-07), so wait for the
+# card itself. After a resume it is already there and this returns at once.
+ExecStartPre=/usr/bin/timeout 10 /bin/sh -c 'until [ -e /proc/asound/{{ power_sound_card }} ]; do sleep 0.2; done'
+{% for control in power_sound_mixer %}
+ExecStartPre=-/usr/bin/amixer -q -c {{ power_sound_card }} sset '{{ control.name }}' {{ control.value | replace('%', '%%') }}
+{% endfor %}
+ExecStart=/usr/bin/aplay -q -D plughw:CARD={{ power_sound_card }},DEV={{ power_sound_device }} /usr/local/share/moonlightos/sounds/power.wav
+TimeoutStartSec=15
+NoNewPrivileges=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+{% if power_sound_on_wake | bool %}
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+{% endif %}
+{% if power_sound_on_boot | bool %}
+WantedBy=multi-user.target
+{% endif %}

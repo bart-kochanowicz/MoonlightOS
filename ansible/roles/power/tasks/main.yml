@@ -1,15 +1,6 @@
 ---
 - name: Validate power settings
-  ansible.builtin.assert:
-    that:
-      - power_pad_usb_vendor is match('^[0-9A-Fa-f]{4}$')
-      - power_pad_usb_product is match('^[0-9A-Fa-f]{4}$')
-      - power_pad_sleep_grace_sec | int >= 0
-      - power_pad_sleep_poll_sec | int >= 1
-    fail_msg: >-
-      power_pad_usb_vendor and power_pad_usb_product must be 4 hex digits each (as lsusb shows them),
-      power_pad_sleep_grace_sec a number of seconds and power_pad_sleep_poll_sec at least 1.
-    quiet: true
+  ansible.builtin.include_tasks: validate.yml
 
 # Also created by the kiosk role; repeated so that --tags power works on its own.
 - name: Create MoonlightOS directories
@@ -82,3 +73,103 @@
     name: moonlightos-pad-sleep.service
     state: stopped
   when: not (power_pad_sleep_enabled | bool)
+
+# --- Sleep with the Home button -------------------------------------------------------------
+- name: Install the Home-button watcher
+  ansible.builtin.copy:
+    src: pad-guide
+    dest: /usr/local/libexec/moonlightos/pad-guide
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Home-button watcher unit
+  ansible.builtin.template:
+    src: moonlightos-pad-guide@.service.j2
+    dest: /etc/systemd/system/moonlightos-pad-guide@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd units for power
+
+- name: Watch the Home button whenever the controller is on
+  ansible.builtin.template:
+    src: 92-moonlightos-pad-guide.rules.j2
+    dest: /etc/udev/rules.d/92-moonlightos-pad-guide.rules
+    owner: root
+    group: root
+    mode: "0644"
+  when: power_guide_sleep_enabled | bool
+  notify:
+    - Reload udev rules
+    - Start the Home-button watcher for a controller that is already on
+
+- name: Remove the Home-button rule when Home sleep is off
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/92-moonlightos-pad-guide.rules
+    state: absent
+  when: not (power_guide_sleep_enabled | bool)
+  notify: Reload udev rules
+
+# Removing the rule does not stop a watcher that is already running.
+- name: Find running Home-button watchers
+  ansible.builtin.command: systemctl list-units --plain --no-legend --state=active moonlightos-pad-guide@*.service # noqa: command-instead-of-module
+  register: power_guide_watchers
+  changed_when: false
+  when: not (power_guide_sleep_enabled | bool)
+
+- name: Stop running Home-button watchers when Home sleep is off
+  ansible.builtin.systemd_service:
+    name: "{{ item.split()[0] }}"
+    state: stopped
+  loop: "{{ power_guide_watchers.stdout_lines | default([]) }}"
+  when: not (power_guide_sleep_enabled | bool)
+
+# --- Power sound -----------------------------------------------------------------------------
+- name: Create the sound directory
+  ansible.builtin.file:
+    path: /usr/local/share/moonlightos/sounds
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the power sound
+  ansible.builtin.copy:
+    src: moonlightos-power.wav
+    dest: /usr/local/share/moonlightos/sounds/power.wav
+    owner: root
+    group: root
+    mode: "0644"
+
+# Left behind by the wake-sound prototype; power.wav replaces it.
+- name: Remove the prototype's wake sound file
+  ansible.builtin.file:
+    path: /usr/local/share/moonlightos/sounds/wake.wav
+    state: absent
+
+- name: Install or remove the power sound units
+  ansible.builtin.include_tasks: sound-unit.yml
+  loop:
+    - { unit: moonlightos-wake-sound.service, wanted: "{{ power_sound_on_boot or power_sound_on_wake }}" }
+    - { unit: moonlightos-sleep-sound.service, wanted: "{{ power_sound_on_sleep or power_sound_on_poweroff }}" }
+  loop_control:
+    label: "{{ item.unit }}"
+  vars:
+    sound_unit: "{{ item.unit }}"
+    sound_unit_on: "{{ item.wanted }}"
+
+# The daemon reload and "reenable" handlers must run before enabling a new or changed unit file.
+- name: Run power handlers before enabling the sound units
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the power sound units that are on
+  ansible.builtin.systemd_service:
+    name: "{{ item.unit }}"
+    enabled: true
+  loop:
+    - { unit: moonlightos-wake-sound.service, wanted: "{{ power_sound_on_boot or power_sound_on_wake }}" }
+    - { unit: moonlightos-sleep-sound.service, wanted: "{{ power_sound_on_sleep or power_sound_on_poweroff }}" }
+  loop_control:
+    label: "{{ item.unit }}"
+  when: item.wanted | bool

@@ -7,6 +7,15 @@
     kiosk_eglfs_output_name: "{{ render_case.kiosk_eglfs_output_name }}"
     power_pad_usb_vendor: "{{ render_case.power_pad_usb_vendor }}"
     power_pad_usb_product: "{{ render_case.power_pad_usb_product }}"
+    power_sound_on_boot: "{{ render_case.power_sound_on_boot | default(true) }}"
+    power_sound_on_wake: "{{ render_case.power_sound_on_wake | default(true) }}"
+    power_sound_on_sleep: "{{ render_case.power_sound_on_sleep | default(true) }}"
+    power_sound_on_poweroff: "{{ render_case.power_sound_on_poweroff | default(true) }}"
+    power_sound_mixer: "{{ render_case.power_sound_mixer | default(power_sound_mixer_default) }}"
+    power_guide_hold_sec: "{{ render_case.power_guide_hold_sec | default(3) }}"
+
+- name: Check power settings with the role's asserts ({{ render_case.name }})
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/power/tasks/validate.yml"
 
 - name: Render kiosk and base templates ({{ render_case.name }})
   ansible.builtin.template:
@@ -25,6 +34,10 @@
     - { role: power, src: power.conf.j2, dest: power.conf }
     - { role: power, src: 91-moonlightos-pad-sleep.rules.j2, dest: pad-sleep.rules }
     - { role: power, src: moonlightos-pad-sleep.service.j2, dest: moonlightos-pad-sleep.service }
+    - { role: power, src: moonlightos-wake-sound.service.j2, dest: moonlightos-wake-sound.service }
+    - { role: power, src: moonlightos-sleep-sound.service.j2, dest: moonlightos-sleep-sound.service }
+    - { role: power, src: moonlightos-pad-guide@.service.j2, dest: moonlightos-pad-guide@.service }
+    - { role: power, src: 92-moonlightos-pad-guide.rules.j2, dest: pad-guide.rules }
   loop_control:
     label: "{{ item.dest }}"
 
@@ -37,6 +50,10 @@
     rendered_power_conf: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/power.conf') }}"
     rendered_pad_rule: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/pad-sleep.rules') }}"
     rendered_pad_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-pad-sleep.service') }}"
+    rendered_sound_on: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-wake-sound.service') }}"
+    rendered_sound_off: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-sleep-sound.service') }}"
+    rendered_guide_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-pad-guide@.service') }}"
+    rendered_guide_rule: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/pad-guide.rules') }}"
 
 - name: Check rendered files ({{ render_case.name }})
   ansible.builtin.assert:
@@ -62,4 +79,56 @@
       - "'drm.edid_firmware=DP-1:edid/moonlightos-tv.bin' in rendered_edid_grub"
       - "'$GRUB_CMDLINE_LINUX_DEFAULT ' in rendered_edid_grub"
       - "'SyslogIdentifier=moonlightos-pad-sleep' in rendered_pad_unit"
+    quiet: true
+
+- name: Check rendered power sound units ({{ render_case.name }})
+  vars:
+    play_line: ExecStart=/usr/bin/aplay -q -D plughw:CARD=PCH,DEV=0 /usr/local/share/moonlightos/sounds/power.wav
+    sleep_targets: suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+  ansible.builtin.assert:
+    that:
+      # One sound for every transition.
+      - play_line in rendered_sound_on
+      - play_line in rendered_sound_off
+      - ((('WantedBy=' ~ sleep_targets) in rendered_sound_on.splitlines()) == (power_sound_on_wake | bool))
+      - ('WantedBy=multi-user.target' in rendered_sound_on.splitlines()) == (power_sound_on_boot | bool)
+      - ('WantedBy=sleep.target' in rendered_sound_off.splitlines()) == (power_sound_on_sleep | bool)
+      - ('WantedBy=poweroff.target halt.target' in rendered_sound_off.splitlines()) == (power_sound_on_poweroff | bool)
+      - (('After=' ~ sleep_targets) in rendered_sound_on.splitlines())
+      # At boot the card appears after sound.target; the "on" unit waits for it.
+      - ("ExecStartPre=/usr/bin/timeout 10 /bin/sh -c 'until [ -e /proc/asound/PCH ]; do sleep 0.2; done'" in rendered_sound_on.splitlines())
+      - "'TimeoutStartSec=15' in rendered_sound_on.splitlines()"
+      - "'DefaultDependencies=no' in rendered_sound_off.splitlines()"
+      - "'Before=sleep.target shutdown.target umount.target' in rendered_sound_off.splitlines()"
+      # A reboot stays silent.
+      - "'reboot.target' not in rendered_sound_on"
+      - "'reboot.target' not in rendered_sound_off"
+      - "'User=moonlight' in rendered_sound_on.splitlines()"
+      - "'User=moonlight' in rendered_sound_off.splitlines()"
+      - "'TimeoutStartSec=3' in rendered_sound_off.splitlines()"
+      - ('ExecStartPre=-/usr/bin/amixer' in rendered_sound_on) == (power_sound_mixer | length > 0)
+      - ('ExecStartPre=-/usr/bin/amixer' in rendered_sound_off) == (power_sound_mixer | length > 0)
+      - (power_sound_mixer | length == 0) or ("sset 'Master' 100%% unmute" in rendered_sound_on)
+      # A bare "%" is a systemd specifier: "100%" must be rendered as "100%%".
+      - rendered_sound_on | regex_search('(^|[^%])%([^%]|$)', multiline=True) is none
+      - rendered_sound_off | regex_search('(^|[^%])%([^%]|$)', multiline=True) is none
+    quiet: true
+
+- name: Check rendered Home-button watcher ({{ render_case.name }})
+  vars:
+    udev_vendor: "{{ render_case.power_pad_usb_vendor | lower }}"
+    udev_model: "{{ render_case.power_pad_usb_product | lower }}"
+  ansible.builtin.assert:
+    that:
+      # ID_VENDOR_ID/ID_MODEL_ID keep their leading zeros, unlike PRODUCT in the pad sleep rule.
+      - ('ENV{ID_VENDOR_ID}=="' ~ udev_vendor ~ '"') in rendered_guide_rule
+      - ('ENV{ID_MODEL_ID}=="' ~ udev_model ~ '"') in rendered_guide_rule
+      - "'ACTION==\"add|change\"' in rendered_guide_rule"
+      - "'SUBSYSTEM==\"input\"' in rendered_guide_rule"
+      - "'ENV{SYSTEMD_WANTS}+=\"moonlightos-pad-guide@%k.service\"' in rendered_guide_rule"
+      - "'BindsTo=dev-input-%i.device' in rendered_guide_unit.splitlines()"
+      - ('ExecStart=/usr/local/libexec/moonlightos/pad-guide /dev/input/%I --hold ' ~ power_guide_hold_sec) in rendered_guide_unit.splitlines()
+      - "'DeviceAllow=/dev/input/%I r' in rendered_guide_unit.splitlines()"
+      - "'SyslogIdentifier=moonlightos-pad-guide' in rendered_guide_unit.splitlines()"
+      - "'systemctl' not in rendered_guide_unit"
     quiet: true

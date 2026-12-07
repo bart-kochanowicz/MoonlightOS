@@ -3,6 +3,18 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
 
+# "enable" does not drop links for targets removed from [Install] (a power_sound_on_* switch turned
+# off); "reenable" rebuilds them from the current unit file. Runs after the daemon reload above.
+- name: Re-enable power sound units
+  ansible.builtin.command: "systemctl reenable {{ item.unit }}" # noqa: command-instead-of-module
+  loop:
+    - { unit: moonlightos-wake-sound.service, wanted: "{{ power_sound_on_boot or power_sound_on_wake }}" }
+    - { unit: moonlightos-sleep-sound.service, wanted: "{{ power_sound_on_sleep or power_sound_on_poweroff }}" }
+  loop_control:
+    label: "{{ item.unit }}"
+  when: item.wanted | bool
+  changed_when: true
+
 - name: Reload udev rules
   ansible.builtin.command: udevadm control --reload
   changed_when: true
@@ -10,4 +22,23 @@
 # Re-run the "add" rules for the root hubs only, so their power/wakeup is set without a reboot.
 - name: Apply USB wakeup to the running system
   ansible.builtin.command: udevadm trigger --action=add --subsystem-match=usb --sysname-match=usb*
+  changed_when: true
+
+# For a pad that is already on: a "change" event (SDL ignores it; an "add" would look like a second
+# controller to Moonlight) tags its input devices for systemd, then each watcher is started by name.
+# systemd acts on SYSTEMD_WANTS only when a device first becomes active (systemd.device(5)), so after
+# Home sleep was turned off and on again with the pad connected, the event alone starts nothing.
+- name: Start the Home-button watcher for a controller that is already on
+  ansible.builtin.shell: |
+    set -eu
+    udevadm trigger --settle --action=change --subsystem-match=input --sysname-match='event*' \
+      --property-match=ID_VENDOR_ID={{ power_pad_usb_vendor | lower }}
+    for dev in /sys/class/input/event*; do
+      [ -e "$dev" ] || continue
+      vendor="$(udevadm info --query=property --property=ID_VENDOR_ID --value "$dev")"
+      model="$(udevadm info --query=property --property=ID_MODEL_ID --value "$dev")"
+      if [ "$vendor" = "{{ power_pad_usb_vendor | lower }}" ] && [ "$model" = "{{ power_pad_usb_product | lower }}" ]; then
+        systemctl start "moonlightos-pad-guide@${dev##*/}.service"
+      fi
+    done
   changed_when: true

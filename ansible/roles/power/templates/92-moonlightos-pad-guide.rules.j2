@@ -1,0 +1,7 @@
+# Managed by Ansible (MoonlightOS).
+# Controller {{ power_pad_usb_vendor | lower }}:{{ power_pad_usb_product | lower }} input device added (pad switched on): watch its Home button.
+# ID_VENDOR_ID/ID_MODEL_ID come from the usb_id builtin (60-persistent-input.rules), as 4 lower-case
+# hex digits. The instance is named after the kernel device (eventN) and stops when it goes away.
+# "change" too, so the playbook can attach a pad that is already on without an "add" that SDL in
+# Moonlight would see as a new controller.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_VENDOR_ID}=="{{ power_pad_usb_vendor | lower }}", ENV{ID_MODEL_ID}=="{{ power_pad_usb_product | lower }}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="moonlightos-pad-guide@%k.service"

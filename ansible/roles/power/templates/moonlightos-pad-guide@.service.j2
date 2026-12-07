@@ -1,0 +1,30 @@
+# Managed by Ansible (MoonlightOS).
+# Started by udev (92-moonlightos-pad-guide.rules) for the controller's input device, stopped when
+# it goes away. Holding Home for {{ power_guide_hold_sec }} s leaves a request in /run/moonlightos/pad-off-request; the
+# pad-sleep helper then suspends right away once the pad has switched itself off.
+#   journalctl -b -t moonlightos-pad-guide
+[Unit]
+Description=MoonlightOS: watch the controller's Home button on %I
+BindsTo=dev-input-%i.device
+After=dev-input-%i.device
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/moonlightos/pad-guide /dev/input/%I --hold {{ power_guide_hold_sec }}
+SyslogIdentifier=moonlightos-pad-guide
+# Root only to write the request for the root-owned pad-sleep helper; no capabilities, no network,
+# read-only system, and only this one input device.
+RuntimeDirectory=moonlightos
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=
+DevicePolicy=closed
+DeviceAllow=/dev/input/%I r
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX

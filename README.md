@@ -48,6 +48,7 @@ docs/
 scripts/
   build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
+  make-power-sound.py         regenerates the power sound (original 4 kHz beep, standard-library Python)
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
   site.yml                    base → hardware → moonlight → kiosk → power
@@ -60,7 +61,8 @@ ansible/
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
                               moonlightos-maintenance / -pair / -diag helpers
   roles/power/                wake with the controller (USB root hub wakeup), suspend after the
-                              controller has been off for a while
+                              controller has been off for a while or right away after a Home hold,
+                              power sound on the internal speaker
   tests/                      offline template rendering test
 ```
 
@@ -116,9 +118,12 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Moonlight log | `journalctl -b -t moonlight-kiosk` |
 | Kiosk starts, stops and restarts | `journalctl -b -u moonlight-kiosk` |
 | Stream statistics of the last session | `journalctl -b -t moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
-| Put the client to sleep | Switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`) |
+| Put the client to sleep | Hold Home on the controller until it switches off; the client suspends right away. Or switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`) |
 | Wake the client | Switch the controller on (or press a key on the keyboard) |
-| Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep` |
+| Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep`; Home holds: `journalctl -b -t moonlightos-pad-guide` |
+| Play the power sound by hand | `sudo systemctl start moonlightos-wake-sound.service` |
+| Turn the power sound off or change it | `power_sound_on_boot` / `_on_wake` / `_on_sleep` / `_on_poweroff`, `power_sound_mixer` (volume); regenerate the file with `scripts/make-power-sound.py`; re-run the playbook |
+| Turn Home-button sleep off | `power_guide_sleep_enabled: false`, re-run the playbook |
 | Switch renderer for an A/B test | `kiosk_prefer_drm_renderer: true/false`, re-run the playbook |
 | Switch to the cage fallback session | `kiosk_session: cage`, re-run the playbook |
 

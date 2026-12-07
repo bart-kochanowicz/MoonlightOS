@@ -190,6 +190,45 @@ journalctl -b -k | grep -E "PM: suspend|Waking up from"
 - [ ] After wake the TV stays black: the display path did not come back; `sudo systemctl restart
       moonlight-kiosk` and note it in the report (AC-POWER-RESUME).
 
+### No power sound
+
+```sh
+aplay -l | grep -i analog                          # internal speaker: card PCH, device 0 (ALC233 Analog)
+amixer -c PCH scontrols                            # Master, Speaker, ... (codec dependent)
+sudo systemctl start moonlightos-wake-sound.service
+journalctl -b -u moonlightos-wake-sound            # after boot and resume
+journalctl -b -1 -u moonlightos-sleep-sound        # before the last suspend or power-off
+ls /etc/systemd/system/{suspend,sleep,poweroff,multi-user}.target.wants/ | grep sound
+```
+
+- [ ] Silent on a manual start: play it as root with
+      `aplay -D plughw:CARD=PCH,DEV=0 /usr/local/share/moonlightos/sounds/power.wav`. If that plays,
+      the names in `power_sound_mixer` do not match this codec; if not, `power_sound_device` is wrong.
+- [ ] Plays by hand but not on a transition: the unit is not linked into that target's `.wants/`
+      (check the `power_sound_on_*` switch and re-run the playbook).
+- [ ] Too loud or too quiet: change the percentages in `power_sound_mixer`. Headphones plugged into
+      the front jack mute the speaker (`Auto-Mute Mode`).
+- [ ] The start of the beep is cut off after resume: the codec was still powering up; lengthen the
+      leading silence (`PAD`) in `scripts/make-power-sound.py`, regenerate, re-run the playbook.
+- [ ] A reboot is silent on purpose; only power-off plays the sound.
+
+### Home hold does not put the client to sleep
+
+```sh
+systemctl list-units 'moonlightos-pad-guide@*'     # one instance while the pad is on
+journalctl -b -t moonlightos-pad-guide             # "Home held for 3 s: asking for a suspend ..."
+journalctl -b -t moonlightos-pad-sleep             # "Home was held ... suspending as soon as ..."
+udevadm info /dev/input/by-id/*event-joystick | grep -E "ID_VENDOR_ID|ID_MODEL_ID"
+```
+
+- [ ] No watcher instance with the pad on: the udev properties do not match
+      `power_pad_usb_vendor` / `power_pad_usb_product`, or `power_guide_sleep_enabled` is false.
+- [ ] The watcher logs the hold but the client stays awake: `pad-sleep` says why (stream running,
+      maintenance mode, SSH session). The request is only honoured if the pad goes off within 15 s of
+      the hold.
+- [ ] The pad does not switch itself off when Home is held: then nothing happens on purpose (a
+      suspend with the pad on would be undone the moment it is switched off). Switch it off by hand.
+
 ## 9. Ansible
 
 ```sh

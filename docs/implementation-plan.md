@@ -168,6 +168,19 @@ hardware.
      4K60, audio and the controller work, and the Sunshine host is online again about 9 s later. A
      stream right after resume was normal. Implemented as "suspend after the controller has been off
      for 15 minutes" (role `power`, OpenSpec change `sleep-and-wake-with-controller`).
+   - **Power sound, prototype measured 2026-12-07:** the internal speaker is `ALC233 Analog`, card `PCH`
+     device 0 (HDMI/DP are devices 3, 7, 8); mixer `Master` (0-87, 0 dB at 87, out of the box 69 % =
+     -20 dB, audible but quiet) and `Speaker`. A oneshot unit wanted by the sleep targets and ordered
+     after them started 16 ms after an RTC wake and 8 ms after a power-button wake from S3, and the
+     beep was heard; the kiosk was not affected. A 4 kHz, 0.20 s beep was picked by ear over a jingle,
+     a chord swell and lower beeps. Implemented as one sound at boot, after resume, before suspend and
+     before power-off (OpenSpec change `power-sounds-and-guide-sleep`, HW-16).
+   - **Power sound with the role, 2026-12-07 (no display connected):** the sound unit started 10-15 ms
+     after a pad, power-button or RTC wake; before a suspend it played for about 1.0 s, and before
+     power-off it finished before `shutdown.target`; a reboot was silent. At boot the HDA codec
+     registered about 0.9 s after `sound.target`, so the "on" unit waits for `/proc/asound/PCH`.
+     With `power_sound_device` pointing at a missing device, suspend and resume still worked and the
+     units logged `audio open error`.
 2. **Wake the M720q with the controller.** Depends on the receiver, BIOS and driver:
    - BIOS option for USB wake from S3 must exist and be enabled; Lenovo's Tiny BIOS options vary by
      version.
@@ -180,6 +193,15 @@ hardware.
      `3537:1040`). With `power/wakeup` enabled on the root hub (`usb1`), that wakes the client from S3.
      Switching the pad off wakes it too, which is why the client only suspends after the pad is off
      (HW-14). BIOS M1UKT79A needed no change.
+   - **Sleep with the Home button, measured 2026-12-07:** the GameSir Nova Lite reports Home as
+     `BTN_MODE` (316); a short press lasted 0.22 s. Held, the pad switched itself off after about 4.9 s
+     and the receiver went back to `3537:2106`. A hold of `power_guide_hold_sec` (3 s) therefore makes
+     the next "controller gone" suspend right away, through `pad-sleep` and its guards (HW-17).
+     With the role: Home held 3 s → request; the pad went off 2 s later; `pad-sleep` took the request
+     and the client was asleep about 1.4 s after the pad went off, with the sound. A short press left
+     no request; with `power_guide_sleep_enabled: false` a hold only switched the pad off and the
+     normal grace period applied. Not yet checked: a pad that times out by itself, a hold during a
+     stream.
    - **Alternative: Wake-on-LAN of the M720q.** BIOS "Wake on LAN" enabled, `ethtool -s <if> wol g`
      persisted with a systemd `.link` file (`WakeOnLan=magic`), and the magic packet sent by Home
      Assistant (same VLAN, or a directed broadcast/relay on UniFi).
@@ -205,6 +227,9 @@ Acceptance for the parts implemented so far (role `power`):
 | AC-POWER-PAD-WAKE | Client suspended, controller switched on → Moonlight menu on the TV and the controller moves the focus, without a kiosk restart, in ≤ 20 s (record the time). |
 | AC-POWER-PAD-SLEEP | Controller switched off in the menu → the client suspends after `power_pad_sleep_grace_sec` (15 minutes); it does not suspend if the controller is back within that time, during a stream, in maintenance mode, or with an SSH session open; `journalctl -t moonlightos-pad-sleep` says why. |
 | AC-POWER-RESUME | After resume, a stream started from the controller plays at the configured mode with sound and controller input. |
+| AC-POWER-SOUND-WAKE | The power sound plays from the internal speaker within 1 s of every wake (controller, power button) and once during boot (`power_sound_on_boot`). |
+| AC-POWER-SOUND-SLEEP | The same sound plays before every suspend (pad sleep, Home hold, `systemctl suspend`) and before power-off, delaying them by no more than 2 s; a reboot is silent; a broken sound device never blocks a power transition. |
+| AC-POWER-GUIDE-SLEEP | Home held in the menu until the pad switches itself off → the client suspends within 5 s of the pad going off and `journalctl -t moonlightos-pad-sleep` names the Home request; a short press, a pad that times out on its own, and a hold during a stream do not suspend right away. |
 
 The TV power and input items (4) and the Sunshine host wake (3) get their criteria once measured.
 
@@ -241,3 +266,5 @@ the test.
 | HW-13 | With the kiosk started before the network link, Moonlight reaches manual and mDNS-discovered hosts once the link comes up, without a restart | kiosk unit ordering (AC-KIOSK-BOOT-OFFLINE) | open |
 | HW-14 | The controller's receiver re-enumerates when the pad is switched on or off, and a wake-enabled USB root hub turns that into a wake from S3 | role `power` | passed by hand on the monitor, 2026-12-07; repeat with the role and on the TV |
 | HW-15 | A pinned EDID (`drm.edid_firmware`) with 4K60 at 540 MHz keeps the menu and the stream at 540 MHz through a DP-to-HDMI cable that cannot carry 594 MHz | `hardware_edid_override_file` | passed on the LG TV, 2026-12-07 (menu and stream after a reboot) |
+| HW-16 | The internal speaker is `plughw:CARD=PCH,DEV=0` (ALC233 Analog), the mixer has `Master` and `Speaker`, and a sound unit ordered after the sleep targets plays within 1 s of waking | `power_sound_*` | passed with the role, 2026-12-07: pad, power-button and RTC wake, boot, suspend, power-off, silent reboot, missing device (no display connected) |
+| HW-17 | The controller reports Home as `BTN_MODE` and switches itself off when Home is held for about 5 s; its `event` device carries `ID_VENDOR_ID=3537`, `ID_MODEL_ID=1040` | `power_guide_*` | passed with the role, 2026-12-07: udev properties match, watcher per `event` device, hold → suspend 1.4 s after pad off; pad time-out and hold during a stream still to check |

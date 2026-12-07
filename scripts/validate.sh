@@ -41,6 +41,23 @@ for script in "${shell_scripts[@]}"; do
     bash -n "$script" || fail "bash -n $script"
 done
 
+# Every tracked or new (not ignored) file with a python shebang, found the same way.
+python_scripts=()
+while IFS= read -r -d '' file; do
+    [[ -f $file ]] || continue
+    if head -n 1 "$file" | grep -qE '^#!.*(/|env )python3?( |$)'; then
+        python_scripts+=("$file")
+    fi
+done < <(git ls-files -z --cached --others --exclude-standard -- . ':!:.agents/')
+
+step "python3 -m py_compile (${#python_scripts[@]} scripts)"
+pycache_dir="$(mktemp -d)"
+for script in "${python_scripts[@]}"; do
+    echo "$script"
+    PYTHONPYCACHEPREFIX="$pycache_dir" python3 -m py_compile "$script" || fail "py_compile $script"
+done
+rm -rf "$pycache_dir"
+
 step "shellcheck"
 if have shellcheck; then
     shellcheck -x "${shell_scripts[@]}" || fail shellcheck
