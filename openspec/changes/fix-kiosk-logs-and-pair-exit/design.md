@@ -26,7 +26,8 @@ keeps its result dialog open. After a wrong PIN it logs `Incorrect PIN` and also
 **Detect success from the stored server certificate, not from the log.** Moonlight logs no line on
 success, and the exact request sequence is an implementation detail. A host entry in the `[hosts]`
 section whose `localaddress`, `manualaddress`, `remoteaddress` or `ipv6address` equals the given address
-(port ignored) and whose `srvcert` is not empty means the pairing finished. If the host was already
+(compared without a port: `host:port` and `[v6]:port` lose it, a bare IPv6 address with two or more
+colons is compared as it is) and whose `srvcert` is not empty means the pairing finished. If the host was already
 paired before the run, detection cannot tell a new pairing from the old one; the helper then waits for
 Moonlight to exit or for the time limit, and says so.
 

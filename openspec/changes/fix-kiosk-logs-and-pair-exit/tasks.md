@@ -9,7 +9,7 @@
 ## 2. Pairing helper [LOCAL]
 
 - [x] 2.1 In `moonlightos-pair`, start the pairing unit without `--wait` and with `SyslogIdentifier=moonlightos-pair`, poll the kiosk user's `Moonlight.conf` for the host's `srvcert`, stop the unit when it appears, give up when the pairing log shows `Incorrect PIN` or after `MOONLIGHTOS_PAIR_TIMEOUT` seconds (default 600), and exit 0 only if the host is paired
-- [x] 2.2 Test the certificate check against sample `Moonlight.conf` files (paired, added but not paired, other host, address with port), and verify the results. Also matched the real kiosk `Moonlight.conf` on the M720q (paired host with and without port: paired; other address: not paired)
+- [x] 2.2 Test the certificate check against sample `Moonlight.conf` files (paired, added but not paired, other host, address with port, IPv6 with and without brackets and port), and verify the results with both macOS awk and Debian's mawk. Also matched the real kiosk `Moonlight.conf` on the M720q (paired host with and without port: paired; other address: not paired)
 - [x] 2.3 Update the pairing text in `README.md` and `docs/troubleshooting.md`
 
 ## 3. Integration [LOCAL]

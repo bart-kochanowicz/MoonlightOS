@@ -37,19 +37,26 @@ fi
 
 host="$1"
 pin="${2:-$(printf '%04d' $((RANDOM % 10000)))}"
-# Moonlight stores addresses without the default port; compare without any port.
-address="$host"
-if [[ $address == *:* && $address != *:*:* ]]; then
-    address="${address%:*}"
-fi
 home="$(getent passwd "$MOONLIGHTOS_USER" | cut -d: -f6)"
 conf="${home}/.config/Moonlight Game Streaming Project/Moonlight.conf"
 
 # True if Moonlight.conf has a host with this address and a server certificate,
-# which Moonlight stores only after a successful pairing.
+# which Moonlight stores only after a successful pairing. Addresses are compared
+# without a port: "host:port" and "[v6]:port" lose the port, a bare IPv6 address
+# (two or more colons) is kept as it is.
 host_paired() {
     [[ -r $conf ]] || return 1
-    awk -v want="$address" '
+    awk -v requested="$host" '
+        function bare(a) {
+            if (a ~ /^\[[^]]*\](:[0-9]+)?$/) {
+                sub(/^\[/, "", a)
+                sub(/\](:[0-9]+)?$/, "", a)
+                return a
+            }
+            if (gsub(/:/, ":", a) == 1) sub(/:[0-9]+$/, "", a)
+            return a
+        }
+        BEGIN { want = bare(requested) }
         /^\[/ { in_hosts = ($0 == "[hosts]"); next }
         !in_hosts { next }
         {
@@ -63,8 +70,7 @@ host_paired() {
             name = substr(key, sep + 1)
         }
         name ~ /^(localaddress|manualaddress|remoteaddress|ipv6address)$/ {
-            sub(/:[0-9]+$/, "", value)
-            if (value == want) matched[id] = 1
+            if (bare(value) == want) matched[id] = 1
         }
         name == "srvcert" && value != "" && value != "@ByteArray()" { cert[id] = 1 }
         END { for (id in matched) if (id in cert) exit 0; exit 1 }
