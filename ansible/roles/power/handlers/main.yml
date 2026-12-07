@@ -24,11 +24,21 @@
   ansible.builtin.command: udevadm trigger --action=add --subsystem-match=usb --sysname-match=usb*
   changed_when: true
 
-# A "change" event for the controller's input devices only, so a pad that is already on gets its
-# Home-button watcher without switching it off and on. SDL ignores "change"; an "add" would look like
-# a second controller to Moonlight.
+# For a pad that is already on: a "change" event (SDL ignores it; an "add" would look like a second
+# controller to Moonlight) tags its input devices for systemd, then each watcher is started by name.
+# systemd acts on SYSTEMD_WANTS only when a device first becomes active (systemd.device(5)), so after
+# Home sleep was turned off and on again with the pad connected, the event alone starts nothing.
 - name: Start the Home-button watcher for a controller that is already on
-  ansible.builtin.command: >-
-    udevadm trigger --action=change --subsystem-match=input --sysname-match=event*
-    --property-match=ID_VENDOR_ID={{ power_pad_usb_vendor | lower }}
+  ansible.builtin.shell: |
+    set -eu
+    udevadm trigger --settle --action=change --subsystem-match=input --sysname-match='event*' \
+      --property-match=ID_VENDOR_ID={{ power_pad_usb_vendor | lower }}
+    for dev in /sys/class/input/event*; do
+      [ -e "$dev" ] || continue
+      vendor="$(udevadm info --query=property --property=ID_VENDOR_ID --value "$dev")"
+      model="$(udevadm info --query=property --property=ID_MODEL_ID --value "$dev")"
+      if [ "$vendor" = "{{ power_pad_usb_vendor | lower }}" ] && [ "$model" = "{{ power_pad_usb_product | lower }}" ]; then
+        systemctl start "moonlightos-pad-guide@${dev##*/}.service"
+      fi
+    done
   changed_when: true
