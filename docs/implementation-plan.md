@@ -42,7 +42,7 @@ sshd always runs independently of the kiosk.
 - The kiosk account `moonlight` has no root rights and a locked password. Access to the GPU, input and
   audio comes from the logind session (ACLs) and from the groups `video`, `render`, `input`, `audio`.
 - Repair over SSH: `sudo moonlightos-maintenance on|off|status`, `sudo moonlightos-diag`,
-  `journalctl -b -u moonlight-kiosk`. Pairing without a keyboard: `sudo moonlightos-pair <address>`.
+  `journalctl -b -t moonlight-kiosk`. Pairing without a keyboard: `sudo moonlightos-pair <address>`.
 
 ## Phase 0: repository and desk checks (this change)  [LOCAL]
 
@@ -217,7 +217,7 @@ the test.
 | HW-06 | The 2.4 GHz receiver works with the in-kernel `xpad` driver | role `hardware`, phase 3 wake | open |
 | HW-07 | SDL's ALSA backend opens the default device (no PulseAudio/PipeWire running) with acceptable latency | `kiosk_sdl_audio_driver` | open |
 | HW-08 | The logind session from `PAMName=moonlightos-kiosk` becomes active on seat0 and Qt/SDL get DRM master | kiosk unit | open |
-| HW-09 | `moonlight-qt pair` run by `moonlightos-pair` shows its dialog on tty1 and exits after pairing | `moonlightos-pair` | open |
+| HW-09 | `moonlight-qt pair` run by `moonlightos-pair` shows its dialog on tty1; the helper ends the pairing session once the host is paired (Moonlight itself keeps its result dialog open) | `moonlightos-pair` | open |
 | HW-10 | Moonlight returns to the app grid after Start+Select+LB+RB and after network loss under KMSDRM | AC-KIOSK-* | open |
 | HW-11 | cage 0.2.0 drives 3840x2160@60 by default (fallback only) | `kiosk_session: cage` | open |
 | HW-12 | 80-150 Mb/s HEVC 4K60 stays within AC-STREAM-* on this network | bitrate ladder | open |

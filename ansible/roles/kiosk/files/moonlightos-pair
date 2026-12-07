@@ -8,10 +8,19 @@
 # "pair" command runs on the TV in the same session setup as the kiosk, and the
 # kiosk is started again afterwards. Enter the PIN in the Sunshine web UI.
 # Adding the address this way also stores it as a manual host in Moonlight.
+#
+# "moonlight-qt pair" keeps its result dialog open after pairing, so this helper
+# watches Moonlight's settings for the host's server certificate and ends the
+# pairing session itself. It gives up after MOONLIGHTOS_PAIR_TIMEOUT seconds
+# (default 600) or on Ctrl+C. Exit code 0 means the host is paired.
 set -euo pipefail
 
 # shellcheck source=/dev/null
 source /etc/moonlightos/moonlightos.conf
+
+pair_unit=moonlightos-pair
+timeout="${MOONLIGHTOS_PAIR_TIMEOUT:-600}"
+poll=2
 
 if [[ $EUID -ne 0 ]]; then
     echo "Run as root (sudo $0 $*)" >&2
@@ -21,15 +30,62 @@ if [[ $# -lt 1 || $# -gt 2 ]]; then
     echo "Usage: $0 <sunshine-address> [4-digit PIN]" >&2
     exit 64
 fi
+if [[ ! $timeout =~ ^[0-9]+$ ]]; then
+    echo "MOONLIGHTOS_PAIR_TIMEOUT must be a number of seconds, got '${timeout}'" >&2
+    exit 64
+fi
 
 host="$1"
 pin="${2:-$(printf '%04d' $((RANDOM % 10000)))}"
+# Moonlight stores addresses without the default port; compare without any port.
+address="$host"
+if [[ $address == *:* && $address != *:*:* ]]; then
+    address="${address%:*}"
+fi
+home="$(getent passwd "$MOONLIGHTOS_USER" | cut -d: -f6)"
+conf="${home}/.config/Moonlight Game Streaming Project/Moonlight.conf"
+
+# True if Moonlight.conf has a host with this address and a server certificate,
+# which Moonlight stores only after a successful pairing.
+host_paired() {
+    [[ -r $conf ]] || return 1
+    awk -v want="$address" '
+        /^\[/ { in_hosts = ($0 == "[hosts]"); next }
+        !in_hosts { next }
+        {
+            eq = index($0, "=")
+            if (eq == 0) next
+            key = substr($0, 1, eq - 1)
+            value = substr($0, eq + 1)
+            sep = index(key, "\\")
+            if (sep == 0) next
+            id = substr(key, 1, sep - 1)
+            name = substr(key, sep + 1)
+        }
+        name ~ /^(localaddress|manualaddress|remoteaddress|ipv6address)$/ {
+            sub(/:[0-9]+$/, "", value)
+            if (value == want) matched[id] = 1
+        }
+        name == "srvcert" && value != "" && value != "@ByteArray()" { cert[id] = 1 }
+        END { for (id in matched) if (id in cert) exit 0; exit 1 }
+    ' "$conf"
+}
+
+already_paired=0
+if host_paired; then
+    already_paired=1
+    echo "Note: ${host} is already paired; the result cannot be detected early."
+    echo "Close Moonlight's dialog on the TV (A on the controller) when it is done."
+fi
+
 echo "Pairing with ${host}. Enter PIN ${pin} in the Sunshine web UI (PIN tab) when asked."
+echo "Waiting up to ${timeout} s. Ctrl+C gives up."
 
 systemctl stop "$MOONLIGHTOS_SERVICE"
-trap 'systemctl start "$MOONLIGHTOS_SERVICE" || true' EXIT
+trap 'systemctl stop "$pair_unit" 2>/dev/null || true; systemctl start "$MOONLIGHTOS_SERVICE" || true' EXIT
+started="$(date '+%Y-%m-%d %H:%M:%S')"
 
-systemd-run --wait --collect --quiet --unit=moonlightos-pair \
+systemd-run --collect --quiet --unit="$pair_unit" \
     --property=User="$MOONLIGHTOS_USER" \
     --property=PAMName=moonlightos-kiosk \
     --property=TTYPath="/dev/${MOONLIGHTOS_TTY}" \
@@ -38,7 +94,34 @@ systemd-run --wait --collect --quiet --unit=moonlightos-pair \
     --property=StandardInput=tty-fail \
     --property=StandardOutput=journal \
     --property=StandardError=journal \
+    --property=SyslogIdentifier="$pair_unit" \
     --property=EnvironmentFile=/etc/moonlightos/kiosk.env \
     /usr/local/libexec/moonlightos/kiosk-session pair "$host" --pin "$pin"
 
-echo "Done. Check the result with: journalctl -u moonlightos-pair --since -10min"
+result="timed out"
+for ((waited = 0; waited < timeout; waited += poll)); do
+    if (( ! already_paired )) && host_paired; then
+        result=paired
+        break
+    fi
+    if journalctl -t "$pair_unit" --since "$started" --no-pager -o cat 2>/dev/null | grep -q "Incorrect PIN"; then
+        result="wrong PIN"
+        break
+    fi
+    if ! systemctl is-active --quiet "$pair_unit"; then
+        result="Moonlight exited"
+        break
+    fi
+    sleep "$poll"
+done
+
+# The EXIT trap ends the pairing session and starts the kiosk again.
+if [[ $result == "Moonlight exited" ]] && host_paired; then
+    result=paired
+fi
+if [[ $result == paired ]]; then
+    echo "Paired with ${host}. Starting the kiosk again."
+    exit 0
+fi
+echo "Not paired (${result}). Log: journalctl -t ${pair_unit} --since '${started}'" >&2
+exit 1

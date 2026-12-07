@@ -19,8 +19,10 @@ sudo moonlightos-maintenance off      # kiosk back
 
 ```sh
 systemctl status moonlight-kiosk
-journalctl -b -u moonlight-kiosk -n 100 --no-pager
-journalctl -b -u moonlight-kiosk -o cat | grep -E "moonlightos:|qt.qpa|EGLFS|KMSDRM|Could not|failed|denied"
+journalctl -b -u moonlight-kiosk -n 30 --no-pager      # starts, stops, restarts
+# Moonlight's own output: the kiosk runs in a logind session scope, so find it by identifier.
+journalctl -b -t moonlight-kiosk -n 100 --no-pager
+journalctl -b -t moonlight-kiosk -o cat | grep -E "moonlightos:|qt.qpa|EGLFS|KMSDRM|Could not|failed|denied"
 loginctl list-sessions; loginctl session-status <id>   # user moonlight, seat0, tty1, State: active
 ```
 
@@ -63,7 +65,7 @@ sudo dmesg | grep -iE "i915|drm|dp|link train"
 
 ```sh
 vainfo --display drm --device /dev/dri/by-path/pci-0000:00:02.0-render
-journalctl -b -u moonlight-kiosk -o cat | grep -E "VAAPI|Renderer '|decoder|software"
+journalctl -b -t moonlight-kiosk -o cat | grep -E "VAAPI|Renderer '|decoder|software"
 sudo intel_gpu_top                       # during a stream: "Video" engine must be busy
 ```
 
@@ -75,7 +77,7 @@ sudo intel_gpu_top                       # during a stream: "Video" engine must 
       `/dev/dri/renderD*` (session/groups).
 - [ ] `intel_gpu_top` Video engine at 0 % and high CPU in `top` = software decode, not acceptable.
 - [ ] Stats overlay during the stream: Select+LB+RB+X (keyboard Ctrl+Alt+Shift+S).
-- [ ] End-of-stream numbers: `journalctl -b -u moonlight-kiosk -o cat | grep -A16 "Global video stats"`.
+- [ ] End-of-stream numbers: `journalctl -b -t moonlight-kiosk -o cat | grep -A16 "Global video stats"`.
 
 ## 4. Audio over HDMI
 
@@ -131,7 +133,9 @@ ip route get <sunshine-address>
       mDNS reflector for both networks, or add the host manually:
       - with a keyboard: Moonlight → "Add PC manually" → Sunshine IP;
       - without a keyboard: `sudo moonlightos-pair <sunshine-address>` (adds and pairs in one go; enter
-        the printed PIN in the Sunshine web UI).
+        the printed PIN in the Sunshine web UI). It returns by itself when the host is paired, after a
+        wrong PIN, or after 10 minutes (`MOONLIGHTOS_PAIR_TIMEOUT=<seconds>` changes that); exit code 0
+        means paired. Its log: `journalctl -b -t moonlightos-pair`.
 - [ ] UniFi firewall: client VLAN → Sunshine host, TCP 47984, 47989, 48010 and UDP 47998, 47999, 48000;
       return traffic allowed (established/related).
 - [ ] `serverinfo` answers but the stream fails right after starting: UDP is blocked. Test from the
