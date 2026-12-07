@@ -1,0 +1,34 @@
+---
+# Included by main.yml and by tests/render-templates.yml, so the asserts are checked offline too.
+- name: Validate power settings
+  ansible.builtin.assert:
+    that:
+      - power_pad_usb_vendor is match('^[0-9A-Fa-f]{4}$')
+      - power_pad_usb_product is match('^[0-9A-Fa-f]{4}$')
+      - power_pad_sleep_grace_sec | int >= 0
+      - power_pad_sleep_poll_sec | int >= 1
+    fail_msg: >-
+      power_pad_usb_vendor and power_pad_usb_product must be 4 hex digits each (as lsusb shows them),
+      power_pad_sleep_grace_sec a number of seconds and power_pad_sleep_poll_sec at least 1.
+    quiet: true
+
+- name: Validate power sound settings
+  ansible.builtin.assert:
+    that:
+      - power_sound_on_boot | type_debug == 'bool'
+      - power_sound_on_wake | type_debug == 'bool'
+      - power_sound_on_sleep | type_debug == 'bool'
+      - power_sound_on_poweroff | type_debug == 'bool'
+      - power_sound_card is match('^[A-Za-z0-9_]+$')
+      - power_sound_device | string is match('^[0-9]+$')
+      - power_sound_mixer is sequence and power_sound_mixer is not string
+      - power_sound_mixer | rejectattr('name', 'defined') | list | length == 0
+      - power_sound_mixer | rejectattr('value', 'defined') | list | length == 0
+      - power_guide_sleep_enabled | type_debug == 'bool'
+      - power_guide_hold_sec | float >= 1
+    fail_msg: >-
+      power_sound_on_boot/_on_wake/_on_sleep/_on_poweroff must be true or false, power_sound_card an
+      ALSA card name (aplay -l), power_sound_device a device number, and power_sound_mixer a list of
+      {name, value} for amixer sset. power_guide_sleep_enabled must be true or false and power_guide_hold_sec
+      at least 1 (seconds).
+    quiet: true

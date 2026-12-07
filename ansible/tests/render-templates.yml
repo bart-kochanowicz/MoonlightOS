@@ -16,6 +16,7 @@
         power_pad_usb_vendor: "3537"
         power_pad_usb_product: "1040"
         power_udev_product: 3537/1040/*
+        # Power sound: all four on, default mixer (role defaults).
       - name: kms-drm-dp1
         kiosk_session: kms
         kiosk_prefer_drm_renderer: true
@@ -23,6 +24,9 @@
         power_pad_usb_vendor: "3537"
         power_pad_usb_product: "1040"
         power_udev_product: 3537/1040/*
+        power_sound_on_boot: false
+        power_sound_on_sleep: false
+        power_sound_mixer: []
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
@@ -31,11 +35,30 @@
         power_pad_usb_vendor: "045E"
         power_pad_usb_product: "028E"
         power_udev_product: 45e/28e/*
+        power_sound_on_wake: false
+        power_sound_on_poweroff: false
+        power_guide_hold_sec: 5
+      - name: kms-silent
+        kiosk_session: kms
+        kiosk_prefer_drm_renderer: false
+        kiosk_eglfs_output_name: ""
+        power_pad_usb_vendor: "3537"
+        power_pad_usb_product: "1040"
+        power_udev_product: 3537/1040/*
+        power_sound_on_boot: false
+        power_sound_on_wake: false
+        power_sound_on_sleep: false
+        power_sound_on_poweroff: false
   tasks:
     - name: Load role defaults
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../roles/{{ item }}/defaults/main.yml"
       loop: [base, hardware, kiosk, power]
+
+    # Cases set power_sound_mixer with set_fact, which outlives the case; keep the role default.
+    - name: Remember the default mixer list
+      ansible.builtin.set_fact:
+        power_sound_mixer_default: "{{ power_sound_mixer }}"
 
     - name: Create render directories
       ansible.builtin.file:

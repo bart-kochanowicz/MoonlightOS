@@ -1,0 +1,37 @@
+---
+# One power sound unit: installed while any of its switches is on (main.yml enables it after the
+# handlers ran), disabled and removed otherwise.
+# A unit file with an empty [Install] reads as "static", which systemd_service cannot disable
+# idempotently, hence removal instead of an always-installed, disabled unit.
+- name: Install {{ sound_unit }}
+  ansible.builtin.template:
+    src: "{{ sound_unit }}.j2"
+    dest: "/etc/systemd/system/{{ sound_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: sound_unit_on | bool
+  notify:
+    - Reload systemd units for power
+    - Re-enable power sound units
+
+- name: Look for the sound unit to remove, {{ sound_unit }}
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ sound_unit }}"
+  register: power_sound_unit_file
+  when: not (sound_unit_on | bool)
+
+- name: Disable {{ sound_unit }}
+  ansible.builtin.systemd_service:
+    name: "{{ sound_unit }}"
+    enabled: false
+  when:
+    - not (sound_unit_on | bool)
+    - power_sound_unit_file.stat.exists
+
+- name: Remove {{ sound_unit }}
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ sound_unit }}"
+    state: absent
+  when: not (sound_unit_on | bool)
+  notify: Reload systemd units for power

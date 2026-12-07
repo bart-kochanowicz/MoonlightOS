@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Watch the controller's Home button and ask pad-sleep for an immediate suspend. Managed by Ansible.
+
+    pad-guide /dev/input/eventN [--hold SECONDS] [--request PATH]
+
+Run as moonlightos-pad-guide@eventN.service, which udev starts when the controller's input device
+appears and which stops when it goes away. When Home (BTN_MODE) has been held for --hold seconds,
+the current time is written to --request. The GameSir pad switches itself off a moment later; the
+pad-sleep helper started by that "controller gone" event finds a fresh request and suspends right
+away instead of after its grace period, still subject to its guards. This helper never suspends.
+
+Standard library only: the device is read as raw struct input_event records.
+"""
+
+import argparse
+import errno
+import os
+import select
+import struct
+import sys
+import time
+
+# struct input_event on 64-bit Linux: struct timeval (two longs), __u16 type, __u16 code, __s32 value.
+EVENT = struct.Struct("@llHHi")
+EV_KEY = 0x01
+BTN_MODE = 0x13C  # 316: the Home / Guide button
+DEFAULT_REQUEST = "/run/moonlightos/pad-off-request"
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def write_request(path):
+    """Write the current Unix time atomically, so pad-sleep never reads a half-written file."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="ascii") as out:
+        out.write(f"{int(time.time())}\n")
+    os.replace(tmp, path)
+
+
+def watch(fd, hold, request):
+    pressed_at = None  # time.monotonic() of the current press, or None
+    requested = False  # a request was already written for the current press
+    pending = b""
+
+    def maybe_request(now):
+        nonlocal requested
+        if pressed_at is not None and not requested and now - pressed_at >= hold:
+            write_request(request)
+            requested = True
+            log(f"Home held for {hold:g} s: asking for a suspend as soon as the controller is off.")
+
+    while True:
+        timeout = None
+        if pressed_at is not None and not requested:
+            timeout = max(0.0, pressed_at + hold - time.monotonic())
+        ready, _, _ = select.select([fd], [], [], timeout)
+        if not ready:
+            maybe_request(time.monotonic())
+            continue
+        try:
+            data = os.read(fd, EVENT.size * 64)
+        except OSError as error:
+            if error.errno in (errno.ENODEV, errno.EIO):
+                log("Controller input device is gone.")
+                return 0
+            raise
+        if not data:
+            log("End of input.")
+            return 0
+        now = time.monotonic()
+        pending += data
+        while len(pending) >= EVENT.size:
+            _, _, ev_type, code, value = EVENT.unpack_from(pending)
+            pending = pending[EVENT.size:]
+            if ev_type != EV_KEY or code != BTN_MODE:
+                continue
+            if value == 1:
+                pressed_at, requested = now, False
+            elif value == 0:
+                maybe_request(now)
+                pressed_at = None
+        maybe_request(now)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("device", help="input event device of the controller, e.g. /dev/input/event5")
+    parser.add_argument("--hold", type=float, default=3.0, help="seconds Home must be held (default 3)")
+    parser.add_argument("--request", default=DEFAULT_REQUEST, help=f"request file (default {DEFAULT_REQUEST})")
+    args = parser.parse_args()
+    try:
+        fd = os.open(args.device, os.O_RDONLY)
+    except FileNotFoundError:
+        log(f"{args.device} does not exist; the controller is already gone.")
+        return 0
+    log(f"Watching Home on {args.device}; holding it {args.hold:g} s asks for a suspend once the pad is off.")
+    try:
+        return watch(fd, args.hold, args.request)
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

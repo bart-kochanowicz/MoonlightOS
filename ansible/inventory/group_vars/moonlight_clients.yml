@@ -44,3 +44,22 @@ power_pad_sleep_enabled: true
 power_pad_usb_vendor: "3537" # GameSir 2.4 GHz receiver, XInput mode
 power_pad_usb_product: "1040"
 power_pad_sleep_grace_sec: 900
+
+# --- Power sound (phase 3) -------------------------------------------------------------------
+# The same short beep on the internal speaker at boot, after resume, before suspend and before
+# power-off; a reboot stays silent. ALC233 Analog = card PCH, device 0 (HW-13).
+power_sound_on_boot: true
+power_sound_on_wake: true
+power_sound_on_sleep: true
+power_sound_on_poweroff: true
+power_sound_card: PCH
+power_sound_device: 0
+power_sound_mixer:
+  - { name: Master, value: "100% unmute" }
+  - { name: Speaker, value: "100% unmute" }
+
+# --- Sleep with the Home button (phase 3) ----------------------------------------------------
+# Hold Home for power_guide_hold_sec: when the pad then switches itself off (GameSir: after about
+# 5 s of holding), the client suspends right away instead of after the grace period.
+power_guide_sleep_enabled: true
+power_guide_hold_sec: 3

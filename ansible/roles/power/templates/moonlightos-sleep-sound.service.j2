@@ -1,0 +1,36 @@
+# Managed by Ansible (MoonlightOS).
+# Power sound, "off" side: the beep on the internal speaker (card {{ power_sound_card }}, device {{ power_sound_device }})
+# {{ 'before every suspend' if power_sound_on_sleep | bool else '' }}{{ ' and ' if (power_sound_on_sleep | bool and power_sound_on_poweroff | bool) else '' }}{{ 'before power-off' if power_sound_on_poweroff | bool else '' }}. A reboot stays silent.
+# Wanted by sleep.target (and poweroff/halt) and ordered before them. DefaultDependencies=no:
+# the default Conflicts=shutdown.target would keep it from starting during shutdown.
+# The "on" side is moonlightos-wake-sound.service; both play the same file.
+#   journalctl -b -1 -u moonlightos-sleep-sound
+[Unit]
+Description=MoonlightOS power sound before suspend and power-off (internal speaker)
+DefaultDependencies=no
+Before=sleep.target shutdown.target umount.target
+
+[Service]
+Type=oneshot
+User={{ power_sound_user }}
+SupplementaryGroups=audio
+{% for control in power_sound_mixer %}
+ExecStartPre=-/usr/bin/amixer -q -c {{ power_sound_card }} sset '{{ control.name }}' {{ control.value | replace('%', '%%') }}
+{% endfor %}
+ExecStart=/usr/bin/aplay -q -D plughw:CARD={{ power_sound_card }},DEV={{ power_sound_device }} /usr/local/share/moonlightos/sounds/power.wav
+TimeoutStartSec=3
+NoNewPrivileges=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+{% if power_sound_on_sleep | bool %}
+WantedBy=sleep.target
+{% endif %}
+{% if power_sound_on_poweroff | bool %}
+WantedBy=poweroff.target halt.target
+{% endif %}

@@ -6,12 +6,44 @@
 # no stream is running, maintenance mode is off and nobody is logged in over SSH. The service ends
 # as soon as the pad is back. After a resume without the pad (keyboard, power button), it counts
 # again.
+#
+# If Home was held just before the pad went off (pad-guide left a request at most
+# REQUEST_MAX_AGE seconds old), the first countdown has no grace period: the client suspends as
+# soon as nothing blocks it. Later countdowns, after a resume, use GRACE again.
 set -euo pipefail
 
 # shellcheck source=/dev/null
 source /etc/moonlightos/moonlightos.conf
 # shellcheck source=/dev/null
 source /etc/moonlightos/power.conf
+
+REQUEST_FILE=/run/moonlightos/pad-off-request
+REQUEST_MAX_AGE=15
+
+# Read and delete pad-guide's request. Prints the grace period for this countdown: 0 for a fresh
+# request, GRACE otherwise.
+take_request() {
+    local requested_at now age
+    if [[ ! -f $REQUEST_FILE ]]; then
+        echo "$GRACE"
+        return
+    fi
+    requested_at="$(head -c 32 "$REQUEST_FILE" 2>/dev/null | tr -dc '0-9')"
+    rm -f "$REQUEST_FILE"
+    now="$(date +%s)"
+    if [[ -n $requested_at ]]; then
+        age=$((now - requested_at))
+        if ((age >= 0 && age <= REQUEST_MAX_AGE)); then
+            echo "Home was held ${age} s before the controller went off: suspending as soon as nothing blocks it." >&2
+            echo 0
+            return
+        fi
+        echo "Ignoring a Home-button request from ${age} s ago." >&2
+    else
+        echo "Ignoring an unreadable Home-button request." >&2
+    fi
+    echo "$GRACE"
+}
 
 pad_present() {
     local dev
@@ -57,7 +89,8 @@ blocker() {
     fi
 }
 
-echo "Controller ${PAD_USB_VENDOR}:${PAD_USB_PRODUCT} is gone; suspending after ${GRACE} s without it."
+wait_sec="$(take_request)"
+echo "Controller ${PAD_USB_VENDOR}:${PAD_USB_PRODUCT} is gone; suspending after ${wait_sec} s without it."
 idle=0
 reported=""
 while true; do
@@ -77,10 +110,15 @@ while true; do
             echo "Nothing blocks a suspend any more; counting again."
             reported=""
         fi
-        if (( idle >= GRACE )); then
-            echo "Controller gone for ${GRACE} s; suspending."
+        if (( idle >= wait_sec )); then
+            if (( wait_sec == 0 )); then
+                echo "Suspending on the Home-button request."
+            else
+                echo "Controller gone for ${wait_sec} s; suspending."
+            fi
             systemctl suspend || echo "Suspend failed (exit $?)."
-            echo "Resumed; counting again while the controller stays off."
+            wait_sec=$GRACE
+            echo "Resumed; counting again (${wait_sec} s) while the controller stays off."
             idle=0
         fi
     fi
