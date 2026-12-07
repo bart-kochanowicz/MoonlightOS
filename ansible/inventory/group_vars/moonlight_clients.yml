@@ -7,7 +7,7 @@
 moonlight_version: "6.2.0"
 moonlight_package_revision: "1"
 # SHA-256 printed by the build script. Must be set before the moonlight role runs.
-moonlight_deb_sha256: ""
+moonlight_deb_sha256: "761d5febc0ba8e8b3c6949180482adc32f993ea6a5977affc2c87796540f2870"
 
 # --- Kiosk session ---------------------------------------------------------------
 # kms  = Moonlight Qt directly on DRM/KMS (Qt EGLFS + SDL KMSDRM). Preferred path.
