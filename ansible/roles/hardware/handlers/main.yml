@@ -7,17 +7,34 @@
   ansible.builtin.command: update-grub
   changed_when: true
 
-# Until the next boot: hand the same EDID to the running driver (debugfs), re-probe the
-# connector and let the kiosk set its mode again.
+# Until the next boot: hand the same EDID to the running driver (debugfs), on the configured
+# connector only (an earlier connector is reset), re-probe and let the kiosk set its mode again.
 - name: Apply the pinned EDID now
   ansible.builtin.shell: |
     set -eu
-    for dir in /sys/kernel/debug/dri/*/{{ hardware_edid_override_connector }}; do
-        [ -e "$dir/edid_override" ] || continue
-        cat /usr/lib/firmware/edid/moonlightos-tv.bin > "$dir/edid_override"
+    for override in /sys/kernel/debug/dri/*/*/edid_override; do
+        [ -e "$override" ] || continue
+        if [ "$(basename "$(dirname "$override")")" = "{{ hardware_edid_override_connector }}" ]; then
+            cat /usr/lib/firmware/edid/moonlightos-tv.bin > "$override"
+        else
+            echo reset > "$override"
+        fi
     done
-    for status in /sys/class/drm/card*-{{ hardware_edid_override_connector }}/status; do
-        [ -e "$status" ] && echo detect > "$status"
+    for status in /sys/class/drm/card*-*/status; do
+        echo detect > "$status"
+    done
+  changed_when: true
+  notify: Restart kiosk
+
+# The pin was removed: let the running driver read the TV's own EDID again.
+- name: Clear the pinned EDID now
+  ansible.builtin.shell: |
+    set -eu
+    for override in /sys/kernel/debug/dri/*/*/edid_override; do
+        [ -e "$override" ] && echo reset > "$override"
+    done
+    for status in /sys/class/drm/card*-*/status; do
+        echo detect > "$status"
     done
   changed_when: true
   notify: Restart kiosk

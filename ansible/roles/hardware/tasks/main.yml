@@ -84,7 +84,9 @@
         owner: root
         group: root
         mode: "0644"
-      notify: Update GRUB
+      notify:
+        - Update GRUB
+        - Apply the pinned EDID now # the connector may have changed
 
 - name: Remove a pinned TV EDID
   when: hardware_edid_override_file | length == 0
@@ -100,3 +102,4 @@
       notify:
         - Update GRUB
         - Update initramfs
+        - Clear the pinned EDID now
