@@ -50,7 +50,7 @@ scripts/
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
-  site.yml                    base → hardware → moonlight → kiosk
+  site.yml                    base → hardware → moonlight → kiosk → power
   inventory/hosts.example.yml example inventory (documentation addresses only)
   inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum)
   roles/base/                 Debian 13 check, SSH drop-in, persistent journal, quiet console
@@ -58,6 +58,8 @@ ansible/
   roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
                               moonlightos-maintenance / -pair / -diag helpers
+  roles/power/                wake with the controller (USB root hub wakeup), suspend after the
+                              controller has been off for a while
   tests/                      offline template rendering test
 ```
 
@@ -113,6 +115,9 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Moonlight log | `journalctl -b -t moonlight-kiosk` |
 | Kiosk starts, stops and restarts | `journalctl -b -u moonlight-kiosk` |
 | Stream statistics of the last session | `journalctl -b -t moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
+| Put the client to sleep | Switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`) |
+| Wake the client | Switch the controller on (or press a key on the keyboard) |
+| Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep` |
 | Switch renderer for an A/B test | `kiosk_prefer_drm_renderer: true/false`, re-run the playbook |
 | Switch to the cage fallback session | `kiosk_session: cage`, re-run the playbook |
 

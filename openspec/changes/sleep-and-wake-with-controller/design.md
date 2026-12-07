@@ -26,10 +26,11 @@ today, so moving the receiver to another port keeps working. Alternatives:
 **Sleep on "controller gone", with a grace period and guards.** The trigger is a udev `remove` event
 for the configured `PRODUCT` prefix (`3537/1040/`). `remove` events cannot pull in units through
 `SYSTEMD_WANTS`, so the rule runs `systemctl --no-block start moonlightos-pad-sleep.service`. The
-service waits `power_pad_sleep_grace_sec` (default 60), then suspends only if all hold:
+service polls every 10 s until the controller has been absent for `power_pad_sleep_grace_sec` without a
+break (default 900); if it comes back at any point, the service ends and the next `remove` event starts
+the count again. Then it suspends only if all hold:
 
-- no USB device with the configured vendor and product ID is present (pad not back on, receiver not
-  plugged in again);
+- no USB device with the configured vendor and product ID is present;
 - `/etc/moonlightos/maintenance` does not exist;
 - no stream is running: `moonlight-qt` has no UDP socket to the Sunshine ports 47998-48010
   (checked with `ss -Hunp`);
@@ -37,8 +38,11 @@ service waits `power_pad_sleep_grace_sec` (default 60), then suspends only if al
 
 Each decision is logged under `journalctl -t moonlightos-pad-sleep`. Alternatives:
 
-- Suspend right away: an accidental pad off, or a receiver replug (AC-KIOSK-PAD-REPLUG), would put the
-  client to sleep.
+- Suspend right away, or after a short delay: an accidental pad off, or a receiver replug
+  (AC-KIOSK-PAD-REPLUG), would put the client to sleep. The client draws only a few watts in the menu,
+  so 15 minutes costs little and keeps it ready for a quick return.
+- Sleep once and check at the end: a pad switched on and off again during the wait would be judged by
+  the first event, so the client could sleep a minute after the last pad off.
 - An idle timer in the menu instead of the pad: Moonlight has no idle hook, and it does not solve the
   wake-on-pad-off problem. Possible later, not needed for the console behaviour.
 
@@ -50,7 +54,7 @@ be turned off as a whole (`power_pad_sleep_enabled: false`, or skipping the role
 - [Any USB state change wakes the client] → accepted; on this box only the controller and keyboard
   receivers are plugged in.
 - [The pad switches itself off after a few minutes without input, mid-menu] → the client then sleeps
-  after the grace period, which matches "nobody is playing". During a stream the guard stops it.
+  15 minutes later, which matches "nobody is playing". During a stream the guard stops it.
 - [Another receiver model does not re-enumerate on pad on] → wake would need Wake-on-LAN or the
   keyboard; the ID setting makes the sleep side configurable, the wake side must be tested per model.
 - [Resume breaks something on the TV path, e.g. the DP to HDMI adapter loses the mode] → tested on the

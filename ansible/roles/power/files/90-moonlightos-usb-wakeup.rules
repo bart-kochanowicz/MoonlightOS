@@ -1,0 +1,5 @@
+# Managed by Ansible (MoonlightOS).
+# Let every USB root hub wake the client. The controller's receiver declares no remote wakeup,
+# but it re-enumerates when the pad is switched on, and a wake-enabled root hub turns that port
+# change into a wake event.
+ACTION=="add", SUBSYSTEM=="usb", KERNEL=="usb[0-9]*", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"

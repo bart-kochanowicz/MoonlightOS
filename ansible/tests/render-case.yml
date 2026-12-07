@@ -5,6 +5,8 @@
     kiosk_session: "{{ render_case.kiosk_session }}"
     kiosk_prefer_drm_renderer: "{{ render_case.kiosk_prefer_drm_renderer }}"
     kiosk_eglfs_output_name: "{{ render_case.kiosk_eglfs_output_name }}"
+    power_pad_usb_vendor: "{{ render_case.power_pad_usb_vendor }}"
+    power_pad_usb_product: "{{ render_case.power_pad_usb_product }}"
 
 - name: Render kiosk and base templates ({{ render_case.name }})
   ansible.builtin.template:
@@ -19,6 +21,9 @@
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
     - { role: base, src: journald-moonlightos.conf.j2, dest: journald.conf }
     - { role: base, src: sshd-moonlightos.conf.j2, dest: sshd.conf }
+    - { role: power, src: power.conf.j2, dest: power.conf }
+    - { role: power, src: 91-moonlightos-pad-sleep.rules.j2, dest: pad-sleep.rules }
+    - { role: power, src: moonlightos-pad-sleep.service.j2, dest: moonlightos-pad-sleep.service }
   loop_control:
     label: "{{ item.dest }}"
 
@@ -27,6 +32,9 @@
     rendered_env: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/kiosk.env') }}"
     rendered_kms: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/eglfs-kms.json') | from_json }}"
     rendered_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlight-kiosk.service') }}"
+    rendered_power_conf: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/power.conf') }}"
+    rendered_pad_rule: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/pad-sleep.rules') }}"
+    rendered_pad_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-pad-sleep.service') }}"
 
 - name: Check rendered files ({{ render_case.name }})
   ansible.builtin.assert:
@@ -43,4 +51,11 @@
       - "'PAMName=moonlightos-kiosk' in rendered_unit"
       - "'SyslogIdentifier=moonlight-kiosk' in rendered_unit"
       - "'network-online.target' not in rendered_unit"
+      - ('ENV{PRODUCT}=="' ~ render_case.power_udev_product ~ '"') in rendered_pad_rule
+      - "'ACTION==\"remove\"' in rendered_pad_rule"
+      - "'restart moonlightos-pad-sleep.service' in rendered_pad_rule"
+      - ("PAD_USB_VENDOR=" ~ (render_case.power_pad_usb_vendor | lower)) in rendered_power_conf
+      - ("PAD_USB_PRODUCT=" ~ (render_case.power_pad_usb_product | lower)) in rendered_power_conf
+      - "'GRACE=900' in rendered_power_conf"
+      - "'SyslogIdentifier=moonlightos-pad-sleep' in rendered_pad_unit"
     quiet: true

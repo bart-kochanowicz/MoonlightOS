@@ -1,0 +1,15 @@
+---
+# Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
+# power_pad_sleep_enabled, power_pad_usb_vendor, power_pad_usb_product, power_pad_sleep_grace_sec.
+# Change them there (or in host_vars), not here, or the change has no effect.
+
+# Suspend the client once the controller has been switched off for power_pad_sleep_grace_sec
+# seconds without a break. Waking with the controller (USB root hub wakeup) stays on either way.
+power_pad_sleep_enabled: true
+# USB ID of the controller's receiver while the pad is on (lsusb, 4 hex digits each).
+# GameSir Nova Lite receiver in XInput mode: 3537:1040 (3537:2106 while the pad is off).
+power_pad_usb_vendor: "3537"
+power_pad_usb_product: "1040"
+# 15 minutes: the client draws a few watts in the menu, so there is no hurry.
+power_pad_sleep_grace_sec: 900
+power_pad_sleep_poll_sec: 10

@@ -1,0 +1,89 @@
+#!/bin/bash
+# Suspend the client once the controller has been switched off for a while. Managed by Ansible.
+#
+# Run as moonlightos-pad-sleep.service, which udev restarts every time the controller's receiver
+# reports the pad gone. The client suspends after GRACE seconds in a row in which the pad is gone,
+# no stream is running, maintenance mode is off and nobody is logged in over SSH. The service ends
+# as soon as the pad is back. After a resume without the pad (keyboard, power button), it counts
+# again.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source /etc/moonlightos/moonlightos.conf
+# shellcheck source=/dev/null
+source /etc/moonlightos/power.conf
+
+pad_present() {
+    local dev
+    for dev in /sys/bus/usb/devices/*; do
+        [[ -r $dev/idVendor && -r $dev/idProduct ]] || continue
+        if [[ $(<"$dev/idVendor") == "$PAD_USB_VENDOR" && $(<"$dev/idProduct") == "$PAD_USB_PRODUCT" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Moonlight logs "Starting video stream" when a stream starts and a "Global video stats" block
+# when it ends; the last of the two from the running process tells whether a stream is on.
+stream_running() {
+    local pid last
+    pid="$(pgrep -u "$MOONLIGHTOS_USER" -x moonlight-qt | head -n 1 || true)"
+    [[ -n $pid ]] || return 1
+    last="$(journalctl -b "_PID=${pid}" -o cat --no-pager 2>/dev/null \
+        | grep -E 'Starting video stream|Global video stats' | tail -n 1 || true)"
+    [[ $last == *"Starting video stream"* ]]
+}
+
+remote_session() {
+    local id remote state
+    while read -r id _; do
+        remote="$(loginctl show-session -p Remote --value "$id" 2>/dev/null || true)"
+        state="$(loginctl show-session -p State --value "$id" 2>/dev/null || true)"
+        if [[ $remote == yes && $state != closing ]]; then
+            return 0
+        fi
+    done < <(loginctl list-sessions --no-legend 2>/dev/null || true)
+    return 1
+}
+
+blocker() {
+    if [[ -e /etc/moonlightos/maintenance ]]; then
+        echo "maintenance mode is on"
+    elif stream_running; then
+        echo "a stream is running"
+    elif remote_session; then
+        echo "someone is logged in over SSH"
+    fi
+}
+
+echo "Controller ${PAD_USB_VENDOR}:${PAD_USB_PRODUCT} is gone; suspending after ${GRACE} s without it."
+idle=0
+reported=""
+while true; do
+    if pad_present; then
+        echo "Controller is back; not suspending."
+        exit 0
+    fi
+    reason="$(blocker)"
+    if [[ -n $reason ]]; then
+        if [[ $reason != "$reported" ]]; then
+            echo "Not counting: ${reason}."
+        fi
+        reported="$reason"
+        idle=0
+    else
+        if [[ -n $reported ]]; then
+            echo "Nothing blocks a suspend any more; counting again."
+            reported=""
+        fi
+        if (( idle >= GRACE )); then
+            echo "Controller gone for ${GRACE} s; suspending."
+            systemctl suspend || echo "Suspend failed (exit $?)."
+            echo "Resumed; counting again while the controller stays off."
+            idle=0
+        fi
+    fi
+    sleep "$POLL"
+    idle=$((idle + POLL))
+done

@@ -13,19 +13,29 @@
         kiosk_session: kms
         kiosk_prefer_drm_renderer: false
         kiosk_eglfs_output_name: ""
+        power_pad_usb_vendor: "3537"
+        power_pad_usb_product: "1040"
+        power_udev_product: 3537/1040/*
       - name: kms-drm-dp1
         kiosk_session: kms
         kiosk_prefer_drm_renderer: true
         kiosk_eglfs_output_name: DP1
+        power_pad_usb_vendor: "3537"
+        power_pad_usb_product: "1040"
+        power_udev_product: 3537/1040/*
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
         kiosk_eglfs_output_name: ""
+        # Leading zeros and upper case: udev's PRODUCT has neither.
+        power_pad_usb_vendor: "045E"
+        power_pad_usb_product: "028E"
+        power_udev_product: 45e/28e/*
   tasks:
     - name: Load role defaults
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../roles/{{ item }}/defaults/main.yml"
-      loop: [base, hardware, kiosk]
+      loop: [base, hardware, kiosk, power]
 
     - name: Create render directories
       ansible.builtin.file:

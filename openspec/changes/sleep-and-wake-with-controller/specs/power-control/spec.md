@@ -16,8 +16,8 @@ configuration, [HW] for the behaviour (AC-POWER-PAD-WAKE)
 - **THEN** `/sys/bus/usb/devices/usb*/power/wakeup` reads `enabled` for every root hub
 
 ### Requirement: Sleep when the controller is switched off
-When the configured controller disappears and has not come back after a grace period (60 s unless
-`power_pad_sleep_grace_sec` says otherwise), the client SHALL suspend, unless a stream is running,
+When the configured controller has been gone without a break for a grace period (15 minutes unless
+`power_pad_sleep_grace_sec` sets another number of seconds), the client SHALL suspend, unless a stream is running,
 maintenance mode is on, or someone is logged in over SSH. Each decision SHALL be logged with the
 identifier `moonlightos-pad-sleep`. Setting `power_pad_sleep_enabled: false` SHALL turn this off.
 [LOCAL] for the configuration, [HW] for the behaviour (AC-POWER-PAD-SLEEP)
@@ -28,7 +28,7 @@ identifier `moonlightos-pad-sleep`. Setting `power_pad_sleep_enabled: false` SHA
 
 #### Scenario: Pad back within the grace period
 - **WHEN** the controller is switched off, or its receiver unplugged, and is back before the grace period ends
-- **THEN** the client stays awake
+- **THEN** the client stays awake, and the next time the controller is switched off the grace period starts again
 
 #### Scenario: Stream running
 - **WHEN** the controller is switched off during a stream

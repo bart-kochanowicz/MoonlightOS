@@ -25,9 +25,10 @@ Without this, the client stays on all day, and waking it needs the keyboard or t
     client.
   - A udev rule starts `moonlightos-pad-sleep.service` when the configured controller (vendor and
     product ID while the pad is on) disappears.
-  - The service waits a grace period (default 60 s), and suspends the client only if the controller is
-    still gone, no stream is running, maintenance mode is off and nobody is logged in over SSH. It logs
-    why it suspends or not.
+  - The service waits until the controller has been gone for a grace period without a break (default
+    15 minutes; the client uses little power, so there is no hurry), and then suspends the client only
+    if no stream is running, maintenance mode is off and nobody is logged in over SSH. It logs why it
+    suspends or not.
 - `group_vars` gets the controller's USB ID (`3537:1040`) and a switch to turn pad sleep off.
 - New acceptance criteria AC-POWER-PAD-WAKE, AC-POWER-PAD-SLEEP and AC-POWER-RESUME in
   `docs/implementation-plan.md`; phase 3 items 1 and 2 record the measurements.

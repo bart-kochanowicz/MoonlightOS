@@ -1,0 +1,5 @@
+# Managed by Ansible (MoonlightOS).
+# Controller {{ power_pad_usb_vendor | lower }}:{{ power_pad_usb_product | lower }} gone (pad switched off, or receiver unplugged):
+# (re)start the countdown to suspend. udev PRODUCT is "<vendor>/<product>/<bcdDevice>" in hex
+# without leading zeros. remove events cannot use SYSTEMD_WANTS, hence systemctl.
+ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{PRODUCT}=="{{ power_pad_usb_vendor | lower | regex_replace('^0+(?=.)', '') }}/{{ power_pad_usb_product | lower | regex_replace('^0+(?=.)', '') }}/*", RUN+="/usr/bin/systemctl --no-block restart moonlightos-pad-sleep.service"
