@@ -75,3 +75,10 @@
     state: absent
   when: not (power_pad_sleep_enabled | bool)
   notify: Reload udev rules
+
+# Removing the rule does not end a countdown that is already running.
+- name: Stop a running countdown when pad sleep is off
+  ansible.builtin.systemd_service:
+    name: moonlightos-pad-sleep.service
+    state: stopped
+  when: not (power_pad_sleep_enabled | bool)

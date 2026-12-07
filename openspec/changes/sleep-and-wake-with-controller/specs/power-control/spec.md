@@ -44,7 +44,7 @@ remove the trigger, while waking with the controller stays on. [LOCAL]
 
 #### Scenario: Pad sleep turned off
 - **WHEN** `power_pad_sleep_enabled` is false and the playbook runs
-- **THEN** the udev rule that starts the sleep helper is absent, and the root hubs still have wakeup enabled
+- **THEN** the udev rule that starts the sleep helper is absent, a countdown that was already running is stopped, and the root hubs still have wakeup enabled
 
 #### Scenario: Reading the decisions
 - **WHEN** the operator runs `journalctl -b -t moonlightos-pad-sleep`
