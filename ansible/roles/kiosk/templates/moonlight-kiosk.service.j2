@@ -3,7 +3,8 @@
 #
 # Repair over SSH:
 #   sudo moonlightos-maintenance on     # stop kiosk, give tty1 a login prompt, keep it stopped
-#   journalctl -b -u {{ kiosk_service_name }}
+#   journalctl -b -t {{ kiosk_log_id }}       # Moonlight's own log (see SyslogIdentifier below)
+#   journalctl -b -u {{ kiosk_service_name }}  # starts, stops and restarts only
 #   sudo moonlightos-maintenance off    # back to kiosk
 [Unit]
 Description=MoonlightOS kiosk (Moonlight Qt, {{ kiosk_session }} session on {{ kiosk_tty }})
@@ -34,6 +35,9 @@ TTYVTDisallocate=yes
 StandardInput=tty-fail
 StandardOutput=journal
 StandardError=journal
+# PAMName= moves the process into the logind session scope, so its log lines carry the session's
+# unit, not this one. A fixed identifier keeps them findable with journalctl -t.
+SyslogIdentifier={{ kiosk_log_id }}
 UtmpIdentifier={{ kiosk_tty }}
 UtmpMode=user
 EnvironmentFile=/etc/moonlightos/kiosk.env

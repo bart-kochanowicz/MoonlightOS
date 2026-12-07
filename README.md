@@ -95,7 +95,8 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
    ```
 
 4. **Pair** with the controller in the Moonlight UI, or over SSH when the host is on another VLAN:
-   `sudo moonlightos-pair <sunshine-address>` and enter the printed PIN in the Sunshine web UI.
+   `sudo moonlightos-pair <sunshine-address>` and enter the printed PIN in the Sunshine web UI. The
+   helper returns by itself once the host is paired (exit code 0) or after 10 minutes.
 
 5. **Check idempotency**: a second `ansible-playbook site.yml` run must report `changed=0`
    (see [`docs/implementation-plan.md`](docs/implementation-plan.md#idempotency-check)).
@@ -109,8 +110,9 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Diagnostics report | `sudo moonlightos-diag` |
 | Stop the kiosk for repair (stays off after reboot) | `sudo moonlightos-maintenance on` |
 | Back to kiosk | `sudo moonlightos-maintenance off` |
-| Kiosk logs | `journalctl -b -u moonlight-kiosk` |
-| Stream statistics of the last session | `journalctl -b -u moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
+| Moonlight log | `journalctl -b -t moonlight-kiosk` |
+| Kiosk starts, stops and restarts | `journalctl -b -u moonlight-kiosk` |
+| Stream statistics of the last session | `journalctl -b -t moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
 | Switch renderer for an A/B test | `kiosk_prefer_drm_renderer: true/false`, re-run the playbook |
 | Switch to the cage fallback session | `kiosk_session: cage`, re-run the playbook |
 

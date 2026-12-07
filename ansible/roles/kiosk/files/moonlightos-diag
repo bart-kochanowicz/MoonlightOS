@@ -43,15 +43,22 @@ run cat /etc/moonlightos/eglfs-kms.json
 section "Moonlight (current boot)"
 run dpkg-query -W -f '${Package} ${Version}\n' moonlight-qt
 if have journalctl; then
-    echo "--- session start, renderer and decoder lines"
-    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o cat 2>/dev/null \
+    # The kiosk process runs in its logind session scope, so its lines are found by identifier.
+    log_id="${MOONLIGHTOS_LOG_ID:-${MOONLIGHTOS_SERVICE%.service}}"
+    echo "--- session start, renderer and decoder lines (journalctl -b -t ${log_id})"
+    journalctl -b -t "$log_id" --no-pager -o cat 2>/dev/null \
         | grep -E "moonlightos:|EGLFS|eglfs|KMSDRM|VAAPI|Renderer '|chosen|Initialized|decoder|Unable|failed|error" \
+        | grep -vE "FFmpeg: \[VAAPI @ [^]]*\] Format 0x" \
         | tail -n 60
     echo "--- last 'Global video stats' block"
-    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o cat 2>/dev/null \
+    journalctl -b -t "$log_id" --no-pager -o cat 2>/dev/null \
         | grep -A 16 "Global video stats" | tail -n 17
-    echo "--- restarts this boot"
-    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o cat 2>/dev/null | grep -c "Started MoonlightOS kiosk" || true
+    echo "--- service starts and stops this boot (journalctl -b -u ${MOONLIGHTOS_SERVICE})"
+    journalctl -b -u "$MOONLIGHTOS_SERVICE" --no-pager -o short 2>/dev/null | tail -n 10
+fi
+if have systemctl; then
+    echo "--- automatic restarts by systemd (NRestarts)"
+    systemctl show -p NRestarts --value "$MOONLIGHTOS_SERVICE" 2>/dev/null || true
 fi
 
 section "GPU and display"
