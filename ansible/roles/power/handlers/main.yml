@@ -3,13 +3,12 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
 
-# "enable" does not drop links for targets removed from [Install] (a power_sound_on_* switch turned
-# off); "reenable" rebuilds them from the current unit file. Runs after the daemon reload above.
-- name: Re-enable power sound units
+# "enable" does not drop links for targets removed from [Install] (a power_sound_on_* or
+# power_events_* switch turned off); "reenable" rebuilds them from the current unit file. Runs after
+# the daemon reload above.
+- name: Re-enable optional power units
   ansible.builtin.command: "systemctl reenable {{ item.unit }}" # noqa: command-instead-of-module
-  loop:
-    - { unit: moonlightos-wake-sound.service, wanted: "{{ power_sound_on_boot or power_sound_on_wake }}" }
-    - { unit: moonlightos-sleep-sound.service, wanted: "{{ power_sound_on_sleep or power_sound_on_poweroff }}" }
+  loop: "{{ power_optional_units }}"
   loop_control:
     label: "{{ item.unit }}"
   when: item.wanted | bool

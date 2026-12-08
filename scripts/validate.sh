@@ -132,6 +132,19 @@ ansible-playbook -i "$inventory" site.yml --syntax-check || fail "syntax-check"
 step "render templates for both session types"
 ansible-playbook -i localhost, -c local tests/render-templates.yml || fail "render templates"
 
+step "power event URL kept out of the output (check mode, --diff)"
+if secret_output="$(ansible-playbook -i localhost, -c local --check --diff tests/power-events-secret.yml 2>&1)"; then
+    if grep -q 'secret-id-must-not-be-shown' <<<"$secret_output"; then
+        printf '%s\n' "$secret_output"
+        fail "the power event URL appears in the Ansible output"
+    else
+        echo "URL not shown"
+    fi
+else
+    printf '%s\n' "$secret_output"
+    fail "tests/power-events-secret.yml"
+fi
+
 step "ansible-lint"
 if have ansible-lint; then
     ansible-lint site.yml tests/render-templates.yml || fail ansible-lint

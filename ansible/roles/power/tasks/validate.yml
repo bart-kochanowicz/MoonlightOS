@@ -32,3 +32,22 @@
       {name, value} for amixer sset. power_guide_sleep_enabled must be true or false and power_guide_hold_sec
       at least 1 (seconds).
     quiet: true
+
+# The message names the settings, never the URL's value (it is a secret).
+- name: Validate power event settings
+  ansible.builtin.assert:
+    that:
+      - power_events_url is string
+      - power_events_url == '' or power_events_url is match('^https?://[^/?#\s]+(/\S*)?$')
+      - power_events_tv_mac is string
+      - power_events_tv_mac == '' or power_events_tv_mac is match('^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$')
+      - power_events_on_wake | type_debug == 'bool'
+      - power_events_on_sleep | type_debug == 'bool'
+      - power_events_retry_sec | string is match('^[0-9]+$')
+      - power_events_retry_sec | int >= 5
+    fail_msg: >-
+      power_events_url must be empty or an http:// or https:// URL without spaces,
+      power_events_tv_mac empty or six hex byte pairs separated by ':' or '-',
+      power_events_on_wake and power_events_on_sleep true or false, and power_events_retry_sec at
+      least 5 (seconds).
+    quiet: true

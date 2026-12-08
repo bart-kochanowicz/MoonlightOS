@@ -244,6 +244,11 @@ hardware.
      VLANs. Preferred: Home Assistant sends the magic packet on the host's VLAN.
    - Flow: controller wakes the M720q → kiosk starts → Moonlight shows the host as offline → "Wake PC"
      or HA automation → host online.
+   - **Implemented on the client (OpenSpec change `notify-home-assistant-on-power`):** the client
+     sends a `wake` event to a Home Assistant webhook after every resume and at boot, and HA wakes the
+     host by unicast. A unicast packet reaches a host that has slept long only with ARP offload on its
+     adapter. Contract and an example automation: `docs/home-assistant.md` (AC-POWER-NOTIFY,
+     AC-POWER-CHAIN).
 4. **LG TV power and HDMI input via Home Assistant.**
    - HA `webostv` integration; TV option "Turn on via Wi-Fi/LAN" (or "Mobile TV On") enabled.
    - On M720q resume: the client calls an HA webhook (or HA notices the client is up via ping/MQTT later),
@@ -251,6 +256,10 @@ hardware.
    - HDMI-CEC is not an option on this chain: the Intel iGPU has no CEC on DisplayPort, and the active
      adapter does not add it.
    - On TV off/idle: optionally suspend the client.
+   - **Implemented on the client (same change):** a broadcast from HA does not reach the TV on the
+     client's network, so the client sends the TV's magic packet itself (`power_events_tv_mac`), before
+     the `wake` event. HA then switches the input, and on `sleep` it may switch the TV off
+     (AC-POWER-TV-WAKE, HW-23, HW-24).
 
 Acceptance for the parts implemented so far (role `power`):
 
@@ -262,8 +271,12 @@ Acceptance for the parts implemented so far (role `power`):
 | AC-POWER-SOUND-WAKE | The power sound plays from the internal speaker within 1 s of every wake (controller, power button) and once during boot (`power_sound_on_boot`). |
 | AC-POWER-SOUND-SLEEP | The same sound plays before every suspend (pad sleep, Home hold, `systemctl suspend`) and before power-off, delaying them by no more than 2 s; a reboot is silent; a broken sound device never blocks a power transition. |
 | AC-POWER-GUIDE-SLEEP | Home held in the menu until the pad switches itself off → the client suspends within 5 s of the pad going off and `journalctl -t moonlightos-pad-sleep` names the Home request; a short press, a pad that times out on its own, and a hold during a stream do not suspend right away. |
+| AC-POWER-NOTIFY | With `power_events_url` set: one `wake` event reaches the receiver within 15 s of every wake (controller, power button) and once after a cold boot; one `sleep` event before every suspend (pad sleep, Home hold, `systemctl suspend`) and before power-off, none on reboot; a receiver that is down or a missing cable delays a suspend by no more than 3 s and leaves resume and the kiosk alone; the journal (`-t moonlightos-power-events`) shows failures without the URL path. |
+| AC-POWER-TV-WAKE | With `power_events_tv_mac` set and the TV in standby with network wake on: the TV switches on within 10 s of a pad wake (record the time). |
+| AC-POWER-CHAIN | Client, TV (standby, other input) and Sunshine host (asleep at least 30 minutes) all off; controller switched on → Moonlight menu on the TV with the host online, with no other input (record the time). |
 
-The TV power and input items (4) and the Sunshine host wake (3) get their criteria once measured.
+The Home Assistant side of items 3 and 4 lives outside this repository; `docs/home-assistant.md`
+has the contract and an example.
 
 ### Start app: straight into the game library
 
@@ -319,5 +332,7 @@ the test.
 | HW-20 | Plymouth with the script theme draws the logo at 3840x2160 through the DP139 adapter, from the initramfs (i915 loaded there) | role `boot` | passed 2026-12-08: sharp, centred; i915 initialises 3.8 s after kernel start, Plymouth at 3.9 s |
 | HW-21 | With Plymouth deactivated before the kiosk and quit after Moonlight's picture is on screen, the logo goes straight to the Moonlight menu, and tty1 still shows a login prompt in maintenance mode and after a crash loop | `boot_splash_retain` | `quit --retain-splash` alone failed on 2026-12-08 (Plymouth 24.004.60 removes its buffer, the plane goes black); the deactivate hand-off passed by hand the same day and with the role (#21): `plymouth-quit` waits about 1.7 s for Moonlight's picture, no black screen; the maintenance and crash-loop prompts show with a cursor |
 | HW-22 | GRUB prints no visible text ("Welcome to GRUB!", "Loading Linux ...") on the TV in BIOS mode with the hidden menu | role `boot` | failed as first built ("Welcome to GRUB!", a second Lenovo logo from GRUB's graphics mode, "Loading Linux", a blinking VGA cursor); passed 2026-12-08 with `boot_grub_quiet` (text mode, `clear`, `quiet_boot="1"`, VGA cursor off) |
+| HW-23 | The LG TV switches on from standby when the client broadcasts a magic packet for its MAC ("Turn on via Wi-Fi" on) | `power_events_tv_mac` (AC-POWER-TV-WAKE) | passed 2026-12-08: the TV switched on from standby after a cold boot and after a pad wake; the first packet left about 8.6 s after resume, about 5 s after the carrier came back (dhcpcd re-requests its lease first) |
+| HW-24 | Time from resume to the first accepted `wake` event, with the wired link coming back after S3 | `power_events_retry_sec` (AC-POWER-NOTIFY) | open |
 | HW-25 | `moonlight-qt stream <host> <app>` draws and streams under EGLFS on this client, started by `kiosk-session` (the same path `pair` already takes) | `kiosk_start_*` (AC-KIOSK-START-APP) | passed 2026-12-08: after a pad wake `kiosk-session` streamed Steam Big Picture under EGLFS (EGL/GLES + VAAPI on KMSDRM), with sound and controller, 13.5 s after resume; the menu came back after Start+Select+LB+RB |
 | HW-26 | Time from the host's wake (magic packet) to Sunshine answering on TCP 47989, after a sleep of at least 30 minutes | `kiosk_start_host_wait_sec` (AC-KIOSK-START-APP-WAKE) | 2026-12-08: the host (Realtek RTL8125) does not answer ARP in S3, so routed packets need a permanent ARP entry on the gateway (homelab `ucg-runtime`); with it, after 44 min of sleep the host answered 19 s after the client's resume (about 10 s after the client's link came up) |

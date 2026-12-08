@@ -1,0 +1,38 @@
+# Managed by Ansible (MoonlightOS).
+# Power events, after every resume: {{ power_events_on_start | join(' and ') }} (power-notify). Boot and power-off are
+# moonlightos-power-events.service, the sleep event before suspend moonlightos-power-events-suspend.service.
+# Wanted by the sleep targets and ordered after them, like the wake sound. If the client sleeps again
+# while the wake event is still retried, the suspend unit stops this one first (Conflicts=).
+#   journalctl -b -t moonlightos-power-events
+[Unit]
+Description=MoonlightOS: power events after resume ({{ power_events_on_start | join(', ') }})
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=-{{ power_events_helper }} {{ power_events_start_args }}
+# Link wait and magic packets (about 17 s), then the wake event's retry window.
+TimeoutStartSec={{ power_events_retry_sec | int + 30 }}
+SyslogIdentifier=moonlightos-power-events
+{% if power_events_wake | bool %}
+# The URL is a secret: a credential, not in the environment, the command line or systemctl show.
+LoadCredential=url:{{ power_events_url_file }}
+{% endif %}
+DynamicUser=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectHome=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

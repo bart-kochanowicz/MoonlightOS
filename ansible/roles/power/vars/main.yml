@@ -1,0 +1,31 @@
+---
+# Derived from the settings in defaults/main.yml; not settings themselves.
+
+# Power events: what each unit does.
+power_events_wake: "{{ power_events_url | length > 0 and power_events_on_wake | bool }}"
+power_events_sleep: "{{ power_events_url | length > 0 and power_events_on_sleep | bool }}"
+power_events_tv: "{{ power_events_tv_mac | length > 0 }}"
+# Events run at boot and after resume (power-notify arguments), in this order.
+power_events_on_start: "{{ (['tv'] if power_events_tv | bool else []) + (['wake'] if power_events_wake | bool else []) }}"
+power_events_url_file: /etc/moonlightos/power-events.url
+power_events_helper: /usr/local/libexec/moonlightos/power-notify
+
+# Units installed while "wanted" is true, disabled and removed otherwise (tasks/power-unit.yml).
+# The boot unit also carries the sleep event at power-off, from its ExecStop.
+power_optional_units:
+  - unit: moonlightos-wake-sound.service
+    wanted: "{{ power_sound_on_boot | bool or power_sound_on_wake | bool }}"
+  - unit: moonlightos-sleep-sound.service
+    wanted: "{{ power_sound_on_sleep | bool or power_sound_on_poweroff | bool }}"
+  - unit: moonlightos-power-events.service
+    wanted: "{{ power_events_on_start | length > 0 or power_events_sleep | bool }}"
+  - unit: moonlightos-power-events-resume.service
+    wanted: "{{ power_events_on_start | length > 0 }}"
+  - unit: moonlightos-power-events-suspend.service
+    wanted: "{{ power_events_sleep | bool }}"
+
+# power-notify arguments for boot and resume, for example "--tv-mac 02:00:00:00:00:00 --retry-sec 60 tv wake".
+power_events_start_args: >-
+  {{ ((['--tv-mac', power_events_tv_mac] if power_events_tv | bool else [])
+      + (['--retry-sec', power_events_retry_sec | string] if power_events_wake | bool else [])
+      + power_events_on_start) | join(' ') }}

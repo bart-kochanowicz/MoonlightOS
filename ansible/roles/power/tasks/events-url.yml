@@ -1,0 +1,20 @@
+---
+# The power event URL is a secret (the webhook ID is its only credential): root-only file, no
+# value or diff in the output. The units read it with LoadCredential=. Also run, in check mode, by
+# tests/power-events-secret.yml.
+- name: Write the power event URL (root only)
+  ansible.builtin.copy:
+    content: "{{ power_events_url }}\n"
+    dest: "{{ power_events_url_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  when: power_events_url | length > 0
+
+- name: Remove the power event URL when power events are off
+  ansible.builtin.file:
+    path: "{{ power_events_url_file }}"
+    state: absent
+  when: power_events_url | length == 0

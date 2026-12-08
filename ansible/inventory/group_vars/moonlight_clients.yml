@@ -83,3 +83,10 @@ power_sound_mixer:
 # 5 s of holding), the client suspends right away instead of after the grace period.
 power_guide_sleep_enabled: true
 power_guide_hold_sec: 3
+
+# --- Power events to Home Assistant (phase 3) -------------------------------------------------
+# With power_events_url set in host_vars (a secret), the client tells a Home Assistant webhook when
+# it wakes and before it sleeps; with power_events_tv_mac in host_vars it wakes the TV itself.
+# Contract and an example automation: docs/home-assistant.md.
+power_events_on_wake: true
+power_events_on_sleep: true
