@@ -30,7 +30,8 @@
 
 ## 5. Hardware [HW]
 
-- [ ] 5.1 Run the playbook twice with the host and MAC in `host_vars`; verify the second run reports `changed=0` and the kiosk was not restarted by the second run
+- [x] 5.1 Run the playbook twice with the host and MAC in `host_vars`; verify the second run reports `changed=0` and the kiosk was not restarted by the second run
+  - 2026-12-08, host (`kiosk_sunshine_host`) and MAC in `host_vars`: the run after the stale start app fix changed only the helper; the next run reported `changed=0`, and the kiosk stayed active since 22:09:40 through both runs
 - [ ] 5.2 Cold boot with the host awake; verify logo, then menu, then Big Picture streams with sound and controller, and record the time from power-on (AC-KIOSK-START-APP)
 - [x] 5.3 Put the client and the host to sleep for at least 30 minutes, then switch the pad on. Verify the menu comes back, the host wakes from the client's packet, and Big Picture streams once the host answers. Record the times: pad on → menu → host answering → stream (AC-KIOSK-START-APP-WAKE)
   - 2026-12-08, pad wake with the host awake (deployed together with `notify-home-assistant-on-power` on a local test branch): resume 21:01:24.1, host answered 9.0 s later (link up), kiosk restarted at +9.6 s, `Starting video stream` at +13.5 s; Big Picture on the TV with sound and controller (user). The host woken by the client after 35 min and after 1 min of sleep did not wake: 32 packets sent, no answer. Cause: the host's Realtek RTL8125 does not answer ARP in S3 (Mac on the host's subnet: `(incomplete)` after `arp -d`), with ARP offload on, drivers 10.68 (2023) and 10.80 (2026), and power saving off. The gateway drops the routed packets. Not ticked
