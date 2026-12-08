@@ -34,6 +34,7 @@
 - [ ] 5.3 Verify one sleep before pad sleep, before a Home-hold sleep, before `systemctl suspend` and before `systemctl poweroff`, and nothing on `systemctl reboot` (AC-POWER-NOTIFY)
 - [ ] 5.4 Stop the receiver, and separately unplug the network cable. Verify suspend is delayed by no more than 3 s, resume and the kiosk are unaffected, and the journal shows the failures without the URL path
 - [ ] 5.5 With the TV in standby and "Turn on via Wi-Fi/LAN" on, wake the client with the controller; verify the TV switches on within 10 s of the wake, and record the time (AC-POWER-TV-WAKE)
+  - 2026-12-08, TV MAC only (no URL): the TV switched on from standby after a cold boot and after a pad wake (user saw it 3 times); the second playbook run reported `changed=0`. Journal: resume 20:05:27.07, carrier +3.5 s, first packet about +8.6 s (dhcpcd drops the address on carrier loss and the helper waits for the default route). TV switch-on time not measured yet, so not ticked
 
 ## 6. Hardware: end to end [HW]
 
