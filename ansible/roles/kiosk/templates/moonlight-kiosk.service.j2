@@ -8,7 +8,12 @@
 #   sudo moonlightos-maintenance off    # back to kiosk
 [Unit]
 Description=MoonlightOS kiosk (Moonlight Qt, {{ kiosk_session }} session on {{ kiosk_tty }})
-After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service
+After=systemd-user-sessions.service systemd-logind.service
+# Not after plymouth-quit-wait.service: the boot logo hands off to Moonlight. ExecStartPre= below
+# deactivates Plymouth (it drops DRM master, its picture stays on screen), Moonlight replaces the
+# picture without a mode set, and plymouth-quit.service (boot role drop-in) quits Plymouth only
+# once Moonlight's picture is on screen. Quitting first would remove the logo and leave a black gap.
+After=plymouth-start.service
 # Deliberately not ordered after the network being online: Moonlight shows its menu without a
 # network and polls hosts on its own, so a missing link at boot must not keep the TV black
 # (AC-KIOSK-BOOT-OFFLINE).
@@ -49,6 +54,8 @@ SyslogIdentifier={{ kiosk_log_id }}
 UtmpIdentifier={{ kiosk_tty }}
 UtmpMode=user
 EnvironmentFile=/etc/moonlightos/kiosk.env
+# "+": as root (the kiosk user may not talk to plymouthd); "-": a failure never stops the kiosk.
+ExecStartPre=-+/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null && plymouth deactivate || true'
 ExecStart=/usr/local/libexec/moonlightos/kiosk-session
 # Any exit (crash, or "Exit" chosen in the UI) brings the menu back.
 Restart=always

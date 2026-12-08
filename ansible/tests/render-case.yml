@@ -37,6 +37,7 @@
     - { role: kiosk, src: moonlight-kiosk.service.j2, dest: moonlight-kiosk.service }
     - { role: kiosk, src: moonlightos.conf.j2, dest: moonlightos.conf }
     - { role: kiosk, src: drm-device-wait.conf.j2, dest: drm-device-wait.conf }
+    - { role: kiosk, src: moonlightos-maintenance-getty.service.j2, dest: moonlightos-maintenance-getty.service }
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
     - { role: hardware, src: moonlightos-edid.cfg.j2, dest: edid-grub.cfg }
     - { role: boot, src: moonlightos-boot.cfg.j2, dest: boot-grub.cfg }
@@ -180,8 +181,10 @@
     plymouthd: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/plymouthd.conf') }}"
     retain: "{{ lookup('file', playbook_dir ~ '/../roles/boot/files/plymouth-quit-retain.conf') }}"
     kiosk_unit_lines: "{{ rendered_unit.splitlines() }}"
+    maint_getty: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-maintenance-getty.service').splitlines() }}"
+    cursor_unit: "{{ lookup('file', playbook_dir ~ '/../roles/boot/files/moonlightos-cursor.service').splitlines() }}"
     expected_cmdline: >-
-      {{ 'quiet' ~ (' quiet splash loglevel=3' if boot_splash_enabled | bool else '')
+      {{ 'quiet' ~ (' quiet splash loglevel=3 vt.global_cursor_default=0' if boot_splash_enabled | bool else '')
          ~ ' drm.edid_firmware=DP-1:edid/moonlightos-tv.bin' }}
   ansible.builtin.assert:
     that:
@@ -196,6 +199,22 @@
       - boot_splash_enabled | bool or (plymouthd ~ '\n') | hash('md5') == '5dfaec0850d7d5aed2594c60b3563aaf'
       # The plymouth-quit drop-in empties ExecStart before setting its own (oneshot unit).
       - retain.splitlines() | select('match', '^ExecStart=') | list == ['ExecStart=', 'ExecStart=-/usr/bin/plymouth quit --retain-splash']
+      # Hand-off: plymouth-quit runs after the kiosk and first waits for Moonlight's picture.
+      - "'After=moonlight-kiosk.service' in retain.splitlines()"
+      - "'ExecStartPre=-/usr/local/libexec/moonlightos/plymouth-handoff-wait moonlight-kiosk.service' in retain.splitlines()"
+      - kiosk_service_name == 'moonlight-kiosk.service'
+      - "'After=plymouth-start.service' in kiosk_unit_lines"
+      - kiosk_unit_lines | select('match', '^After=.*plymouth-quit-wait') | list | length == 0
+      - kiosk_unit_lines | select('match', '^ExecStartPre=-\\+/bin/sh -c .*plymouth deactivate') | list | length == 1
+      # Maintenance mode at boot: getty is started after the kiosk job, only with the flag.
+      - "'ConditionPathExists=/etc/moonlightos/maintenance' in maint_getty"
+      - "'After=moonlight-kiosk.service moonlightos-cursor.service' in maint_getty"
+      - "'ExecStart=/usr/bin/systemctl start --no-block getty@tty1.service' in maint_getty"
+      - "'WantedBy=multi-user.target' in maint_getty"
+      # Cursor back for login prompts once Plymouth is gone, before any getty starts.
+      - "'After=plymouth-quit.service' in cursor_unit"
+      - "'Before=getty@tty1.service moonlightos-maintenance-getty.service' in cursor_unit"
+      - "\"ExecStart=/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'\" in cursor_unit"
       # The kiosk resets tty1 only when asked; the other TTY settings stay.
       - ('TTYReset=' ~ ('yes' if kiosk_tty_reset | bool else 'no')) in kiosk_unit_lines
       - kiosk_unit_lines | select('match', '^TTYReset=') | list | length == 1

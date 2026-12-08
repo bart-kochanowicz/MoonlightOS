@@ -139,14 +139,26 @@
 
 - name: Create the plymouth-quit drop-in directory
   ansible.builtin.file:
-    path: /etc/systemd/system/plymouth-quit.service.d
+    path: "{{ item }}"
     state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/systemd/system/plymouth-quit.service.d
+    - /usr/local/libexec/moonlightos
+  when: boot_splash_enabled and boot_splash_retain
+
+- name: Install the hand-off wait for plymouth-quit
+  ansible.builtin.copy:
+    src: plymouth-handoff-wait
+    dest: /usr/local/libexec/moonlightos/plymouth-handoff-wait
     owner: root
     group: root
     mode: "0755"
   when: boot_splash_enabled and boot_splash_retain
 
-- name: Keep the logo on screen until Moonlight starts
+- name: Keep the logo on screen until Moonlight has replaced it
   ansible.builtin.copy:
     src: plymouth-quit-retain.conf
     dest: /etc/systemd/system/plymouth-quit.service.d/moonlightos-retain.conf
@@ -156,9 +168,43 @@
   when: boot_splash_enabled and boot_splash_retain
   notify: Reload systemd units for the boot screen
 
-- name: Let Plymouth clear the screen when it quits
+- name: Let Plymouth quit without waiting for Moonlight
   ansible.builtin.file:
-    path: /etc/systemd/system/plymouth-quit.service.d/moonlightos-retain.conf
+    path: "{{ item }}"
     state: absent
+  loop:
+    - /etc/systemd/system/plymouth-quit.service.d/moonlightos-retain.conf
+    - /usr/local/libexec/moonlightos/plymouth-handoff-wait
   when: not (boot_splash_enabled and boot_splash_retain)
+  notify: Reload systemd units for the boot screen
+
+# --- Text cursor: hidden during boot, back for login prompts ------------------------------------
+
+- name: Install the unit that gives login prompts their cursor back
+  ansible.builtin.copy:
+    src: moonlightos-cursor.service
+    dest: /etc/systemd/system/moonlightos-cursor.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: boot_splash_enabled
+  notify: Reload systemd units for the boot screen
+
+- name: Enable the cursor unit
+  ansible.builtin.systemd_service:
+    name: moonlightos-cursor.service
+    enabled: true
+    daemon_reload: true
+  when: boot_splash_enabled
+
+# Removing the "enable" link and the file is what "disable" plus delete would do, and works when the
+# unit was never installed.
+- name: Remove the cursor unit
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/multi-user.target.wants/moonlightos-cursor.service
+    - /etc/systemd/system/moonlightos-cursor.service
+  when: not boot_splash_enabled
   notify: Reload systemd units for the boot screen

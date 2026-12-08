@@ -25,6 +25,8 @@ boot_grub_quiet: true
 # without "splash").
 boot_splash_enabled: true
 
-# Keep the logo on screen after Plymouth quits, until Moonlight sets its own mode (no black gap).
-# If a login prompt on tty1 (maintenance mode, crash loop) stays hidden behind the logo, set false.
+# Keep the logo on screen until Moonlight's picture replaces it (no black gap): the kiosk
+# deactivates Plymouth before it starts, and plymouth-quit.service waits (plymouth-handoff-wait, at
+# most 10 s) until Plymouth's buffer is no longer on screen. false: Plymouth quits on its own, with
+# a black gap before the menu. Set false if a login prompt on tty1 stays hidden behind the logo.
 boot_splash_retain: true

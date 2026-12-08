@@ -1,0 +1,31 @@
+#!/bin/sh
+# Managed by Ansible (MoonlightOS), role boot. Run by plymouth-quit.service before it quits Plymouth.
+#
+#   plymouth-handoff-wait <kiosk unit>
+#
+# Returns once no display plane shows a framebuffer allocated by plymouthd (debugfs dri/*/state),
+# i.e. Moonlight has replaced the boot logo, or after 10 s. Returns at once when the kiosk is not
+# running or starting (maintenance mode) or when debugfs is not available.
+set -u
+unit="${1:-moonlight-kiosk.service}"
+state_glob=${MOONLIGHTOS_DRI_STATE_GLOB:-/sys/kernel/debug/dri/*/state}
+
+case "$(systemctl is-active "$unit" 2>/dev/null)" in
+    active | activating | reloading) ;;
+    *) exit 0 ;;
+esac
+
+deadline=$(($(date +%s) + 10))
+while [ "$(date +%s)" -lt "$deadline" ]; do
+    shown=0
+    for state in $state_glob; do
+        [ -r "$state" ] || continue
+        if grep -q 'allocated by = plymouthd$' "$state"; then
+            shown=1
+        fi
+    done
+    [ "$shown" -eq 0 ] && exit 0
+    sleep 0.1
+done
+echo "plymouth-handoff-wait: Plymouth's picture still on screen after 10 s, quitting anyway" >&2
+exit 0

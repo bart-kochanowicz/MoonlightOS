@@ -1,0 +1,15 @@
+# Managed by Ansible (MoonlightOS), role boot (boot_splash_enabled). The kernel line has
+# vt.global_cursor_default=0, so no text cursor blinks during boot. Once Plymouth is gone, set the
+# default back to 1: every later login prompt on tty1 (getty resets the terminal, which takes the
+# default) shows its cursor again. The kiosk never resets tty1, so its console stays without one.
+[Unit]
+Description=MoonlightOS: text cursor back for login prompts after the boot
+After=plymouth-quit.service
+Before=getty@tty1.service moonlightos-maintenance-getty.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'
+
+[Install]
+WantedBy=multi-user.target
