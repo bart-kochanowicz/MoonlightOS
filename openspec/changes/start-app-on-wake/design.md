@@ -17,6 +17,16 @@ Moonlight Qt v6.2.0 (`app/cli/startstream.cpp`, `app/backend/computerseeker.cpp`
 - On failure it shows an error dialog, and Moonlight quits once the dialog is closed. When the
   stream ends, Moonlight quits (`CliStartStreamSegue.qml`). If another app is running on the host,
   it asks whether to quit it.
+- `stream` loads the same `main.qml`, Qt platform (EGLFS here) and saved preferences
+  (`StreamingPreferences::get()`) as the menu. Only the first view differs
+  (`CliStartStreamSegue.qml`, `app/main.cpp`). `pair`, which `moonlightos-pair` already runs on the
+  TV, takes the same path.
+- `list <host>` has no GUI and prints one app name per line.
+
+Sunshine's default Windows app list (`src_assets/windows/assets/apps.json`, read 2026-12-08) names
+the app `Steam Big Picture`. Its `undo` command closes Big Picture only when the app is quit on the
+host, not when Moonlight just disconnects (`quitAppAfter` is `false` on this client). So Big
+Picture stays open across client sleeps.
 
 The kiosk today:
 
@@ -120,10 +130,12 @@ the wait is at least 10. The host and the app go to `kiosk.env` as `MOONLIGHTOS_
 
 ## Risks / Trade-offs
 
-- [`moonlight-qt stream` under EGLFS without a desktop has not been tried on this client] → [HW]
-  task 5.2. If the CLI UI does not draw, the fallback is the menu, which still works.
-- [The app name must match Sunshine's list exactly] → `moonlight-qt list <host>` prints the names
-  (documented in troubleshooting). A wrong name gives Moonlight's error, and then the menu.
+- [`moonlight-qt stream` has not been tried on this client] → low risk, because it shares the menu's
+  QML engine and EGLFS setup, and `pair` already runs the same way on the TV. [HW] task 5.2 confirms
+  it. If it does not draw, the fallback is the menu.
+- [The app name must match Sunshine's list exactly] → `moonlight-qt list <host>` prints the names.
+  Run it as the kiosk user with `QT_QPA_PLATFORM=offscreen`, so that it does not take the display
+  from the running kiosk (documented in troubleshooting). A wrong name gives Moonlight's error, and then the menu.
 - [Restarting the kiosk after resume blanks the screen for a few seconds] → it happens only after
   the host answered, so the user sees the menu first and then the stream. Measured in task 5.3.
 - [The host needs ARP offload for the packet to arrive after a long sleep] → the same condition as
