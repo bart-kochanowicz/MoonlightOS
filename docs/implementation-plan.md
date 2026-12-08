@@ -1,7 +1,7 @@
 # MoonlightOS implementation plan
 
 Dedicated Moonlight client for the living-room TV: Debian 13 on a Lenovo ThinkCentre M720q Tiny,
-Moonlight Qt full screen from boot, operated with an Xbox controller, streaming from Sunshine.
+Moonlight Qt full screen from boot, operated with an Xbox-compatible controller, streaming from Sunshine.
 
 Markers used below:
 
@@ -14,10 +14,10 @@ Markers used below:
 | Item | Value |
 | --- | --- |
 | Client | Lenovo M720q Tiny, Core i3-8100T, Intel UHD 630 (Gen 9.5), 8 GB RAM, 256 GB SSD |
-| Display | LG TV via active DisplayPort → HDMI 2.0 adapter; KDE already runs 4K 60 Hz smoothly on this chain |
+| Display | LG TV via an active DisplayPort 1.2 → HDMI 2.0 adapter (UGREEN DP139, HW-18); a DP-to-HDMI cable with the converter in its plug failed at 594 MHz (HW-15) |
 | Host | Ryzen 7 7800X3D, RX 7900 XTX, Sunshine |
 | Network | Wired on both ends, UniFi, client and host possibly on different VLANs |
-| Controller | Xbox controller with a 2.4 GHz USB receiver (exact model to be confirmed) |
+| Controller | GameSir Nova Lite, 2.4 GHz USB receiver in XInput mode (`3537:1040` while the pad is on, `3537:2106` while it is off), in-kernel driver |
 | Known issue to avoid | Bazzite Steam Gaming Mode (Gamescope) stutters in menus on this hardware, hence no Steam/Gamescope/desktop in the default session |
 
 ## Architecture (MVP)
@@ -46,14 +46,15 @@ sshd always runs independently of the kiosk.
 - Repair over SSH: `sudo moonlightos-maintenance on|off|status`, `sudo moonlightos-diag`,
   `journalctl -b -t moonlight-kiosk`. Pairing without a keyboard: `sudo moonlightos-pair <address>`.
 
-## Phase 0: repository and desk checks (this change)  [LOCAL]
+## Phase 0: repository and desk checks  [LOCAL]
 
 Deliverables: README, this plan, the upstream note, the first-test procedure, the troubleshooting
-checklist, the report template, the Ansible base (4 roles), build and validation scripts.
+checklist, the report template, the Ansible base (now 6 roles: base, hardware, boot, moonlight,
+kiosk, power), build and validation scripts.
 
 | ID | Criterion | How to check |
 | --- | --- | --- |
-| AC-REPO-1 | `scripts/validate.sh` passes: bash -n and shellcheck on every shell script, yamllint, agent setup (`AGENTS.md`, skill links), address check (AC-REPO-2), `openspec validate --all --strict`, inventory parse, `ansible-playbook --syntax-check`, template rendering for kms/kms+DRM/cage, ansible-lint (production profile) | Run it; CI runs it on every PR and `main` must not merge without it |
+| AC-REPO-1 | `scripts/validate.sh` passes: bash -n and shellcheck on every shell script, py_compile on the Python scripts, yamllint, agent setup (`AGENTS.md`, skill links), address check (AC-REPO-2), `openspec validate --all --strict`, inventory parse, `ansible-playbook --syntax-check`, template rendering and checks (kms/kms+DRM/cage, power, boot), ansible-lint (production profile) | Run it; CI runs it on every PR and `main` must not merge without it |
 | AC-REPO-2 | No real addresses, users' secrets or keys in the repository | `scripts/validate.sh` (address check) fails on any IPv4 address outside the RFC 5737 documentation ranges (192.0.2.0/24, 198.51.100.0/24), loopback and 0.0.0.0, in tracked and new files; users, keys and secrets are checked by review |
 | AC-REPO-3 | Upstream facts used in the docs are tied to a tag/commit | `moonlight-qt-on-debian.md` |
 
@@ -127,8 +128,9 @@ Steps:
 
 ### Boot screen
 
-Role `boot`, OpenSpec changes `silent-boot-with-logo` and `fewer-boot-screen-changes`. First
-reboot after applying only with a USB keyboard on the client and someone at the TV.
+Role `boot`, archived OpenSpec changes `silent-boot-with-logo`, `fewer-boot-screen-changes` and
+`boot-handoff-and-maintenance-prompt` (spec: `openspec/specs/boot-screen`). After changing a boot
+setting, do the first reboot with a USB keyboard on the client and someone at the TV.
 
 Expected sequence on the TV: Lenovo logo → black (sync) → at most a flash of GRUB's own text →
 black (sync to 4K) → MoonlightOS logo → Moonlight menu. First boots on 2026-12-08, before
@@ -193,7 +195,11 @@ hardware.
      work; resume takes about 1 s, the kiosk keeps running (no restart), the display comes back at
      4K60, audio and the controller work, and the Sunshine host is online again about 9 s later. A
      stream right after resume was normal. Implemented as "suspend after the controller has been off
-     for 15 minutes" (role `power`, OpenSpec change `sleep-and-wake-with-controller`).
+     for 15 minutes" (role `power`, OpenSpec change `sleep-and-wake-with-controller`, archived).
+   - **On the TV with the role, 2026-12-08:** pad off → suspend after the full 900 s (counting paused
+     while an SSH session was open), with the sound; the pad wakes the client, the menu and the pad
+     work without a kiosk restart, the wake sound starts about 10 ms after resume. Not timed with a
+     stopwatch yet (AC-POWER-PAD-WAKE), and no stream after resume tried yet (AC-POWER-RESUME).
    - **Power sound, prototype measured 2026-12-07:** the internal speaker is `ALC233 Analog`, card `PCH`
      device 0 (HDMI/DP are devices 3, 7, 8); mixer `Master` (0-87, 0 dB at 87, out of the box 69 % =
      -20 dB, audible but quiet) and `Speaker`. A oneshot unit wanted by the sleep targets and ordered
@@ -277,20 +283,20 @@ the test.
 
 | ID | Assumption | Where it is used | Status |
 | --- | --- | --- | --- |
-| HW-01 | The adapter's connector shows up as `DP-n`, offers 3840x2160@60, and Qt's default (preferred mode) picks it | `kiosk_eglfs_output_*` | open |
-| HW-02 | The iGPU is at PCI 00:02.0, so `/dev/dri/by-path/pci-0000:00:02.0-card` and `-render` exist | `kiosk_drm_device`, `moonlightos-diag` | open |
-| HW-03 | iHD (intel-media-va-driver 25.2) decodes HEVC Main 4K60 on UHD 630 with Moonlight 6.2.0 | `kiosk_libva_driver` | open |
-| HW-04 | EGL renderer vs DRM plane renderer: which one is smoother/faster | `kiosk_prefer_drm_renderer` | open |
+| HW-01 | The adapter's connector shows up as `DP-n`, offers 3840x2160@60, and Qt's default (preferred mode) picks it | `kiosk_eglfs_output_*` | passed 2026-12-08: connector `DP-1`, Qt's default output (`kiosk_eglfs_output_name` empty) runs 3840x2160 (KMS log), at 594 MHz with the HW-18 adapter |
+| HW-02 | The iGPU is at PCI 00:02.0, so `/dev/dri/by-path/pci-0000:00:02.0-card` and `-render` exist | `kiosk_drm_device`, `moonlightos-diag` | passed 2026-12-08: the kiosk waits on the card's by-path device unit (order-kiosk-after-drm-device); nine boots without a DRM error |
+| HW-03 | iHD (intel-media-va-driver 25.2) decodes HEVC Main 4K60 on UHD 630 with Moonlight 6.2.0 | `kiosk_libva_driver` | streams on 2026-12-07 and 2026-12-08 logged `Renderer 'EGL/GLES' with 'VAAPI' backend chosen`; the 10-minute AC-STREAM-* numbers are not recorded yet |
+| HW-04 | EGL renderer vs DRM plane renderer: which one is smoother/faster | `kiosk_prefer_drm_renderer` | decided in phase 1: EGL (about 7 ms lower rendering time, 0.6 % vs 3.7 % frames dropped for jitter, 4K60 HEVC 90 Mb/s; see `group_vars/moonlight_clients.yml`) |
 | HW-05 | HDMI audio passes through the active adapter; PCM `hdmi:CARD=PCH,DEV=n` | `hardware_alsa_hdmi_pcm` | open |
 | HW-06 | The 2.4 GHz receiver works with the in-kernel `xpad` driver | role `hardware`, phase 3 wake | open |
 | HW-07 | SDL's ALSA backend opens the default device (no PulseAudio/PipeWire running) with acceptable latency | `kiosk_sdl_audio_driver` | open |
-| HW-08 | The logind session from `PAMName=moonlightos-kiosk` becomes active on seat0 and Qt/SDL get DRM master | kiosk unit | open |
+| HW-08 | The logind session from `PAMName=moonlightos-kiosk` becomes active on seat0 and Qt/SDL get DRM master | kiosk unit | passed 2026-12-08: `moonlightos-diag` lists the kiosk session on seat0, tty1; Qt EGLFS holds the DRM master and SDL takes it over for the stream ("Captured Qt EGLFS DRM master fd") |
 | HW-09 | `moonlight-qt pair` run by `moonlightos-pair` shows its dialog on tty1; the helper ends the pairing session once the host is paired (Moonlight itself keeps its result dialog open) | `moonlightos-pair` | open |
 | HW-10 | Moonlight returns to the app grid after Start+Select+LB+RB and after network loss under KMSDRM | AC-KIOSK-* | open |
 | HW-11 | cage 0.2.0 drives 3840x2160@60 by default (fallback only) | `kiosk_session: cage` | open |
 | HW-12 | 80-150 Mb/s HEVC 4K60 stays within AC-STREAM-* on this network | bitrate ladder | open |
 | HW-13 | With the kiosk started before the network link, Moonlight reaches manual and mDNS-discovered hosts once the link comes up, without a restart | kiosk unit ordering (AC-KIOSK-BOOT-OFFLINE) | open |
-| HW-14 | The controller's receiver re-enumerates when the pad is switched on or off, and a wake-enabled USB root hub turns that into a wake from S3 | role `power` | passed by hand on the monitor, 2026-12-07; repeat with the role and on the TV |
+| HW-14 | The controller's receiver re-enumerates when the pad is switched on or off, and a wake-enabled USB root hub turns that into a wake from S3 | role `power` | passed by hand on the monitor, 2026-12-07; passed with the role on the TV, 2026-12-08 (pad wakes, 900 s pad sleep) |
 | HW-15 | A pinned EDID (`drm.edid_firmware`) with 4K60 at 540 MHz keeps the menu and the stream at 540 MHz through a DP-to-HDMI cable that cannot carry 594 MHz | `hardware_edid_override_file` | passed on the LG TV, 2026-12-07 (menu and stream after a reboot); the stream still dropped out every few minutes through that cable. Pin retired on 2026-12-08 for the HW-18 adapter |
 | HW-16 | The internal speaker is `plughw:CARD=PCH,DEV=0` (ALC233 Analog), the mixer has `Master` and `Speaker`, and a sound unit ordered after the sleep targets plays within 1 s of waking | `power_sound_*` | passed with the role, 2026-12-07: pad, power-button and RTC wake, boot, suspend, power-off, silent reboot, missing device (no display connected) |
 | HW-17 | The controller reports Home as `BTN_MODE` and switches itself off when Home is held for about 5 s; its `event` device carries `ID_VENDOR_ID=3537`, `ID_MODEL_ID=1040` | `power_guide_*` | passed with the role, 2026-12-07: udev properties match, watcher per `event` device, hold → suspend 1.4 s after pad off; pad time-out and hold during a stream still to check |

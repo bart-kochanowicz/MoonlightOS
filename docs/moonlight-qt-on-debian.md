@@ -84,10 +84,12 @@ Consequence for this project: one package, and the renderer is an A/B switch in 
 
 | Setting | Expected log line |
 | --- | --- |
-| `GL_IS_SLOW=0` (default) | `Renderer 'EGL' with 'VAAPI' backend chosen` |
+| `GL_IS_SLOW=0` (default) | `Renderer 'EGL/GLES' with 'VAAPI' backend chosen` |
 | `GL_IS_SLOW=1` | `Renderer 'DRM' with 'VAAPI' backend chosen` (falls back to EGL if the planes cannot take the format) |
 
-Both still have to be confirmed on the M720q (phase 1).
+On the M720q (Moonlight 6.2.0, 2026-12-07/08) the EGL line reads exactly `Renderer 'EGL/GLES' with
+'VAAPI' backend chosen`. The phase 1 A/B kept EGL (about 7 ms lower rendering time and fewer frames
+dropped for jitter than the DRM renderer; numbers in `group_vars/moonlight_clients.yml`).
 
 ## Other upstream facts used in the instructions
 

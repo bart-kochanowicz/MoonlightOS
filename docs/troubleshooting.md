@@ -88,7 +88,7 @@ sudo intel_gpu_top                       # during a stream: "Video" engine must 
 
 - [ ] `vainfo`: iHD driver, `VAProfileHEVCMain : VAEntrypointVLD`.
 - [ ] Log: `Initialized VAAPI ...`, `Using VAAPI accelerated renderer on KMSDRM`,
-      `Renderer 'EGL' with 'VAAPI' backend chosen` (or `'DRM'` with `GL_IS_SLOW=1`).
+      `Renderer 'EGL/GLES' with 'VAAPI' backend chosen` (or `'DRM'` with `GL_IS_SLOW=1`).
 - [ ] With "Force hardware decoding" Moonlight refuses to stream instead of silently decoding in software.
       If it refuses: wrong driver (`LIBVA_DRIVER_NAME`), missing `intel-media-va-driver`, or no access to
       `/dev/dri/renderD*` (session/groups).
