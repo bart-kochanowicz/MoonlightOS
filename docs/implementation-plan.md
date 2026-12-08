@@ -111,6 +111,7 @@ Steps:
 | --- | --- |
 | AC-KIOSK-BOOT | Cold boot to the Moonlight menu on the TV without any input, in ≤ 60 s from power-on (record the time). |
 | AC-KIOSK-BOOT-OFFLINE | Cold boot with the client's network cable unplugged → Moonlight menu on the TV in ≤ 60 s (record the time); after plugging the cable in, paired hosts become reachable without restarting Moonlight. |
+| AC-KIOSK-BOOT-DRM | Three cold boots: `systemctl show -p NRestarts moonlight-kiosk` is 0 and `journalctl -b -t moonlight-kiosk` has no `Could not open DRM device` (the kiosk waits for the GPU instead of restarting). |
 | AC-KIOSK-USER | `ps -o user= -C moonlight-qt` shows `moonlight`; the account is not in `sudo`; `loginctl` shows its session on seat0, tty1, active. |
 | AC-KIOSK-CRASH | `sudo pkill -KILL moonlight-qt` → menu back on the TV in ≤ 10 s, controller works. |
 | AC-KIOSK-EXIT | Choosing quit in the Moonlight UI → menu back (Restart=always). |

@@ -23,6 +23,8 @@ kiosk_cage_args: "-s" # -s: keep VT switching (Ctrl+Alt+Fn) for local repair
 
 # Intel iGPU, by PCI path so card0/card1 numbering does not matter.
 kiosk_drm_device: /dev/dri/by-path/pci-0000:00:02.0-card
+# systemd device unit of kiosk_drm_device (systemd-escape --path --suffix=device). Derived, do not override.
+kiosk_drm_unit: "{{ kiosk_drm_device[1:] | replace('-', '\\x2d') | replace('/', '-') ~ '.device' }}"
 # Qt connector name, e.g. "DP1". Empty: Qt uses the first connected output. [HW]
 kiosk_eglfs_output_name: ""
 kiosk_eglfs_output_mode: "3840x2160@60"
@@ -41,6 +43,10 @@ kiosk_restart_sec: 2
 # More than 5 failed starts within 120 s -> the unit gives up and tty1 gets a login prompt.
 kiosk_start_limit_burst: 5
 kiosk_start_limit_interval_sec: 120
+# How long each kiosk start waits for kiosk_drm_device (the card appears about 4.5 s after power-on).
+# Every automatic restart waits again, so burst x (this + kiosk_restart_sec) must stay below the
+# interval above, or a missing GPU never reaches the login prompt. The role checks that.
+kiosk_drm_wait_sec: 15
 
 # --- Moonlight settings ----------------------------------------------------------------
 # Keys in the [General] section of Moonlight.conf (QSettings). Ansible owns only these

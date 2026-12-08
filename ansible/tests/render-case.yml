@@ -27,6 +27,7 @@
     - { role: kiosk, src: eglfs-kms.json.j2, dest: eglfs-kms.json }
     - { role: kiosk, src: moonlight-kiosk.service.j2, dest: moonlight-kiosk.service }
     - { role: kiosk, src: moonlightos.conf.j2, dest: moonlightos.conf }
+    - { role: kiosk, src: drm-device-wait.conf.j2, dest: drm-device-wait.conf }
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
     - { role: hardware, src: moonlightos-edid.cfg.j2, dest: edid-grub.cfg }
     - { role: base, src: journald-moonlightos.conf.j2, dest: journald.conf }
@@ -46,6 +47,8 @@
     rendered_env: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/kiosk.env') }}"
     rendered_kms: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/eglfs-kms.json') | from_json }}"
     rendered_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlight-kiosk.service') }}"
+    expected_drm_unit: 'dev-dri-by\x2dpath-pci\x2d0000:00:02.0\x2dcard.device'
+    rendered_drm_wait: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/drm-device-wait.conf') }}"
     rendered_edid_grub: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/edid-grub.cfg') }}"
     rendered_power_conf: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/power.conf') }}"
     rendered_pad_rule: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/pad-sleep.rules') }}"
@@ -70,6 +73,14 @@
       - "'PAMName=moonlightos-kiosk' in rendered_unit"
       - "'SyslogIdentifier=moonlight-kiosk' in rendered_unit"
       - "'network-online.target' not in rendered_unit"
+      # Ordered after the GPU's device unit (systemd-escape --path --suffix=device of kiosk_drm_device).
+      - kiosk_drm_unit == expected_drm_unit
+      - ('Wants=' ~ expected_drm_unit) in rendered_unit.splitlines()
+      - ('After=' ~ expected_drm_unit) in rendered_unit.splitlines()
+      - "'JobRunningTimeoutSec=15' in rendered_drm_wait.splitlines()"
+      # A missing GPU must still reach the start limit (5 x (15 + 2) < 120).
+      - kiosk_start_limit_burst * (kiosk_drm_wait_sec + kiosk_restart_sec) < kiosk_start_limit_interval_sec
+      - rendered_unit.splitlines() | select('match', '(Requires|BindsTo)=') | list | length == 0
       - ('ENV{PRODUCT}=="' ~ render_case.power_udev_product ~ '"') in rendered_pad_rule
       - "'ACTION==\"remove\"' in rendered_pad_rule"
       - "'restart moonlightos-pad-sleep.service' in rendered_pad_rule"

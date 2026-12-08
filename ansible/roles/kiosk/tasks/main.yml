@@ -4,7 +4,18 @@
     that:
       - kiosk_session in ['kms', 'cage']
       - kiosk_user != 'root'
-    fail_msg: "kiosk_session must be 'kms' or 'cage', and the kiosk must not run as root."
+      # The unit template turns this path into a systemd device unit name; keep it escapable.
+      - kiosk_drm_device is match('^/dev/[A-Za-z0-9/:._-]+$')
+      - "'//' not in kiosk_drm_device and '/.' not in kiosk_drm_device"
+      # Each restart waits for the GPU again; a missing GPU must still hit the start limit.
+      - >-
+        kiosk_start_limit_burst | int * (kiosk_drm_wait_sec | int + kiosk_restart_sec | int)
+        < kiosk_start_limit_interval_sec | int
+    fail_msg: >-
+      kiosk_session must be 'kms' or 'cage', the kiosk must not run as root, kiosk_drm_device
+      must be an absolute path under /dev/ of letters, digits and / : . _ - (no // or /.), and
+      kiosk_start_limit_burst x (kiosk_drm_wait_sec + kiosk_restart_sec) must be below
+      kiosk_start_limit_interval_sec.
     quiet: true
 
 - name: Install cage for the fallback session
@@ -96,6 +107,35 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: Give the GPU a systemd device unit for the kiosk to wait on
+  ansible.builtin.copy:
+    src: 70-moonlightos-drm.rules
+    dest: /etc/udev/rules.d/70-moonlightos-drm.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Tag DRM cards for systemd now
+    - Restart kiosk
+
+- name: Create the drop-in directory for the GPU's device unit
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ kiosk_drm_unit }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Bound the kiosk's wait for the GPU
+  ansible.builtin.template:
+    src: drm-device-wait.conf.j2
+    dest: "/etc/systemd/system/{{ kiosk_drm_unit }}.d/moonlightos-kiosk-wait.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
 
 - name: Install kiosk systemd unit
   ansible.builtin.template:

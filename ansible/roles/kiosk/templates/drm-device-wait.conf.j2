@@ -1,0 +1,6 @@
+# Managed by Ansible (MoonlightOS).
+# Bound the kiosk's wait for {{ kiosk_drm_device }}. The default device timeout is 90 s, and every
+# automatic kiosk restart waits again, so without this a missing GPU would keep the kiosk retrying
+# too slowly to reach its start limit and the login prompt on {{ kiosk_tty }}.
+[Unit]
+JobRunningTimeoutSec={{ kiosk_drm_wait_sec }}
