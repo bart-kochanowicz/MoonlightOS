@@ -1,0 +1,134 @@
+---
+- name: Validate boot screen settings
+  ansible.builtin.include_tasks: validate.yml
+
+# --- GRUB: hidden menu and the kernel line ---------------------------------------------------
+
+# Also created by the hardware role for the EDID pin; repeated so that --tags boot works alone.
+- name: Create the GRUB drop-in directory
+  ansible.builtin.file:
+    path: /etc/default/grub.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure the GRUB menu and kernel line for the boot screen
+  ansible.builtin.template:
+    src: moonlightos-boot.cfg.j2
+    dest: /etc/default/grub.d/moonlightos-boot.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  when: boot_grub_menu_hidden or boot_splash_enabled
+  notify: Update GRUB for the boot screen
+
+- name: Remove the GRUB drop-in for the boot screen
+  ansible.builtin.file:
+    path: /etc/default/grub.d/moonlightos-boot.cfg
+    state: absent
+  when: not (boot_grub_menu_hidden or boot_splash_enabled)
+  notify: Update GRUB for the boot screen
+
+# --- Plymouth with the MoonlightOS logo ----------------------------------------------------------
+
+- name: Set up the boot logo
+  when: boot_splash_enabled
+  block:
+    # The script plugin ships in "plymouth"; plymouth-themes (two-step and its themes) is not needed.
+    # For any graphical theme, Debian's Plymouth initramfs hook copies /etc/fonts/fonts.conf and
+    # runs fc-cache, and fails without them, so fontconfig is installed here and not left to the
+    # Qt packages of the moonlight role (which runs later).
+    - name: Install Plymouth
+      ansible.builtin.apt:
+        name: [plymouth, fontconfig]
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the MoonlightOS Plymouth theme directory
+      ansible.builtin.file:
+        path: /usr/share/plymouth/themes/moonlightos
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the MoonlightOS Plymouth theme
+      ansible.builtin.copy:
+        src: "plymouth/moonlightos/{{ item }}"
+        dest: "/usr/share/plymouth/themes/moonlightos/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - moonlightos.plymouth
+        - moonlightos.script
+        - logo.png
+      notify: Update initramfs for the boot screen
+
+    # Debian's Plymouth initramfs hook copies the selected theme and, with MODULES=most or dep,
+    # the DRM drivers (i915 and its firmware included), so the logo can show before the root
+    # file system is mounted.
+    - name: Select the MoonlightOS theme
+      ansible.builtin.template:
+        src: plymouthd.conf.j2
+        dest: /etc/plymouth/plymouthd.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update initramfs for the boot screen
+
+- name: Remove the boot logo
+  when: not boot_splash_enabled
+  block:
+    - name: Check for Plymouth's settings file
+      ansible.builtin.stat:
+        path: /etc/plymouth/plymouthd.conf
+      register: boot_plymouthd_conf
+
+    # A conffile of the plymouth package: put Debian's content back rather than deleting it.
+    - name: Give Plymouth back Debian's theme setting
+      ansible.builtin.template:
+        src: plymouthd.conf.j2
+        dest: /etc/plymouth/plymouthd.conf
+        owner: root
+        group: root
+        mode: "0644"
+      when: boot_plymouthd_conf.stat.exists
+      notify: Update initramfs for the boot screen
+
+    - name: Remove the MoonlightOS Plymouth theme
+      ansible.builtin.file:
+        path: /usr/share/plymouth/themes/moonlightos
+        state: absent
+      notify: Update initramfs for the boot screen
+
+# --- Logo until Moonlight -------------------------------------------------------------------------
+
+- name: Create the plymouth-quit drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/plymouth-quit.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: boot_splash_enabled and boot_splash_retain
+
+- name: Keep the logo on screen until Moonlight starts
+  ansible.builtin.copy:
+    src: plymouth-quit-retain.conf
+    dest: /etc/systemd/system/plymouth-quit.service.d/moonlightos-retain.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: boot_splash_enabled and boot_splash_retain
+  notify: Reload systemd units for the boot screen
+
+- name: Let Plymouth clear the screen when it quits
+  ansible.builtin.file:
+    path: /etc/systemd/system/plymouth-quit.service.d/moonlightos-retain.conf
+    state: absent
+  when: not (boot_splash_enabled and boot_splash_retain)
+  notify: Reload systemd units for the boot screen

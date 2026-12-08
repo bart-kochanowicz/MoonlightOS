@@ -12,6 +12,8 @@
       tags: [base]
     - role: hardware
       tags: [hardware]
+    - role: boot
+      tags: [boot]
     - role: moonlight
       tags: [moonlight]
     - role: kiosk

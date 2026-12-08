@@ -49,14 +49,17 @@ scripts/
   build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
   make-power-sound.py         regenerates the power sound (original 4 kHz beep, standard-library Python)
+  make-boot-logo.py           regenerates the boot logo (original crescent and wordmark, standard-library Python)
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
-  site.yml                    base → hardware → moonlight → kiosk → power
+  site.yml                    base → hardware → boot → moonlight → kiosk → power
   inventory/hosts.example.yml example inventory (documentation addresses only)
   inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum)
   roles/base/                 Debian 13 check, SSH drop-in, persistent journal, quiet console
   roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
                               optional pinned TV EDID (scripts/make-tv-edid.py)
+  roles/boot/                 hidden GRUB menu (Esc shows it), quiet kernel line, Plymouth with the
+                              MoonlightOS logo kept until the Moonlight menu
   roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
                               moonlightos-maintenance / -pair / -diag helpers
@@ -112,6 +115,7 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | --- | --- |
 | End a stream | Controller: Start+Select+LB+RB. Keyboard: Ctrl+Alt+Shift+Q |
 | Statistics overlay | Controller: Select+LB+RB+X. Keyboard: Ctrl+Alt+Shift+S |
+| GRUB menu (recovery, rescue boot) | Keyboard: Esc during the 2 s after the Lenovo logo; see `docs/troubleshooting.md`, section 9 |
 | Diagnostics report | `sudo moonlightos-diag` |
 | Stop the kiosk for repair (stays off after reboot) | `sudo moonlightos-maintenance on` |
 | Back to kiosk | `sudo moonlightos-maintenance off` |

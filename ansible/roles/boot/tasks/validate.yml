@@ -1,0 +1,17 @@
+---
+# Included by main.yml and by tests/render-templates.yml, so the asserts are checked offline too.
+- name: Validate boot screen settings
+  ansible.builtin.assert:
+    that:
+      - boot_grub_menu_hidden | type_debug == 'bool'
+      - boot_splash_enabled | type_debug == 'bool'
+      - boot_splash_retain | type_debug == 'bool'
+      # A hidden menu needs a wait of 1-10 whole seconds.
+      - not boot_grub_menu_hidden or boot_grub_timeout_sec | string is match('^[0-9]+$')
+      - not boot_grub_menu_hidden or boot_grub_timeout_sec | int >= 1
+      - not boot_grub_menu_hidden or boot_grub_timeout_sec | int <= 10
+    fail_msg: >-
+      boot_grub_menu_hidden, boot_splash_enabled and boot_splash_retain must be true or false, and
+      boot_grub_timeout_sec must be a whole number of seconds from 1 to 10 while the GRUB menu is
+      hidden (with no wait, the menu cannot be reached from the keyboard).
+    quiet: true

@@ -1,0 +1,14 @@
+---
+# Named for this role: the hardware role has its own "Update GRUB" and "Update initramfs".
+# If both roles change something in one run, each command runs twice, which is harmless.
+- name: Update GRUB for the boot screen
+  ansible.builtin.command: update-grub
+  changed_when: true
+
+- name: Update initramfs for the boot screen
+  ansible.builtin.command: update-initramfs -u
+  changed_when: true
+
+- name: Reload systemd units for the boot screen
+  ansible.builtin.systemd_service:
+    daemon_reload: true

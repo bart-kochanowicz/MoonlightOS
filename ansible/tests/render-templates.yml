@@ -17,6 +17,7 @@
         power_pad_usb_product: "1040"
         power_udev_product: 3537/1040/*
         # Power sound: all four on, default mixer (role defaults).
+        # Boot screen: hidden menu, 2 s, splash, logo kept until Moonlight (role defaults).
       - name: kms-drm-dp1
         kiosk_session: kms
         kiosk_prefer_drm_renderer: true
@@ -27,6 +28,7 @@
         power_sound_on_boot: false
         power_sound_on_sleep: false
         power_sound_mixer: []
+        boot_grub_menu_hidden: false
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
@@ -38,6 +40,8 @@
         power_sound_on_wake: false
         power_sound_on_poweroff: false
         power_guide_hold_sec: 5
+        boot_grub_timeout_sec: 5
+        boot_splash_retain: false
       - name: kms-silent
         kiosk_session: kms
         kiosk_prefer_drm_renderer: false
@@ -49,11 +53,14 @@
         power_sound_on_wake: false
         power_sound_on_sleep: false
         power_sound_on_poweroff: false
+        boot_splash_enabled: false
+    # Values the boot role must refuse while the menu is hidden.
+    boot_bad_timeouts: [0, 11, "2s", -1]
   tasks:
     - name: Load role defaults
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../roles/{{ item }}/defaults/main.yml"
-      loop: [base, hardware, kiosk, power]
+      loop: [base, hardware, boot, kiosk, power]
 
     # Cases set power_sound_mixer with set_fact, which outlives the case; keep the role default.
     - name: Remember the default mixer list
@@ -75,3 +82,9 @@
       loop_control:
         loop_var: render_case
         label: "{{ render_case.name }}"
+
+    - name: Refuse a hidden GRUB menu without a usable wait
+      ansible.builtin.include_tasks: boot-bad-timeout.yml
+      loop: "{{ boot_bad_timeouts }}"
+      loop_control:
+        loop_var: boot_bad_timeout

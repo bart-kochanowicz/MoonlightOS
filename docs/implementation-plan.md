@@ -23,7 +23,9 @@ Markers used below:
 ## Architecture (MVP)
 
 ```
-power on → systemd (multi-user.target)
+power on → firmware logo → GRUB (menu hidden, Esc within 2 s shows it) → kernel "quiet splash"
+         → Plymouth: MoonlightOS logo (theme and i915 in the initramfs), kept until Moonlight draws
+         → systemd (multi-user.target)
          → moonlight-kiosk.service   User=moonlight, PAMName=moonlightos-kiosk, TTYPath=/dev/tty1
              → logind session on seat0 (device ACLs, XDG_RUNTIME_DIR, DRM master)
              → /usr/local/libexec/moonlightos/kiosk-session
@@ -122,6 +124,21 @@ Steps:
 | AC-KIOSK-REPAIR | With the kiosk running, `sudo moonlightos-maintenance on` → login prompt on tty1, kiosk stays off after reboot; `off` → kiosk back. |
 | AC-KIOSK-STREAM | The phase 1 streaming acceptance (AC-STREAM-*) passes again under the kiosk service at the chosen bitrate. |
 | AC-ANSIBLE-IDEMPOTENT | See below. |
+
+### Boot screen
+
+Role `boot`, OpenSpec change `silent-boot-with-logo`. First reboot after applying only with a USB
+keyboard on the client and someone at the TV.
+
+| ID | Criterion |
+| --- | --- |
+| AC-BOOT-SILENT | Three cold boots without input: no GRUB menu, the MoonlightOS logo at the TV's mode, no kernel or systemd text, then the Moonlight menu within 60 s (AC-KIOSK-BOOT); record the times and any GRUB text seen. |
+| AC-BOOT-MENU | Esc on a USB keyboard during the 2 s wait shows the GRUB menu with the recovery entries; holding Shift is tried and recorded. |
+| AC-BOOT-RESCUE | The recovery entry boots with boot text; the edited default entry (`quiet splash` removed, `systemd.mask=moonlight-kiosk.service` added) gives a login prompt on tty1 where the admin user can use `sudo`. |
+| AC-BOOT-HANDOFF | The screen goes from the logo straight to the Moonlight menu, with no text, cursor or black gap (with `boot_splash_retain: true`). |
+| AC-BOOT-FALLBACK | With maintenance mode on, and after AC-KIOSK-CRASHLOOP, the TV shows a usable login prompt on tty1, not a frozen logo. |
+| AC-BOOT-OFF | `systemctl poweroff`, the power button and `systemctl reboot` show the logo and no shutdown text; the power sound still plays before power-off and not on reboot. |
+| AC-BOOT-REVERT | `boot_grub_menu_hidden: false` and `boot_splash_enabled: false`, playbook, reboot: the GRUB menu is back, `/proc/cmdline` has no `splash`, `dpkg --verify plymouth` is clean. |
 
 ### Idempotency check
 
@@ -270,3 +287,7 @@ the test.
 | HW-16 | The internal speaker is `plughw:CARD=PCH,DEV=0` (ALC233 Analog), the mixer has `Master` and `Speaker`, and a sound unit ordered after the sleep targets plays within 1 s of waking | `power_sound_*` | passed with the role, 2026-12-07: pad, power-button and RTC wake, boot, suspend, power-off, silent reboot, missing device (no display connected) |
 | HW-17 | The controller reports Home as `BTN_MODE` and switches itself off when Home is held for about 5 s; its `event` device carries `ID_VENDOR_ID=3537`, `ID_MODEL_ID=1040` | `power_guide_*` | passed with the role, 2026-12-07: udev properties match, watcher per `event` device, hold → suspend 1.4 s after pad off; pad time-out and hold during a stream still to check |
 | HW-18 | An active DP 1.2 to HDMI 2.0 adapter (UGREEN DP139) carries 4K60 at the standard 594 MHz timing to the LG TV, with its own EDID and a valid audio ELD, without a pinned EDID | hardware, no setting | menu stable after a reboot, 2026-12-08; long 4K60 stream with sound still to check |
+| HW-19 | GRUB in BIOS mode on the M720q sees Esc from a USB keyboard during a 2 s hidden wait | `boot_grub_timeout_sec` | open |
+| HW-20 | Plymouth with the script theme draws the logo at 3840x2160 through the DP139 adapter, from the initramfs (i915 loaded there) | role `boot` | open |
+| HW-21 | `plymouth quit --retain-splash` keeps the logo until Moonlight's first frame, and tty1 still shows a login prompt in maintenance mode and after a crash loop | `boot_splash_retain` | open |
+| HW-22 | GRUB prints no visible text ("Welcome to GRUB!", "Loading Linux ...") on the TV in BIOS mode with the hidden menu | role `boot` | open |

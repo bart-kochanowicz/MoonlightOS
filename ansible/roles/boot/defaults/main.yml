@@ -1,0 +1,22 @@
+---
+# Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
+# boot_grub_menu_hidden, boot_grub_timeout_sec, boot_splash_enabled, boot_splash_retain.
+# Change them there (or in host_vars), not here, or the change has no effect.
+# Every change here takes effect at the next boot (the playbook runs update-grub/update-initramfs).
+
+# Hide the GRUB menu: GRUB waits boot_grub_timeout_sec seconds, and Esc, F4 or a held Shift during
+# that wait shows the full menu (recovery entries, "e" to edit the kernel line). The wait must be
+# 1-10 s while the menu is hidden; without a wait the menu cannot be reached. false: Debian's menu.
+boot_grub_menu_hidden: true
+boot_grub_timeout_sec: 2
+
+# Plymouth with the MoonlightOS logo (scripts/make-boot-logo.py) and "quiet splash loglevel=3" on
+# the normal boot entries; recovery entries keep their boot text. Debian's Plymouth initramfs hook
+# also copies the DRM drivers (i915 included), so the logo shows early. false: removes the theme and
+# puts Debian's /etc/plymouth/plymouthd.conf back (plymouth stays installed and draws nothing
+# without "splash").
+boot_splash_enabled: true
+
+# Keep the logo on screen after Plymouth quits, until Moonlight sets its own mode (no black gap).
+# If a login prompt on tty1 (maintenance mode, crash loop) stays hidden behind the logo, set false.
+boot_splash_retain: true

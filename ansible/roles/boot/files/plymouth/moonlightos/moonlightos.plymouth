@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=MoonlightOS
+Description=The MoonlightOS logo centred on black, nothing else
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/moonlightos
+ScriptFile=/usr/share/plymouth/themes/moonlightos/moonlightos.script

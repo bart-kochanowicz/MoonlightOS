@@ -1,0 +1,27 @@
+---
+# The boot role's asserts must refuse a hidden GRUB menu with this wait.
+- name: Try a hidden GRUB menu with a wait of {{ boot_bad_timeout }}
+  block:
+    - name: Set the bad wait ({{ boot_bad_timeout }})
+      ansible.builtin.set_fact:
+        boot_grub_menu_hidden: true
+        boot_grub_timeout_sec: "{{ boot_bad_timeout }}"
+
+    - name: Run the boot role's asserts ({{ boot_bad_timeout }})
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/boot/tasks/validate.yml"
+
+    - name: Fail, the wait was accepted ({{ boot_bad_timeout }})
+      ansible.builtin.fail:
+        msg: "boot_grub_timeout_sec={{ boot_bad_timeout }} with a hidden menu was accepted"
+      register: boot_bad_accepted
+  rescue:
+    - name: Fail the test if the bad wait was accepted ({{ boot_bad_timeout }})
+      ansible.builtin.assert:
+        that:
+          - boot_bad_accepted is not defined
+        fail_msg: "boot_grub_timeout_sec={{ boot_bad_timeout }} with a hidden menu was accepted"
+        quiet: true
+  always:
+    - name: Restore the default wait
+      ansible.builtin.set_fact:
+        boot_grub_timeout_sec: 2

@@ -1,0 +1,48 @@
+# Tasks
+
+## 1. Logo [LOCAL]
+
+- [x] 1.1 Add `scripts/make-boot-logo.py` (standard library only): an original crescent from two circles and "MoonlightOS" in a stroke alphabet drawn by the script, anti-aliased, RGBA on transparent, written as PNG to `ansible/roles/boot/files/plymouth/moonlightos/logo.png`; `--preview PATH` writes the 3840x2160 frame on black, placed as the Plymouth script places it. Verify `python3 scripts/make-boot-logo.py` run twice gives identical files, and `scripts/validate.sh` compiles it. 2026-12-08: 1266x1026 RGBA, 55 896 bytes; two runs give the same SHA-256 (24794fc6…c631); about 2 s per run
+- [x] 1.2 Show the preview frame to the user and adjust colours and proportions until they approve it. Verify the approved logo is committed and the PR description says it was approved by eye. 2026-12-08: approved by the user from the preview frame, first version after the glow fix (glow follows the crescent's outline)
+
+## 2. Boot role [LOCAL]
+
+- [x] 2.1 Create `ansible/roles/boot` (meta, defaults with `boot_grub_menu_hidden`, `boot_grub_timeout_sec`, `boot_splash_enabled`, `boot_splash_retain` and the "site settings live in group_vars" header) and add it to `ansible/site.yml` after `hardware` with tag `boot`. Verify `ansible-playbook --syntax-check` passes and the role list shows `boot` between `hardware` and `moonlight`
+- [x] 2.2 Add `tasks/validate.yml`: when the menu is hidden, `boot_grub_timeout_sec` must be an integer from 1 to 10; include it first in `tasks/main.yml`. Verify by running it on localhost: 2 passes, 0, 11 and "2s" stop the play with a message naming the setting. 2026-12-08: kept as a permanent check in the render test (`tests/boot-bad-timeout.yml`): 0, 11, "2s" and -1 are refused, 2 and 5 pass in the cases; accepting 3 as "bad" makes the test fail
+- [x] 2.3 Add the GRUB drop-in template `moonlightos-boot.cfg.j2` (hidden style and timeout when the menu is hidden; `quiet splash loglevel=3` appended to `GRUB_CMDLINE_LINUX_DEFAULT` when the splash is on), installed to `/etc/default/grub.d/` when either is on and removed when both are off, notifying a role-specific "Update GRUB" handler. Verify the render test (task 2.6) covers it
+- [x] 2.4 Install `plymouth` and `fontconfig` (no recommends), the theme (`moonlightos.plymouth`, `moonlightos.script`, `logo.png`) under `/usr/share/plymouth/themes/moonlightos/` and `/etc/plymouth/plymouthd.conf` (`Theme=moonlightos`, `ShowDelay=0`), notifying a role-specific "Update initramfs" handler; with the splash off, remove the theme and write Debian's content of the conffile back, with the same handler. (The planned i915 hook was dropped: Debian's Plymouth hook already copies i915, see design.) Verify ansible-lint passes
+- [x] 2.5 Add the `plymouth-quit.service.d/moonlightos-retain.conf` drop-in (`ExecStart=` then `ExecStart=-/usr/bin/plymouth quit --retain-splash`) when the splash and retain are on, removed otherwise, with a daemon reload. Verify the render test checks both lines and the empty reset line. (a static file, so the render test reads it from `files/`); removing the empty `ExecStart=` line makes the test fail
+- [x] 2.6 Extend the render test: render the drop-ins for at least three cases (all on, menu shown with splash on, splash on without retain) and assert their content; source each rendered GRUB drop-in in `sh` after `GRUB_CMDLINE_LINUX_DEFAULT="quiet"` and assert the resulting variables (hidden style and `GRUB_TIMEOUT=2` in the default case, `splash` only when on, the previous value kept); include `tasks/validate.yml` for each case. Verify the new assertions fail against a deliberately broken template and pass against the real one. 2026-12-08: four cases (all on; menu shown; 5 s without retain; splash off). Broken templates tried: cmdline replaced instead of appended, menu always hidden, shell syntax error, conffile text changed; each fails the test
+- [x] 2.7 Add the site values to `ansible/inventory/group_vars/moonlight_clients.yml` with a short comment (Esc during the 2 s wait shows the menu). Verify `ansible-inventory` shows the values for the example host. 2026-12-08: `ansible-inventory` lists all four `boot_*` values
+- [x] 2.8 Desk check in a `debian:trixie` amd64 container (not part of `scripts/validate.sh`): install `linux-image-amd64`, `initramfs-tools`, `firmware-intel-graphics` and `plymouth`, apply the role's files as the role does (on, then off), run `update-initramfs -u`, and verify `lsinitramfs` lists the theme's three files and `i915.ko*` with the splash on, that `update-initramfs` still succeeds with it off, and that the restored conffile matches the package's md5. Record the commands, the output and the initramfs size before and after in the PR. 2026-12-08, `debian:trixie` amd64 under emulation (initramfs-tools 0.148.4, linux-image 6.12.121-1, plymouth 24.004.60-5): 36 702 388 bytes before plymouth, 53 780 065 with plymouth and no usable theme, 54 602 342 with the role's files; `lsinitramfs` lists the three theme files, `script.so`, `renderers/drm.so`, `i915.ko.xz` and 44 `firmware/i915/` files, and the copies match the role's files (md5). Without `fontconfig` the plymouth hook failed (`fonts.conf`, then `fc-cache`), so the role installs it. Off: restored conffile md5 `5dfaec08…3aaf` = package, `dpkg --verify plymouth` empty, theme `text`, `update-initramfs` succeeds, no theme files in the image. Plymouth under Xvfb (X11 renderer) could not be started in the container, so the theme's drawing is left to HW-20
+
+## 3. Docs [LOCAL]
+
+- [x] 3.1 `docs/troubleshooting.md`: a "Boot screen" section with how to reach the GRUB menu (Esc during the wait), the recovery entry, the edited kernel line (`e`, remove `quiet splash`, add `systemd.mask=moonlight-kiosk.service`, Ctrl-X), how to switch each part off, and what to check when the logo hides a login prompt (`boot_splash_retain: false`). Verify the address check passes and the steps match the spec's rescue scenario
+- [x] 3.2 `docs/implementation-plan.md`: a "Boot screen" group in phase 2 with AC-BOOT-SILENT, AC-BOOT-MENU, AC-BOOT-RESCUE, AC-BOOT-HANDOFF, AC-BOOT-FALLBACK, AC-BOOT-OFF and AC-BOOT-REVERT, and HW-19 to HW-22 in the register (Esc seen in 2 s; logo at 4K through the DP139; retained logo until Moonlight; GRUB's own text in BIOS mode). Update the architecture sketch with GRUB and Plymouth. Verify the IDs match the spec
+- [x] 3.3 `README.md` (layout: `roles/boot/`, operating: how to get the GRUB menu) and `AGENTS.md` (role list `{base,hardware,boot,moonlight,kiosk,power}`). Verify `AGENTS.md` stays about one page. (66 lines)
+
+## 4. Integration [LOCAL]
+
+- [x] 4.1 Run `openspec validate silent-boot-with-logo --strict` and `scripts/validate.sh`, and verify it ends with `All local checks passed.`. 2026-12-08: both pass, with ansible-lint 26.11.1 from `requirements-dev.txt` (production profile, 0 failures); shellcheck was not installed locally, and no shell script changed
+
+## 5. Hardware [HW]
+
+Only with a USB keyboard on the M720q, the TV on, and the user at the machine. Keep an SSH session
+open during the first reboot.
+
+- [ ] 5.1 Before applying: record `[ -d /sys/firmware/efi ] && echo efi || echo bios`, `dpkg -l 'grub-*' | grep ^ii`, `/proc/cmdline`, `ls -l /boot/initrd.img-*`, `systemd-analyze` and the cold boot time to the menu
+- [ ] 5.2 Run the playbook twice. Verify the first run installs the role's files and runs `update-grub` and `update-initramfs` once each, and the second run reports `changed=0` (AC-ANSIBLE-IDEMPOTENT). Record the new initramfs size
+- [ ] 5.3 Reboot, press Esc during the wait. Verify the GRUB menu appears with the recovery entries, then boot the default entry (AC-BOOT-MENU, HW-19). Also try holding Shift and record whether it works
+- [ ] 5.4 Cold boot three times without input. Verify: no GRUB menu, the logo at the TV's mode (`/sys/class/drm/card*-DP-*/modes` and the TV's info banner), no kernel or systemd text, logo straight to the Moonlight menu, menu within 60 s; record times, `systemd-analyze` and any GRUB text seen (AC-BOOT-SILENT, AC-BOOT-HANDOFF, AC-KIOSK-BOOT, HW-20, HW-21, HW-22)
+- [ ] 5.5 Boot the recovery entry, then the edited default entry from the spec. Verify the recovery entry shows boot text, and the edited entry gives a login prompt on tty1 where the admin user can log in and run `sudo -v` (AC-BOOT-RESCUE). Record what recovery does with the locked root account
+- [ ] 5.6 `sudo moonlightos-maintenance on`, reboot; then `off` and run AC-KIOSK-CRASHLOOP with `kiosk_extra_env: {QT_QPA_PLATFORM: none}`. Verify both end with a visible, usable login prompt on tty1, then revert (AC-BOOT-FALLBACK). If the logo stays instead, set `boot_splash_retain: false`, repeat, and record both results
+- [ ] 5.7 Power off with `systemctl poweroff` and with the power button, then reboot with `systemctl reboot`. Verify the logo shows, no shutdown text appears, and the power sound plays before power-off and not on reboot (AC-BOOT-OFF)
+- [ ] 5.8 Set `boot_grub_menu_hidden: false` and `boot_splash_enabled: false`, run the playbook and reboot. Verify the menu is back, `/proc/cmdline` has no `splash`, the theme files are gone and `dpkg --verify plymouth` reports nothing for `plymouthd.conf`; then restore the site values, run the playbook again and reboot (AC-BOOT-REVERT)
+- [ ] 5.9 Record all results in `docs/acceptance-test-report.md` and the HW-19 to HW-22 status in `docs/implementation-plan.md`
+
+## Workflow follow-up
+
+- The [LOCAL] groups can be merged first; the change stays open in `openspec/changes/` until group 5
+  is done on the M720q.
+- Archive after the [HW] tasks are done.
