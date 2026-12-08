@@ -1,0 +1,15 @@
+# MoonlightOS boot logo (Plymouth script plugin). Managed by Ansible (MoonlightOS), role boot.
+# logo.png comes from scripts/make-boot-logo.py and is drawn for 3840x2160: shown 1:1 there and
+# scaled by screen width / 3840 elsewhere. No message, progress or password callbacks are set, so
+# nothing but the logo is ever drawn.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+logo.image = Image("logo.png");
+scale = Window.GetWidth() / 3840;
+if (scale != 1)
+    logo.image = logo.image.Scale(Math.Int(logo.image.GetWidth() * scale), Math.Int(logo.image.GetHeight() * scale));
+
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetX() + Math.Int((Window.GetWidth() - logo.image.GetWidth()) / 2));
+logo.sprite.SetY(Window.GetY() + Math.Int((Window.GetHeight() - logo.image.GetHeight()) / 2));

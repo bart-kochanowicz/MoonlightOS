@@ -1,0 +1,10 @@
+# Managed by Ansible (MoonlightOS), role boot. Read by update-grub after /etc/default/grub.
+{% if boot_grub_menu_hidden %}
+# Hidden menu: GRUB waits {{ boot_grub_timeout_sec }} s; Esc, F4 or a held Shift during the wait shows it.
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_TIMEOUT={{ boot_grub_timeout_sec }}
+{% endif %}
+{% if boot_splash_enabled %}
+# Plymouth logo and no console text on the normal entries; recovery entries do not use this variable.
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3"
+{% endif %}

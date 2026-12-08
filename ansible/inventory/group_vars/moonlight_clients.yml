@@ -26,6 +26,16 @@ kiosk_eglfs_output_mode: "3840x2160@60"
 # Per host, in host_vars: hardware_edid_override_file pins a modified TV EDID (for example 4K60 at
 # 540 MHz for a DP-to-HDMI link that cannot carry 594 MHz); see docs/first-test-m720q.md, step 4.
 
+# --- Boot screen (takes effect at the next boot) ------------------------------------------
+# GRUB menu hidden: press Esc (or F4, or hold Shift) during the boot_grub_timeout_sec wait after the
+# Lenovo logo to get the menu, its recovery entries and "e" to edit the kernel line.
+# The splash is the MoonlightOS logo from scripts/make-boot-logo.py; retain keeps it until Moonlight
+# draws. Rescue steps: docs/troubleshooting.md, "Boot screen".
+boot_grub_menu_hidden: true
+boot_grub_timeout_sec: 2
+boot_splash_enabled: true
+boot_splash_retain: true
+
 # --- Audio -------------------------------------------------------------------------
 # ALSA PCM of the DisplayPort/HDMI output that carries audio to the LG TV.
 # Find it on the hardware (docs/first-test-m720q.md, step 6). [HW]

@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: boot
+  author: MoonlightOS
+  description: Quiet boot with the MoonlightOS logo, a hidden GRUB menu one key away.
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []

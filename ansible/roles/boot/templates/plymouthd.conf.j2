@@ -1,0 +1,13 @@
+{% if boot_splash_enabled %}
+# Managed by Ansible (MoonlightOS), role boot. Copied into the initramfs by update-initramfs.
+# This is a conffile of the plymouth package; with boot_splash_enabled: false the role puts
+# Debian's own content back.
+[Daemon]
+Theme=moonlightos
+ShowDelay=0
+{% else %}
+# Administrator customizations go in this file
+#[Daemon]
+#Theme=ceratopsian
+#ShowDelay=0
+{% endif %}
