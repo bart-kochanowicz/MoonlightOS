@@ -257,7 +257,7 @@ Check the log:
 (client) grep -A16 "Global video stats" ~/moonlight-run1-egl.log
 ```
 
-Pass: `Using VAAPI accelerated renderer on KMSDRM`, `Renderer 'EGL' with 'VAAPI' backend chosen`,
+Pass: `Using VAAPI accelerated renderer on KMSDRM`, `Renderer 'EGL/GLES' with 'VAAPI' backend chosen`,
 codec HEVC at 3840x2160, and a "Global video stats" block per stream.
 
 ## 10. Same stream, direct DRM plane renderer  [HW]
@@ -299,7 +299,7 @@ Only needed if step 9 or 10 shows a problem with the image, decoding or the cont
 ```
 
 Repeat step 11 with the same content and compare. Expected log: `Detected Wayland` and
-`Renderer 'EGL' with 'VAAPI' backend chosen`. Check with `modetest` that cage drives 3840x2160@60.
+`Renderer 'EGL/GLES' with 'VAAPI' backend chosen`. Check with `modetest` that cage drives 3840x2160@60.
 
 ## 13. Collect and decide
 

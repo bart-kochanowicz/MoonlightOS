@@ -2,32 +2,39 @@
 
 A dedicated game-streaming client for the TV: Debian 13 minimal on a Lenovo ThinkCentre M720q Tiny,
 booting straight into [Moonlight Qt](https://github.com/moonlight-stream/moonlight-qt) full screen,
-operated with an Xbox controller, streaming 4K 60 FPS HEVC from a Sunshine host.
+operated with an Xbox-compatible controller, streaming 4K 60 FPS HEVC from a Sunshine host.
 
 No Steam, no Gamescope, no desktop environment. The default session draws directly with DRM/KMS;
 a cage (Wayland kiosk) session is kept as a fallback.
 
-> Status: **phase 0 done** (repository, plan, Ansible base, local validation).
-> Nothing has run on the M720q yet. Everything marked **[HW]** in the docs still needs the hardware test.
+> Status (2026-12-08): the client runs on the M720q and the LG TV. The playbook provisions it, the
+> kiosk streams 4K60 HEVC with VA-API, the boot takes 21 s from the power button to the Moonlight
+> menu with only the MoonlightOS logo on screen, and the controller puts the client to sleep and
+> wakes it. Not every acceptance criterion has a recorded result yet (for example the 10-minute
+> AC-STREAM-* runs, network loss, an offline boot, pairing over SSH): see the [HW] register in
+> [`docs/implementation-plan.md`](docs/implementation-plan.md) and `openspec list`.
 
 ## Hardware
 
 | Role | Hardware |
 | --- | --- |
 | Client | Lenovo M720q Tiny, Core i3-8100T, Intel UHD 630, 8 GB RAM, 256 GB SSD |
-| Display | LG TV through an active DisplayPort → HDMI 2.0 adapter (4K 60 Hz) |
+| Display | LG TV through an active DisplayPort 1.2 → HDMI 2.0 adapter (UGREEN DP139), 4K 60 Hz at the standard 594 MHz timing |
 | Host | Ryzen 7 7800X3D, Radeon RX 7900 XTX, Sunshine |
 | Network | Wired, UniFi; client and host may be on different VLANs |
-| Controller | Xbox controller, 2.4 GHz USB receiver (model to be confirmed) |
+| Controller | GameSir Nova Lite with its 2.4 GHz USB receiver in XInput mode (`3537:1040` while on), in-kernel driver |
 
 ## MVP in one paragraph
 
-Power on → `moonlight-kiosk.service` starts Moonlight Qt 6.2.0 on tty1 as the unprivileged user
-`moonlight` → menu on the TV at 3840×2160@60 → pick host and game with the controller → HEVC stream,
+Power on → hidden GRUB menu (Esc shows it) → the MoonlightOS logo (Plymouth) →
+`moonlight-kiosk.service` starts Moonlight Qt 6.2.0 on tty1 as the unprivileged user `moonlight`,
+which takes over the screen from the logo → menu on the TV at 3840×2160@60, about 21 s after the
+power button → pick host and game with the controller → HEVC stream,
 hardware decoded with VA-API (iHD), audio over HDMI → Start+Select+LB+RB ends the stream and returns to
 the menu. If Moonlight crashes or exits, systemd restarts it; if it keeps failing, tty1 gets a login
 prompt and SSH stays available for repair. Stream starts at 90 Mb/s and goes up to 150 Mb/s only after
-the acceptance runs pass.
+the acceptance runs pass. Switching the controller off puts the client to sleep after 15 minutes
+(or right away after a Home hold), switching it on wakes it.
 
 ## Repository layout
 
@@ -50,23 +57,27 @@ scripts/
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
   make-power-sound.py         regenerates the power sound (original 4 kHz beep, standard-library Python)
   make-boot-logo.py           regenerates the boot logo (original crescent and wordmark, standard-library Python)
+  make-tv-edid.py             makes a pinned TV EDID with a lower 4K60 pixel clock, for weak DP-to-HDMI links
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
   site.yml                    base → hardware → boot → moonlight → kiosk → power
   inventory/hosts.example.yml example inventory (documentation addresses only)
-  inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum)
+  inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum,
+                              boot screen, power)
   roles/base/                 Debian 13 check, SSH drop-in, persistent journal, quiet console
   roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
                               optional pinned TV EDID (scripts/make-tv-edid.py)
-  roles/boot/                 hidden GRUB menu (Esc shows it), quiet kernel line, Plymouth with the
-                              MoonlightOS logo kept until the Moonlight menu
+  roles/boot/                 hidden GRUB menu in text mode (Esc shows it), no GRUB text or cursor,
+                              quiet kernel line, Plymouth with the MoonlightOS logo handed over to
+                              Moonlight without a black screen
   roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
-                              moonlightos-maintenance / -pair / -diag helpers
+                              moonlightos-maintenance / -pair / -diag helpers, login prompt in
+                              maintenance mode
   roles/power/                wake with the controller (USB root hub wakeup), suspend after the
                               controller has been off for a while or right away after a Home hold,
                               power sound on the internal speaker
-  tests/                      offline template rendering test
+  tests/                      offline test: renders the templates and checks them (kiosk, boot, power)
 ```
 
 ## Moonlight Qt: version and source
@@ -123,7 +134,7 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Kiosk starts, stops and restarts | `journalctl -b -u moonlight-kiosk` |
 | Stream statistics of the last session | `journalctl -b -t moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
 | Put the client to sleep | Hold Home on the controller until it switches off; the client suspends right away. Or switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`) |
-| Wake the client | Switch the controller on (or press a key on the keyboard) |
+| Wake the client | Switch the controller on, or press the power button |
 | Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep`; Home holds: `journalctl -b -t moonlightos-pad-guide` |
 | Play the power sound by hand | `sudo systemctl start moonlightos-wake-sound.service` |
 | Turn the power sound off or change it | `power_sound_on_boot` / `_on_wake` / `_on_sleep` / `_on_poweroff`, `power_sound_mixer` (volume); regenerate the file with `scripts/make-power-sound.py`; re-run the playbook |
@@ -140,8 +151,9 @@ scripts/validate.sh
 
 Runs `bash -n` and shellcheck on every shell script in the repository, yamllint, the agent setup check (`AGENTS.md`, skill links), the address
 check (no real IPv4 addresses outside the documentation ranges), `openspec validate`,
-`ansible-inventory`, `ansible-playbook --syntax-check`, an offline render of all templates for the kms,
-kms+DRM and cage variants, and ansible-lint. Tools that are not installed are skipped with a message;
+`ansible-inventory`, `ansible-playbook --syntax-check`, an offline render and check of all templates
+(kms, kms+DRM and cage sessions, power settings, the GRUB drop-in sourced like `update-grub` does,
+the boot settings the role must refuse), and ansible-lint. Tools that are not installed are skipped with a message;
 CI runs the same script with all of them installed, at the versions pinned in `requirements-dev.txt`,
 `ansible/requirements.yml` and `.github/workflows/validate.yml`.
 
@@ -154,6 +166,5 @@ gates and the skills are described in [`docs/ai-workflow.md`](docs/ai-workflow.m
 
 ## Out of scope for the MVP
 
-Suspend/wake with the controller, Wake-on-LAN (client and host), LG power and input switching through
-Home Assistant are planned as phase 3. A custom ISO, HDR, MQTT and LG remote control are separate
-extensions. See [`docs/implementation-plan.md`](docs/implementation-plan.md).
+Wake-on-LAN (client and host) and LG power and input switching through Home Assistant are the rest
+of phase 3. A custom ISO, HDR, MQTT and LG remote control are separate extensions. See [`docs/implementation-plan.md`](docs/implementation-plan.md).
