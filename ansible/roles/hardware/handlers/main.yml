@@ -9,6 +9,7 @@
 
 # Until the next boot: hand the same EDID to the running driver (debugfs), on the configured
 # connector only (an earlier connector is reset), re-probe and let the kiosk set its mode again.
+# edid_override takes exactly "reset" (5 bytes); "echo reset" adds a newline and fails with EIO.
 - name: Apply the pinned EDID now
   ansible.builtin.shell: |
     set -eu
@@ -17,7 +18,7 @@
         if [ "$(basename "$(dirname "$override")")" = "{{ hardware_edid_override_connector }}" ]; then
             cat /usr/lib/firmware/edid/moonlightos-tv.bin > "$override"
         else
-            echo reset > "$override"
+            printf reset > "$override"
         fi
     done
     for status in /sys/class/drm/card*-*/status; do
@@ -31,7 +32,8 @@
   ansible.builtin.shell: |
     set -eu
     for override in /sys/kernel/debug/dri/*/*/edid_override; do
-        [ -e "$override" ] && echo reset > "$override"
+        [ -e "$override" ] || continue
+        printf reset > "$override"
     done
     for status in /sys/class/drm/card*-*/status; do
         echo detect > "$status"
