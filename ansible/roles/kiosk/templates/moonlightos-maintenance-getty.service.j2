@@ -1,0 +1,16 @@
+# Managed by Ansible (MoonlightOS).
+# In maintenance mode the kiosk is skipped at boot (ConditionPathExists=), but its
+# Conflicts=getty@{{ kiosk_tty }}.service has already dropped getty from the boot transaction, so
+# {{ kiosk_tty }} would have no login prompt. This starts it once the kiosk job is done.
+[Unit]
+Description=MoonlightOS: login prompt on {{ kiosk_tty }} when booting in maintenance mode
+ConditionPathExists=/etc/moonlightos/maintenance
+After={{ kiosk_service_name }} moonlightos-cursor.service
+
+[Service]
+Type=oneshot
+# --no-block: getty is ordered after plymouth-quit-wait.service; do not hold the boot for it.
+ExecStart=/usr/bin/systemctl start --no-block getty@{{ kiosk_tty }}.service
+
+[Install]
+WantedBy=multi-user.target

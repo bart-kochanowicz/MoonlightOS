@@ -9,6 +9,7 @@ GRUB_TIMEOUT={{ boot_grub_timeout_sec }}
 GRUB_TERMINAL=console
 {% endif %}
 {% if boot_splash_enabled %}
-# Plymouth logo and no console text on the normal entries; recovery entries do not use this variable.
-GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3"
+# Plymouth logo, no console text and no blinking cursor on the normal entries (moonlightos-cursor
+# gives the cursor back after the boot); recovery entries do not use this variable.
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3 vt.global_cursor_default=0"
 {% endif %}

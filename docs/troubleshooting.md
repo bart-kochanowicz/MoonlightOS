@@ -243,18 +243,27 @@ menu is Debian's plain text menu.
 
 Expected picture on a cold boot: Lenovo logo → black (the TV syncs) → at most a flash of "GRUB
 loading" / "Welcome to GRUB!" (printed before GRUB reads its configuration) → black (sync to 4K when
-i915 starts) → MoonlightOS logo → Moonlight menu.
+i915 starts) → MoonlightOS logo → Moonlight menu, with no blinking cursor.
+
+How the logo reaches Moonlight: the kiosk runs `plymouth deactivate` first (Plymouth drops DRM
+master, its picture stays), Moonlight replaces the picture without a mode set, and
+`plymouth-quit.service` quits Plymouth only once no plane shows Plymouth's buffer (`plymouth-handoff-wait`,
+at most 10 s). Quitting Plymouth while its picture is on screen disables the plane: that is a black
+screen. The cursor is off during boot (`vt.global_cursor_default=0`); `moonlightos-cursor.service`
+turns the default back on afterwards, so login prompts on tty1 have one.
 
 ```sh
-cat /proc/cmdline                          # normal boot: ... quiet splash loglevel=3
+cat /proc/cmdline                          # normal boot: ... quiet splash loglevel=3 vt.global_cursor_default=0
 cat /etc/default/grub.d/moonlightos-boot.cfg   # GRUB_TERMINAL=console with boot_grub_quiet
 grep -n '^quiet_boot' /etc/grub.d/10_linux     # "1" with boot_grub_quiet, Debian ships "0"
 ls -l /etc/grub.d/06_moonlightos_clear         # prints "clear" into grub.cfg
 grep -n '^TTYReset' /etc/systemd/system/moonlight-kiosk.service   # no (kiosk_tty_reset: false)
 plymouth-set-default-theme                 # moonlightos
 lsinitramfs /boot/initrd.img-$(uname -r) | grep -E "themes/moonlightos|i915.ko"
-systemctl cat plymouth-quit.service        # drop-in moonlightos-retain.conf: quit --retain-splash
-journalctl -b -u plymouth-quit.service -u plymouth-start.service
+systemctl cat plymouth-quit.service        # drop-in moonlightos-retain.conf: after the kiosk, hand-off wait
+journalctl -b -o short-monotonic -u plymouth-quit.service -u moonlight-kiosk.service -u moonlightos-cursor.service
+sudo grep -A3 'plane\[' /sys/kernel/debug/dri/0/state | grep 'allocated by'   # who owns the picture
+cat /sys/module/vt/parameters/global_cursor_default                         # 1 after the boot
 ```
 
 Rescue at the machine, from the GRUB menu:
@@ -272,17 +281,23 @@ Rescue at the machine, from the GRUB menu:
       reboot (through SSH).
 - [ ] Text instead of the logo: `splash` missing from `/proc/cmdline`, the theme not in the initramfs
       (`update-initramfs -u`), or i915 not loaded from the initramfs (`lsinitramfs`, above).
+- [ ] No login prompt on tty1 after booting in maintenance mode: `systemctl status
+      moonlightos-maintenance-getty.service` (it starts `getty@tty1` after the kiosk was skipped;
+      the kiosk's `Conflicts=` keeps getty out of the boot otherwise).
 - [ ] The logo stays on the TV and the login prompt on tty1 (maintenance mode, crash loop) is not
-      shown: set `boot_splash_retain: false` and run the playbook; Plymouth then clears the screen
-      when it quits. Over SSH everything keeps working either way.
+      shown: set `boot_splash_retain: false` and run the playbook; Plymouth then quits before the
+      kiosk starts (with a black gap). Over SSH everything keeps working either way.
+- [ ] A login prompt without a cursor: `global_cursor_default` is still 0, so
+      `moonlightos-cursor.service` did not run (`systemctl status moonlightos-cursor`).
 - [ ] "Loading Linux ..." is back on a normal boot: a `grub-common` update replaced
       `/etc/grub.d/10_linux` (a conffile; dpkg may have asked). Run the playbook again; it sets
       `quiet_boot="1"` on the new file. If Debian changed that line, the task matches nothing and the
       messages stay; that is cosmetic.
-- [ ] A black screen between the logo and the Moonlight menu: check that the kiosk unit has
-      `TTYReset=no`. If it does, compare the mode Plymouth used (boot once with `plymouth.debug`
-      added through `e`, then `/var/log/plymouth-debug.log`) with the one Moonlight runs
-      (`sudo cat /sys/kernel/debug/dri/0/i915_display_info`).
+- [ ] A black screen between the logo and the Moonlight menu: `journalctl -b -u plymouth-quit`
+      shows whether the hand-off wait gave up after 10 s; check the kiosk unit has
+      `TTYReset=no` and `ExecStartPre=… plymouth deactivate`. Run-time KMS logs:
+      `echo 0x14 | sudo tee /sys/module/drm/parameters/debug`, then look for "Disabling
+      [PLANE" in `journalctl -k`; set it back to 0 afterwards.
 - [ ] `update-initramfs` fails in the plymouth hook (`fonts.conf`, `fc-cache`): the `fontconfig`
       package is missing; the role installs it.
 - [ ] Back to Debian's boot: `boot_grub_menu_hidden: false`, `boot_grub_quiet: false` and
