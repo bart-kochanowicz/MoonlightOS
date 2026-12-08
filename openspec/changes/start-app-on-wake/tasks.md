@@ -18,6 +18,8 @@
   Verify `py_compile`, and a local test (`ansible/tests/test-kiosk-start-app.py`, `unittest`) against a TCP listener on 127.0.0.1 and a UDP listener with the guards stubbed: the host answers at once, the host answers after a few seconds (packets seen meanwhile), the host never answers (exits after the wait, no marker), a stream appears during the wait (no marker), and a MAC with `:` and with `-`. Call the test from `scripts/validate.sh`
 - [x] 2.2 Add the template `moonlightos-start-app.service`: `Type=exec`, `After=moonlight-kiosk.service`, `[Install]` for `multi-user.target` and/or the four sleep targets per switch, `RuntimeMaxSec` = wait + 60, `SyslogIdentifier=moonlightos-start-app`. Install and enable it when the host and app are set, and disable and remove it otherwise, with a `reenable` handler when `[Install]` changes. Verify with the render test: each switch combination, none, and `After=` the sleep targets for wake
 
+- [x] 2.3 After the first guard check, restart the kiosk to the menu when its Moonlight is a `moonlight-qt stream` process with no stream running (the error dialog after a lost connection), then wait for the host as before. Verify with the local test: stale dialog and host never answers (one restart, menu), stale dialog and host answers (two restarts, marker), the menu process and a running start app stream left alone
+
 ## 3. Docs [LOCAL]
 
 - [x] 3.1 Add AC-KIOSK-START-APP and AC-KIOSK-START-APP-WAKE to `docs/implementation-plan.md` (phase 3), with HW register entries for "`moonlight-qt stream` draws and streams under EGLFS on this client" and "time from host wake to TCP 47989 answering". Add the settings to the README operating table, with the `host_vars` example using placeholders (`192.0.2.10`, `02:00:00:00:00:00`). Add a "The start app does not start" section to `docs/troubleshooting.md` (`journalctl -t moonlightos-start-app`, `moonlight-qt list <host>` for app names, ARP offload on the host). Verify with markdownlint and the address check
@@ -39,6 +41,7 @@
 - [ ] 5.5 With the host off, wake the client; verify the menu stays after the wait and the journal says so. During a wait, start a stream by hand from the menu; verify it is not cut off
 - [ ] 5.6 Turn on maintenance mode and resume; verify no start. Run `moonlightos-pair`; verify pairing works and no start happens meanwhile
 - [ ] 5.7 Set a wrong app name; verify Moonlight's error, then the menu, and no loop
+- [ ] 5.8 Put the host to sleep during the start app's stream, then put the client to sleep. Wake the client; verify the menu replaces the "Connection terminated" dialog within a few seconds of the wake, before the host answers
 
 ## Workflow follow-up
 

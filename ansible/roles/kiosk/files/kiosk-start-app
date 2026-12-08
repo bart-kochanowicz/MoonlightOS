@@ -9,6 +9,10 @@ magic packet for --mac to the host's address every 5 s (UDP 9 and 47998). Once t
 leaves the marker /run/moonlightos/kiosk/start-app and restarts the kiosk: kiosk-session finds the
 marker, deletes it, streams the start app once, then shows the Moonlight menu.
 
+If the kiosk still shows the end of an earlier start app stream (Moonlight's "stream" command
+waits on its error dialog after a lost connection, for example when the host went to sleep), the
+kiosk is first restarted to the menu, so the menu is back at once even if the host never answers.
+
 Nothing happens while the kiosk is not running (maintenance mode, moonlightos-pair) or a stream is
 on; this is checked at the start and again right before the marker is made, so a stream started by
 hand during the wait is never cut off. Time is measured on the monotonic clock, which stops during
@@ -47,18 +51,37 @@ def run(argv, timeout=5):
 
 
 # --- Guards ---------------------------------------------------------------------------------------
-def stream_running(args):
-    """Same test as pad-sleep: the kiosk user's Moonlight last logged a stream start, not its end."""
+def moonlight_pid(args):
+    """PID of the kiosk user's Moonlight, or None."""
     found = run([args.pgrep, "-u", args.kiosk_user, "-x", "moonlight-qt"])
     pids = found.stdout.split()
-    if found.returncode != 0 or not pids:
+    return pids[0] if found.returncode == 0 and pids else None
+
+
+def stream_running(args):
+    """Same test as pad-sleep: the kiosk user's Moonlight last logged a stream start, not its end."""
+    pid = moonlight_pid(args)
+    if pid is None:
         return False
-    journal = run([args.journalctl, "-b", f"_PID={pids[0]}", "-o", "cat", "--no-pager"], timeout=10)
+    journal = run([args.journalctl, "-b", f"_PID={pid}", "-o", "cat", "--no-pager"], timeout=10)
     last = ""
     for line in journal.stdout.splitlines():
         if "Starting video stream" in line or "Global video stats" in line:
             last = line
     return "Starting video stream" in last
+
+
+def stale_start_app(args):
+    """True if the kiosk's Moonlight is a "stream" command (the start app) with no stream on."""
+    pid = moonlight_pid(args)
+    if pid is None:
+        return False
+    try:
+        with open(os.path.join(args.proc, pid, "cmdline"), "rb") as cmdline:
+            argv = cmdline.read().split(b"\0")
+    except OSError:
+        return False
+    return len(argv) > 1 and argv[1] == b"stream" and not stream_running(args)
 
 
 def blocked(args):
@@ -152,6 +175,10 @@ def main(argv):
         # the kiosk cannot delete.
         log(f"Not starting the start app: {os.path.dirname(args.marker)} is missing.")
         return 0
+    if stale_start_app(args):
+        result = run([args.systemctl, "try-restart", args.kiosk_unit], timeout=30)
+        log("The kiosk still showed the end of the last start app stream; restarted it to the menu"
+            + ("." if result.returncode == 0 else f" (failed: {result.stderr.strip()})."))
     log(f"Waiting up to {args.wait_sec:g} s for {args.host}"
         + (f", waking it ({args.mac})." if args.mac else " (no host MAC set)."))
     if wait_for_host(args) is None:
@@ -191,6 +218,7 @@ def parse_args(argv):
     testing.add_argument("--systemctl", default="systemctl", help=argparse.SUPPRESS)
     testing.add_argument("--pgrep", default="pgrep", help=argparse.SUPPRESS)
     testing.add_argument("--journalctl", default="journalctl", help=argparse.SUPPRESS)
+    testing.add_argument("--proc", default="/proc", help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
 

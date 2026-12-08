@@ -184,6 +184,9 @@ sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
 - [ ] Moonlight shows an error, then the menu: the app name does not match the `list` output
       exactly, or `kiosk_start_host` is not how Moonlight knows the host (pair it under that address
       with `moonlightos-pair`).
+- [ ] "Connection terminated" after the host went to sleep during the start app: Moonlight's
+      `stream` waits for its dialog. Close it for the menu; after the next wake the kiosk goes to the
+      menu by itself (`restarted it to the menu` in the log).
 - [ ] Moonlight asks whether to quit another app: something else runs on the host. Quit it or
       cancel; either way the menu follows.
 

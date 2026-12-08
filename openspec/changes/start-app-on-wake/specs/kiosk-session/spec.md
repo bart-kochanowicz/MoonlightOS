@@ -59,6 +59,10 @@ until the next boot or resume. A kiosk restart after a crash SHALL show the menu
 - **WHEN** the configured app does not exist on the host
 - **THEN** Moonlight shows its error, and once it is closed, the menu appears and stays
 
+#### Scenario: Connection lost during the start app
+- **WHEN** the host goes to sleep or the network drops during the start app's stream, and Moonlight shows "Connection terminated"
+- **THEN** the menu appears once the dialog is closed, or at the latest right after the next resume, before the client waits for the host
+
 ### Requirement: Start app settings
 The start host (address or DNS name, set per host), the app name, the optional host MAC, the wait
 time, and switches for boot and resume SHALL be settings of the `kiosk` role. Invalid values SHALL

@@ -45,8 +45,13 @@ esac
 exit 1""")
         self.stub("pgrep", f"""[ -e '{self.path("stream")}' ] || exit 1
 echo 4242""")
-        self.stub("journalctl", """echo 'Global video stats'
-echo 'Starting video stream'""")
+        # Running stream: the start comes last. With the "ended" flag the stats come last.
+        self.stub("journalctl", f"""if [ -e '{self.path("ended")}' ]; then
+    echo 'Starting video stream'; echo 'Global video stats'
+else
+    echo 'Global video stats'; echo 'Starting video stream'
+fi""")
+        self.proc = self.path("proc")
         self.port = free_port()
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.bind(("127.0.0.1", 0))
@@ -85,7 +90,7 @@ echo 'Starting video stream'""")
                 "--marker", self.marker, "--maintenance-file", self.path("maintenance"),
                 "--port", str(self.port), "--wol-ports", str(self.udp.getsockname()[1]),
                 "--systemctl", self.path("systemctl"), "--pgrep", self.path("pgrep"),
-                "--journalctl", self.path("journalctl")]
+                "--journalctl", self.path("journalctl"), "--proc", self.proc]
         if mac:
             argv += ["--mac", mac]
         started = time.monotonic()
@@ -197,6 +202,52 @@ echo 'Starting video stream'""")
         result = self.run_helper()
         self.assertFalse(os.path.exists(self.marker))
         self.assertFalse(self.restarted())
+
+    def moonlight_process(self, *argv):
+        """The kiosk's Moonlight (pid 4242 from the pgrep stub) with this command line."""
+        os.makedirs(os.path.join(self.proc, "4242"), exist_ok=True)
+        with open(os.path.join(self.proc, "4242", "cmdline"), "wb") as out:
+            out.write(b"\0".join(a.encode() for a in ("/usr/bin/moonlight-qt",) + argv) + b"\0")
+        self.flag("stream")  # pgrep now finds it
+
+    def restarts(self):
+        if not os.path.exists(self.calls):
+            return 0
+        with open(self.calls, encoding="ascii") as calls:
+            return calls.read().count("try-restart moonlight-kiosk.service")
+
+    def test_stale_start_app_dialog_goes_to_the_menu_first(self):
+        # The last start app stream ended (connection lost) and Moonlight waits on its dialog.
+        self.moonlight_process("stream", "192.0.2.10", "Steam Big Picture")
+        self.flag("ended")
+        result = self.run_helper(wait="2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.restarts(), 1)  # to the menu, then the host never answered
+        self.assertFalse(os.path.exists(self.marker))
+        self.assertIn("restarted it to the menu", result.stderr)
+        self.assertIn("the menu stays", result.stderr)
+
+    def test_stale_start_app_then_host_answers(self):
+        self.moonlight_process("stream", "192.0.2.10", "Steam Big Picture")
+        self.flag("ended")
+        self.host_up(delay=1.5)
+        result = self.run_helper()
+        self.assertEqual(self.restarts(), 2)  # menu first, then the start app
+        self.assertTrue(os.path.exists(self.marker))
+
+    def test_menu_is_left_alone(self):
+        self.moonlight_process()  # the menu: no arguments
+        self.flag("ended")
+        result = self.run_helper(wait="2")
+        self.assertEqual(self.restarts(), 0)
+        self.assertNotIn("restarted it to the menu", result.stderr)
+
+    def test_live_start_app_stream_is_left_alone(self):
+        self.moonlight_process("stream", "192.0.2.10", "Steam Big Picture")
+        self.host_up()
+        result = self.run_helper()
+        self.assertEqual(self.restarts(), 0)
+        self.assertIn("a stream is running", result.stderr)
 
     def test_marker_directory_missing(self):
         self.host_up()

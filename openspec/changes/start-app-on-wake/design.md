@@ -97,6 +97,15 @@ compositor. `systemd-tmpfiles` creates `/run/moonlightos/kiosk` at boot, owned b
 Making the stream permanent (start it again whenever it ends) was rejected: the user would never
 reach the menu to pick another app, pair or change settings.
 
+**A stale start app goes to the menu at the next wake.** When the start app's stream ends with
+an error, for example "Connection terminated" because the host went to sleep, `moonlight-qt stream`
+waits for its error dialog to be closed, and `kiosk-session` reaches the menu only then. Seen on the
+hardware on 2026-12-08: the dialog stayed through the client's sleep and was on screen after the
+next wake until the host answered. So, after its first guard check, the helper looks at the
+kiosk's Moonlight process: if its command line is `stream` and no stream is running, it restarts
+the kiosk to the menu at once, then waits for the host as usual. That costs one more screen blank,
+only after a start app that ended in an error.
+
 **The guards are checked twice.** The helper returns without doing anything if the kiosk is not
 active, maintenance mode is on, or a stream is running (the same journal check as `pad-sleep`). It
 checks all three at the start and again right before it creates the marker. That way, a stream the
