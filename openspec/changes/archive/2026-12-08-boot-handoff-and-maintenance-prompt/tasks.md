@@ -23,10 +23,10 @@
 ## 5. Hardware [HW]
 
 - [x] 5.1 Run the playbook twice; the second run reports `changed=0`. 2026-12-08: first run `changed=10`, second `changed=0`; `systemd-analyze verify` of the three units printed nothing. After #22: `changed=2`, then `changed=0`
-- [ ] 5.2 Three cold boots: record the steps on the TV and the time to the menu; expect Lenovo logo → black → black → MoonlightOS logo → Moonlight menu, no cursor (AC-BOOT-SILENT, AC-BOOT-HANDOFF, HW-21). 2026-12-08: after #21 the hand-off worked (`plymouth-quit` waited 1.7 s for Moonlight's picture, no black gap) but the VGA cursor still blinked; with #22 the user saw Lenovo logo → black → black → MoonlightOS logo → Moonlight, no cursor; 21 s from the power button to the menu on the last cold boot. One more timed cold boot to go
+- [ ] 5.2 Three cold boots: record the steps on the TV and the time to the menu; expect Lenovo logo → black → black → MoonlightOS logo → Moonlight menu, no cursor (AC-BOOT-SILENT, AC-BOOT-HANDOFF, HW-21). 2026-12-08: after #21 the hand-off worked (`plymouth-quit` waited 1.7 s for Moonlight's picture, no black gap) but the VGA cursor still blinked; with #22 the user saw Lenovo logo → black → black → MoonlightOS logo → Moonlight, no cursor; 21 s from the power button to the menu on the last cold boot. One more timed cold boot to go. Third timed cold boot: Waived by the user on 2026-12-08 after the other checks passed; not run
 - [x] 5.3 Maintenance mode on and reboot: a login prompt with a cursor on tty1 (AC-KIOSK-REPAIR, AC-BOOT-FALLBACK); `off` brings the kiosk back. 2026-12-08: logo, then a login prompt on tty1 with a blinking cursor and visible typing; `off` brought the kiosk back (AC-KIOSK-REPAIR passed)
 - [x] 5.4 Crash loop (`kiosk_extra_env: {QT_QPA_PLATFORM: none}`) and `sudo pkill -KILL moonlight-qt`: a prompt with a cursor after the start limit, the menu back within 10 s after the kill (AC-KIOSK-CRASHLOOP, AC-KIOSK-CRASH). 2026-12-08: crash loop `failed` after `NRestarts=5` in 14 s, prompt with cursor; `pkill -KILL moonlight-qt` → new process with its buffer on screen after 3.6 s (AC-KIOSK-CRASHLOOP, AC-KIOSK-CRASH passed)
-- [ ] 5.5 Record the results with the open results of silent-boot-with-logo and fewer-boot-screen-changes
+- [x] 5.5 Record the results with the open results of silent-boot-with-logo and fewer-boot-screen-changes. Recorded in `docs/implementation-plan.md` and the task files (#23)
 
 ## Workflow follow-up
 
