@@ -58,6 +58,19 @@ for script in "${python_scripts[@]}"; do
 done
 rm -rf "$pycache_dir"
 
+# Helper tests against local listeners on 127.0.0.1 (unittest, standard library only).
+step "helper tests (ansible/tests/test-*.py)"
+for test_script in ansible/tests/test-*.py; do
+    [[ -f $test_script ]] || continue
+    echo "$test_script"
+    if test_output="$(PYTHONDONTWRITEBYTECODE=1 python3 "$test_script" 2>&1)"; then
+        printf '%s\n' "$test_output" | tail -n 3
+    else
+        printf '%s\n' "$test_output"
+        fail "$test_script"
+    fi
+done
+
 step "shellcheck"
 if have shellcheck; then
     shellcheck -x "${shell_scripts[@]}" || fail shellcheck

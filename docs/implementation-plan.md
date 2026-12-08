@@ -265,6 +265,20 @@ Acceptance for the parts implemented so far (role `power`):
 
 The TV power and input items (4) and the Sunshine host wake (3) get their criteria once measured.
 
+### Start app: straight into the game library
+
+After boot and after every resume, once the host answers on TCP 47989, the kiosk streams one app
+(`kiosk_start_app`, Steam Big Picture) instead of waiting in the menu, and shows the menu when the
+stream ends. Until the host answers the menu stays; meanwhile the client sends Wake-on-LAN packets
+to the host's address if `kiosk_start_host_mac` is set. Moonlight's own `stream` command waits only
+30 s for a host and then shows an error dialog, so the client waits for the host itself first
+(OpenSpec change `start-app-on-wake`).
+
+| ID | Criterion |
+| --- | --- |
+| AC-KIOSK-START-APP | With `kiosk_start_host` set and the host awake and paired: cold boot → logo, menu, then Big Picture streams with sound and controller within 60 s of power-on; quitting the stream (Start+Select+LB+RB, or Big Picture closed on the host) shows the menu, and the app does not start again until the next boot or resume. |
+| AC-KIOSK-START-APP-WAKE | Client and host asleep for at least 30 minutes, `kiosk_start_host_mac` set; pad switched on → menu, the host wakes from the client's packets, and Big Picture streams once it answers (record pad on → menu → host answering → stream). A stream started by hand during the wait is not cut off; host off for longer than `kiosk_start_host_wait_sec` → the menu stays. |
+
 ## Separate extensions (not part of the MVP)
 
 | Extension | Notes |
@@ -305,3 +319,5 @@ the test.
 | HW-20 | Plymouth with the script theme draws the logo at 3840x2160 through the DP139 adapter, from the initramfs (i915 loaded there) | role `boot` | passed 2026-12-08: sharp, centred; i915 initialises 3.8 s after kernel start, Plymouth at 3.9 s |
 | HW-21 | With Plymouth deactivated before the kiosk and quit after Moonlight's picture is on screen, the logo goes straight to the Moonlight menu, and tty1 still shows a login prompt in maintenance mode and after a crash loop | `boot_splash_retain` | `quit --retain-splash` alone failed on 2026-12-08 (Plymouth 24.004.60 removes its buffer, the plane goes black); the deactivate hand-off passed by hand the same day and with the role (#21): `plymouth-quit` waits about 1.7 s for Moonlight's picture, no black screen; the maintenance and crash-loop prompts show with a cursor |
 | HW-22 | GRUB prints no visible text ("Welcome to GRUB!", "Loading Linux ...") on the TV in BIOS mode with the hidden menu | role `boot` | failed as first built ("Welcome to GRUB!", a second Lenovo logo from GRUB's graphics mode, "Loading Linux", a blinking VGA cursor); passed 2026-12-08 with `boot_grub_quiet` (text mode, `clear`, `quiet_boot="1"`, VGA cursor off) |
+| HW-25 | `moonlight-qt stream <host> <app>` draws and streams under EGLFS on this client, started by `kiosk-session` (the same path `pair` already takes) | `kiosk_start_*` (AC-KIOSK-START-APP) | open |
+| HW-26 | Time from the host's wake (magic packet) to Sunshine answering on TCP 47989, after a sleep of at least 30 minutes | `kiosk_start_host_wait_sec` (AC-KIOSK-START-APP-WAKE) | open |

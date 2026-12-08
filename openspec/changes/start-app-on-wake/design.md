@@ -34,8 +34,8 @@ The kiosk today:
   through. `moonlightos-pair` uses this to run `pair`.
 - The unit restarts on any exit (`Restart=always`). The kiosk keeps running across suspend, and the
   menu is back right after a resume.
-- `pad-sleep` already detects a running stream (`stream_running`: Moonlight with UDP sockets to the
-  Sunshine ports).
+- `pad-sleep` already detects a running stream (`stream_running`): the last of "Starting video
+  stream" and "Global video stats" that the kiosk user's `moonlight-qt` wrote to the journal.
 
 The network:
 
@@ -82,7 +82,8 @@ and runs `systemctl try-restart moonlight-kiosk.service`. Without a marker, or w
 `kiosk-session` behaves as today. When it is started without arguments and the marker exists, it
 does this:
 
-1. Deletes the marker.
+1. Deletes the marker. A marker older than 2 minutes, or one it cannot delete, is ignored, so a
+   leftover never starts the app later and a marker that stays can never cause a loop.
 2. Runs `moonlight-qt stream "$MOONLIGHTOS_START_HOST" "$MOONLIGHTOS_START_APP"` without `exec`.
 3. Whatever the result, `exec`s the menu.
 
@@ -97,18 +98,20 @@ Making the stream permanent (start it again whenever it ends) was rejected: the 
 reach the menu to pick another app, pair or change settings.
 
 **The guards are checked twice.** The helper returns without doing anything if the kiosk is not
-active, maintenance mode is on, or a stream is running (the same `ss` check as `pad-sleep`). It
+active, maintenance mode is on, or a stream is running (the same journal check as `pad-sleep`). It
 checks all three at the start and again right before it creates the marker. That way, a stream the
 user started by hand from the menu during the wait is never cut off.
 
-**One oneshot unit at boot and after resume.** `moonlightos-start-app.service` runs the helper.
-At boot it is `WantedBy=multi-user.target` and `After=moonlight-kiosk.service`. After resume it is
-wanted by the four sleep targets and ordered after them, like the wake sound. Each case is
-installed only when its switch is on. The helper first waits up to 15 s for a carrier and a
-default route, then up to `kiosk_start_host_wait_sec` (default 90) for the host. It measures time
-on the monotonic clock, which does not count a suspend. If the client sleeps again during the wait,
-the next resume merges into the running start job, and the wait goes on where it was.
-`TimeoutStartSec` is the wait time plus 30 s.
+**One unit at boot and after resume.** `moonlightos-start-app.service` runs the helper. At boot
+it is `WantedBy=multi-user.target` and `After=moonlight-kiosk.service`. After resume it is wanted
+by the four sleep targets and ordered after them, like the wake sound. Each case is installed only
+when its switch is on. The unit is `Type=exec`, not `oneshot`: a target orders itself after the
+units it wants, so a oneshot unit would hold `multi-user.target` for the whole wait. The helper
+waits up to `kiosk_start_host_wait_sec` (default 90) for the host, trying TCP every second; there
+is no separate link wait, because the host cannot answer before the link is up, and the packets go
+out again every 5 s. It measures time on the monotonic clock, which does not count a suspend. If the
+client sleeps again during the wait, the next resume finds the unit still active, and the wait goes
+on where it was. `RuntimeMaxSec` is the wait time plus 60 s.
 
 At boot, the screen shows the logo, then the menu, then the stream. The boot screen hand-off
 (`boot-screen`) and AC-KIOSK-BOOT stay as they are, because the menu still comes first.
@@ -126,7 +129,9 @@ At boot, the screen shows the logo, then the menu, then the stream. The boot scr
 The feature is on only when both the host and the app are set. Asserts: the host has no spaces or
 shell metacharacters, the app name is non-empty when the host is set, the MAC is six hex pairs, and
 the wait is at least 10. The host and the app go to `kiosk.env` as `MOONLIGHTOS_START_HOST` and
-`MOONLIGHTOS_START_APP`.
+`MOONLIGHTOS_START_APP`, the app in double quotes (systemd's `EnvironmentFile=` strips them), so
+the app name must not contain double quotes, backslashes, `$` or backticks. The kiosk asserts move
+to `tasks/validate.yml`, so that the render test checks them too.
 
 ## Risks / Trade-offs
 

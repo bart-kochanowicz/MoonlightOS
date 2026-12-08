@@ -162,6 +162,31 @@ ip route get <sunshine-address>
 - [ ] Host shows as paired on Sunshine but Moonlight says unpaired: the kiosk user has its own config;
       pair again as the kiosk user (`moonlightos-pair`).
 
+### The start app does not start
+
+```sh
+journalctl -b -t moonlightos-start-app             # waiting, host answers or not, why it was skipped
+journalctl -b -t moonlight-kiosk | grep "start app" # kiosk-session: streaming, stream ended
+grep MOONLIGHTOS_START /etc/moonlightos/kiosk.env
+systemctl status moonlightos-start-app
+# App names exactly as Moonlight sees them; offscreen, so the running kiosk keeps the display:
+sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
+```
+
+- [ ] No log lines: `kiosk_start_host` is empty or both `kiosk_start_on_boot` and
+      `kiosk_start_on_wake` are false, so the unit is not installed.
+- [ ] `did not answer ... the menu stays`: the host did not wake in `kiosk_start_host_wait_sec`.
+      With `(0 magic packet(s) sent)` the name did not resolve; with packets sent, check Wake on
+      Magic Packet on the host, and ARP offload for a host on another VLAN (a host that wakes after
+      a short sleep but not after 30 minutes has lost its ARP entry on the gateway). Without
+      `kiosk_start_host_mac` the client sends no packets at all.
+- [ ] `not starting the start app: a stream is running` or `maintenance mode is on`: on purpose.
+- [ ] Moonlight shows an error, then the menu: the app name does not match the `list` output
+      exactly, or `kiosk_start_host` is not how Moonlight knows the host (pair it under that address
+      with `moonlightos-pair`).
+- [ ] Moonlight asks whether to quit another app: something else runs on the host. Quit it or
+      cancel; either way the menu follows.
+
 ## 7. Stutter, dropped frames, latency
 
 - [ ] Compare "Frames dropped by your network connection" (network/Wi-Fi/switch) with "Frames dropped due

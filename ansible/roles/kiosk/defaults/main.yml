@@ -1,7 +1,8 @@
 ---
 # Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
 # kiosk_session, kiosk_prefer_drm_renderer, kiosk_eglfs_output_*,
-# kiosk_moonlight_bitrate_kbps.
+# kiosk_moonlight_bitrate_kbps, kiosk_start_app, kiosk_start_on_boot, kiosk_start_on_wake.
+# kiosk_start_host and kiosk_start_host_mac are set per host in host_vars.
 # Change them there (or in host_vars), not here, or the change has no effect.
 # --- Account -----------------------------------------------------------------------
 kiosk_user: moonlight
@@ -75,6 +76,28 @@ kiosk_moonlight_settings:
   framepacing: "false"
   quitAppAfter: "false" # disconnecting returns to the app grid
   mdns: "true"
+
+# --- Start app ----------------------------------------------------------------------------
+# Once per boot and after every resume, as soon as the host answers on TCP 47989, the kiosk streams
+# this app instead of waiting in the menu; when the stream ends the menu is back. Until the host
+# answers, the menu stays (kiosk-start-app, moonlightos-start-app.service).
+# Host: the address or DNS name Moonlight has the host under (host_vars). Empty: off.
+#   kiosk_start_host: "192.0.2.10"
+kiosk_start_host: ""
+# App name exactly as Sunshine lists it ("moonlight-qt list <host>").
+kiosk_start_app: ""
+# Host MAC (host_vars, optional): the client sends Wake-on-LAN packets to the host's address while
+# it waits. Empty: no packets; something else (Home Assistant, "Wake PC") has to wake the host.
+#   kiosk_start_host_mac: "02:00:00:00:00:00"
+kiosk_start_host_mac: ""
+kiosk_start_on_boot: true
+kiosk_start_on_wake: true
+# How long to wait for the host after boot or resume, in seconds (at least 10).
+kiosk_start_host_wait_sec: 90
+# Derived, do not override.
+kiosk_start_enabled: >-
+  {{ kiosk_start_host | length > 0 and kiosk_start_app | length > 0
+     and (kiosk_start_on_boot | bool or kiosk_start_on_wake | bool) }}
 
 # --- Diagnostics -------------------------------------------------------------------------
 # Sunshine address as seen from the client VLAN; only used by moonlightos-diag.

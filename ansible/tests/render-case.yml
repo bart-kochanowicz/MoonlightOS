@@ -19,6 +19,15 @@
     boot_splash_retain: "{{ render_case.boot_splash_retain | default(true) }}"
     boot_grub_quiet: "{{ render_case.boot_grub_quiet | default(true) }}"
     kiosk_tty_reset: "{{ render_case.kiosk_tty_reset | default(false) }}"
+    kiosk_start_host: "{{ render_case.kiosk_start_host | default('') }}"
+    kiosk_start_host_mac: "{{ render_case.kiosk_start_host_mac | default('') }}"
+    # The role default is empty; group_vars sets Sunshine's default name.
+    kiosk_start_app: "{{ render_case.kiosk_start_app | default('Steam Big Picture') }}"
+    kiosk_start_on_boot: "{{ render_case.kiosk_start_on_boot | default(true) }}"
+    kiosk_start_on_wake: "{{ render_case.kiosk_start_on_wake | default(true) }}"
+
+- name: Check kiosk settings with the role's asserts ({{ render_case.name }})
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/kiosk/tasks/validate.yml"
 
 - name: Check power settings with the role's asserts ({{ render_case.name }})
   ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/power/tasks/validate.yml"
@@ -38,6 +47,8 @@
     - { role: kiosk, src: moonlightos.conf.j2, dest: moonlightos.conf }
     - { role: kiosk, src: drm-device-wait.conf.j2, dest: drm-device-wait.conf }
     - { role: kiosk, src: moonlightos-maintenance-getty.service.j2, dest: moonlightos-maintenance-getty.service }
+    - { role: kiosk, src: moonlightos-start-app.service.j2, dest: moonlightos-start-app.service }
+    - { role: kiosk, src: moonlightos-kiosk.tmpfiles.j2, dest: moonlightos-kiosk.tmpfiles }
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
     - { role: hardware, src: moonlightos-edid.cfg.j2, dest: edid-grub.cfg }
     - { role: boot, src: moonlightos-boot.cfg.j2, dest: boot-grub.cfg }
@@ -102,6 +113,37 @@
       - "'drm.edid_firmware=DP-1:edid/moonlightos-tv.bin' in rendered_edid_grub"
       - "'$GRUB_CMDLINE_LINUX_DEFAULT ' in rendered_edid_grub"
       - "'SyslogIdentifier=moonlightos-pad-sleep' in rendered_pad_unit"
+    quiet: true
+
+- name: Check the rendered start app ({{ render_case.name }})
+  vars:
+    start_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-start-app.service').splitlines() }}"
+    tmpfiles: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-kiosk.tmpfiles').splitlines() }}"
+    env_lines: "{{ rendered_env.splitlines() }}"
+    sleep_targets: suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+    expect_on: "{{ render_case.kiosk_start_expect_on | default(false) }}"
+    exec_line: >-
+      {{ 'ExecStart=/usr/local/libexec/moonlightos/kiosk-start-app --host ' ~ kiosk_start_host
+         ~ ' --wait-sec 90 --kiosk-unit moonlight-kiosk.service --kiosk-user moonlight'
+         ~ ((' --mac ' ~ kiosk_start_host_mac) if kiosk_start_host_mac | length > 0 else '') }}
+  ansible.builtin.assert:
+    that:
+      # Off unless a host and an app are set and one switch is on; then kiosk.env carries them.
+      - (kiosk_start_enabled | bool) == expect_on
+      - ('MOONLIGHTOS_START_HOST=' ~ (kiosk_start_host if expect_on else '')) in env_lines
+      - ('MOONLIGHTOS_START_APP="' ~ (kiosk_start_app if expect_on else '') ~ '"') in env_lines
+      - "'d /run/moonlightos/kiosk 0755 moonlight moonlight -' in tmpfiles"
+      - not expect_on or exec_line in start_unit
+      - "'Type=exec' in start_unit"
+      - "'After=moonlight-kiosk.service' in start_unit"
+      - "'ConditionPathExists=!/etc/moonlightos/maintenance' in start_unit"
+      - "'SyslogIdentifier=moonlightos-start-app' in start_unit"
+      - "'RuntimeMaxSec=150' in start_unit"
+      - "'ReadWritePaths=-/run/moonlightos/kiosk' in start_unit"
+      # Boot and wake each by their own switch; wake ordered after the sleep targets.
+      - ('WantedBy=multi-user.target' in start_unit) == (kiosk_start_on_boot | bool)
+      - (('WantedBy=' ~ sleep_targets) in start_unit) == (kiosk_start_on_wake | bool)
+      - (('After=' ~ sleep_targets) in start_unit) == (kiosk_start_on_wake | bool)
     quiet: true
 
 - name: Check rendered power sound units ({{ render_case.name }})

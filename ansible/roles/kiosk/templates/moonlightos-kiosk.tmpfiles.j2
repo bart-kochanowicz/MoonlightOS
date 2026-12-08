@@ -1,0 +1,5 @@
+# Managed by Ansible (MoonlightOS).
+# /run/moonlightos/kiosk: the start app marker. kiosk-start-app (root) creates it, kiosk-session
+# (user {{ kiosk_user }}) deletes it, which needs the directory to belong to that user.
+d /run/moonlightos 0755 root root -
+d /run/moonlightos/kiosk 0755 {{ kiosk_user }} {{ kiosk_user }} -
