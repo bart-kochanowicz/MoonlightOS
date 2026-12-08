@@ -14,9 +14,9 @@ After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.se
 # (AC-KIOSK-BOOT-OFFLINE).
 After=sound.target getty@{{ kiosk_tty }}.service
 # Wait for the GPU node: without this the kiosk can start before i915 creates it and exit once with
-# "Could not open DRM device". The device unit exists because of 70-moonlightos-drm.rules. Wants=,
-# not Requires=: if the GPU never appears the kiosk still starts and fails, so OnFailure= below runs.
-{% set kiosk_drm_unit = kiosk_drm_device[1:] | replace('-', '\\x2d') | replace('/', '-') ~ '.device' %}
+# "Could not open DRM device". The device unit exists because of 70-moonlightos-drm.rules, and its
+# drop-in limits each wait to {{ kiosk_drm_wait_sec }} s. Wants=, not Requires=: if the GPU never appears the
+# kiosk still starts and fails, so the start limit and OnFailure= below still give a login prompt.
 Wants={{ kiosk_drm_unit }}
 After={{ kiosk_drm_unit }}
 Conflicts=getty@{{ kiosk_tty }}.service

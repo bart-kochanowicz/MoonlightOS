@@ -41,9 +41,23 @@ running system gets the unit without a reboot.
 ### `Wants=` and `After=`, not `Requires=` or `BindsTo=`
 
 With `Wants=` and `After=`, the kiosk start job waits for the device job. If the device never appears,
-the device job times out (systemd's default device timeout, 90 s), and then the kiosk is started
-anyway. It fails as it does today, and the existing `StartLimitBurst` and `OnFailure=getty@tty1`
-fallback still produce a login prompt.
+the device job times out, and then the kiosk is started anyway. It fails as it does today.
+
+### Bound each wait with a drop-in on the device unit
+
+Every automatic restart pulls the device job in again. With systemd's default device timeout of 90 s,
+five starts never fit in the 120 s `StartLimitIntervalSec`, so the unit would never reach its start
+limit or `OnFailure=getty@tty1`. Found in review of the first version.
+
+- **The drop-in:** `/etc/systemd/system/<device unit>.d/moonlightos-kiosk-wait.conf` sets
+  `JobRunningTimeoutSec=` to `kiosk_drm_wait_sec` (15 s). The card normally appears about 4.5 s after
+  power-on.
+- **Checked on the client** (systemd 257): a unit ordered after a missing device with a 5 s
+  `JobRunningTimeoutSec=` drop-in started after 5 s instead of 90 s.
+- **The guard:** the role asserts `burst x (wait + RestartSec) < interval`, here 5 x 17 = 85 < 120, so
+  a change to one of these settings cannot quietly break the fallback.
+- **Other device jobs:** the drop-in applies only to this device unit, and only when the kiosk pulls
+  it in.
 
 - **Rejected: `Requires=`.** It would turn a missing device into a dependency failure. The kiosk unit
   would never start or enter `failed`, so `OnFailure=` would not run and tty1 would stay black with no
@@ -91,8 +105,10 @@ to every boot.
 - [The escape in Jinja drifts from systemd's rules for an unusual path] → The assert limits the
   character set. On the client, `systemctl list-dependencies` shows a missing unit as inactive, which
   is one of the [HW] checks.
-- [If i915 fails to load, the kiosk now waits 90 s before failing] → Acceptable: the client is broken
-  then anyway, and the login prompt still follows. Before this change it would fail at once.
+- [If i915 fails to load, each start now waits up to 15 s before failing, so the login prompt comes
+  after about 85 s instead of about 10 s] → Acceptable: the client is broken then anyway.
+- [If i915 ever takes longer than 15 s at boot, the first start fails as before this change] → The
+  restart finds the card. 15 s is three times the measured time.
 
 ## Migration Plan
 

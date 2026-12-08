@@ -18,6 +18,11 @@ crash-loop fallback to a login prompt still applies. [LOCAL] for the unit, [HW] 
 - **WHEN** the kiosk unit is rendered with the default GPU path
 - **THEN** it wants and is ordered after that path's systemd device unit
 
+#### Scenario: GPU never appears
+- **WHEN** the configured GPU device node does not appear at all (driver not loaded, wrong path)
+- **THEN** each kiosk start waits a bounded time and then fails, and the unit reaches its start limit
+- **AND** tty1 shows a login prompt within the start-limit interval
+
 #### Scenario: Invalid GPU path
 - **WHEN** the GPU path setting is not an absolute path under `/dev/`, or has characters other than letters, digits, `/`, `:`, `.`, `_` and `-`
 - **THEN** provisioning stops with a message before changing the client

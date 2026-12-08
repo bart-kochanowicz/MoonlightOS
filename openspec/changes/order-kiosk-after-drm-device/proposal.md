@@ -14,7 +14,9 @@ nothing to wait on: udev does not tag DRM cards for systemd, so the card has no 
 - The kiosk role installs a udev rule that tags DRM card nodes for systemd. systemd then has a device
   unit for the card and for each of its `/dev/dri/by-path` links.
 - The kiosk unit wants and is ordered after the device unit of `kiosk_drm_device`. The unit name is
-  derived from the setting in the template, so a different GPU path changes it too.
+  derived from the setting, so a different GPU path changes it too.
+- A drop-in limits that wait to `kiosk_drm_wait_sec` (15 s) per start, so a missing GPU still reaches
+  the start limit and the login prompt.
 - The role refuses a `kiosk_drm_device` that is not an absolute path under `/dev/` made of characters
   the template can escape.
 - The offline template test checks the escaped device unit name for the default path.
