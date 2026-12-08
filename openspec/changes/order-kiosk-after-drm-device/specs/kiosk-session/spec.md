@@ -21,7 +21,7 @@ crash-loop fallback to a login prompt still applies. [LOCAL] for the unit, [HW] 
 #### Scenario: GPU never appears
 - **WHEN** the configured GPU device node does not appear at all (driver not loaded, wrong path)
 - **THEN** each kiosk start waits a bounded time and then fails, and the unit reaches its start limit
-- **AND** tty1 shows a login prompt within the start-limit interval
+- **AND** tty1 shows a login prompt, at the latest about two start-limit intervals after the first start
 
 #### Scenario: Invalid GPU path
 - **WHEN** the GPU path setting is not an absolute path under `/dev/`, or has characters other than letters, digits, `/`, `:`, `.`, `_` and `-`

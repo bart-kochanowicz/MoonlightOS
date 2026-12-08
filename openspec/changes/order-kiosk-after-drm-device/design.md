@@ -107,6 +107,13 @@ to every boot.
   is one of the [HW] checks.
 - [If i915 fails to load, each start now waits up to 15 s before failing, so the login prompt comes
   after about 85 s instead of about 10 s] → Acceptable: the client is broken then anyway.
+- [systemd's start limit is a fixed window from the first counted start, not a sliding one. If the
+  window runs out partway through the failing starts, counting begins again, so the prompt can take
+  up to about two intervals] → Measured on 2026-12-08 with a missing GPU right after another test: 9
+  restarts and 195 s instead of 5 restarts and about 90 s. The same is true without the GPU wait, and
+  the prompt still comes.
+- [Changing `kiosk_drm_device` leaves the old path's drop-in directory behind] → Harmless: nothing
+  pulls that device unit in. Delete it by hand if wanted.
 - [If i915 ever takes longer than 15 s at boot, the first start fails as before this change] → The
   restart finds the card. 15 s is three times the measured time.
 
