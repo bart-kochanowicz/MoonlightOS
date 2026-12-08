@@ -90,3 +90,16 @@
       loop: "{{ boot_bad_timeouts }}"
       loop_control:
         loop_var: boot_bad_timeout
+
+    # The GRUB clear script's output is pasted into grub.cfg as GRUB commands.
+    - name: Run the GRUB clear-screen script
+      ansible.builtin.command: sh {{ playbook_dir }}/../roles/boot/files/grub.d-06_moonlightos_clear
+      register: boot_clear_script
+      changed_when: false
+
+    - name: Check the GRUB clear-screen script's output
+      ansible.builtin.assert:
+        that:
+          # Clear, then the VGA CRTC cursor start register (0x0A) with bit 5 set: no hardware cursor.
+          - boot_clear_script.stdout_lines == ['clear', 'insmod iorw', 'outb 0x3d4 0x0a', 'outb 0x3d5 0x20']
+        quiet: true

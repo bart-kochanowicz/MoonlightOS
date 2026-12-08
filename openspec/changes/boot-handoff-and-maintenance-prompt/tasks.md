@@ -9,6 +9,8 @@
 
 - [x] 2.1 Append `vt.global_cursor_default=0` to the splash line of the GRUB drop-in, and add `moonlightos-cursor.service` (oneshot, writes 1 back after `plymouth-quit.service`), enabled with the splash and removed without it. Verify the render test's sourced kernel line and the unit's content
 
+- [x] 2.2 The VGA hardware cursor (the "_" still seen after 2.1, 2026-12-08): the GRUB clear script also emits `insmod iorw` and `outb 0x3d4 0x0a` / `outb 0x3d5 0x20`. Verify the render test checks the script's output and shellcheck passes. Tried by hand on the client first (cold boot: no cursor, no GRUB error)
+
 ## 3. Maintenance prompt [LOCAL]
 
 - [x] 3.1 Kiosk role: `moonlightos-maintenance-getty.service` as in the design, enabled. Verify ansible-lint passes and the render test checks its condition and ordering

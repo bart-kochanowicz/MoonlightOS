@@ -1,5 +1,12 @@
 #!/bin/sh
-# Managed by Ansible (MoonlightOS), role boot (boot_grub_quiet). Output goes into grub.cfg: clear
-# the screen before the hidden wait, so "Welcome to GRUB!" does not stay on the TV.
+# Managed by Ansible (MoonlightOS), role boot (boot_grub_quiet). Output goes into grub.cfg and runs
+# before the hidden wait:
+# - clear the screen, so "Welcome to GRUB!" does not stay on the TV;
+# - switch off the VGA hardware cursor (CRTC register 0x0A, bit 5 "cursor off"). BIOS and GRUB leave
+#   it blinking, and with "quiet" Linux prints nothing before i915 takes over, so it would blink
+#   until then. vt.global_cursor_default=0 keeps Linux's console from turning it back on.
 set -e
 echo "clear"
+echo "insmod iorw"
+echo "outb 0x3d4 0x0a"
+echo "outb 0x3d5 0x20"
