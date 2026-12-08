@@ -1,0 +1,45 @@
+---
+# Included by main.yml and by tests/render-templates.yml, so the asserts are checked offline too.
+- name: Validate kiosk settings
+  ansible.builtin.assert:
+    that:
+      - kiosk_session in ['kms', 'cage']
+      - kiosk_user != 'root'
+      - kiosk_tty_reset | type_debug == 'bool'
+      # The unit template turns this path into a systemd device unit name; keep it escapable.
+      - kiosk_drm_device is match('^/dev/[A-Za-z0-9/:._-]+$')
+      - "'//' not in kiosk_drm_device and '/.' not in kiosk_drm_device"
+      # Each restart waits for the GPU again; a missing GPU must still hit the start limit.
+      - >-
+        kiosk_start_limit_burst | int * (kiosk_drm_wait_sec | int + kiosk_restart_sec | int)
+        < kiosk_start_limit_interval_sec | int
+    fail_msg: >-
+      kiosk_session must be 'kms' or 'cage', the kiosk must not run as root, kiosk_tty_reset
+      must be true or false, kiosk_drm_device
+      must be an absolute path under /dev/ of letters, digits and / : . _ - (no // or /.), and
+      kiosk_start_limit_burst x (kiosk_drm_wait_sec + kiosk_restart_sec) must be below
+      kiosk_start_limit_interval_sec.
+    quiet: true
+
+- name: Validate start app settings
+  ansible.builtin.assert:
+    that:
+      # The host lands on a unit's command line and in kiosk.env: no spaces or shell characters.
+      - kiosk_start_host is string
+      - kiosk_start_host == '' or kiosk_start_host is match('^[A-Za-z0-9][A-Za-z0-9.:_-]*$')
+      - kiosk_start_host == '' or kiosk_start_app | length > 0
+      # The app name is written in double quotes to kiosk.env.
+      - kiosk_start_app is string
+      - kiosk_start_app is not search('["\\\\$`\\n]')
+      - kiosk_start_host_mac is string
+      - kiosk_start_host_mac == '' or kiosk_start_host_mac is match('^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$')
+      - kiosk_start_on_boot | type_debug == 'bool'
+      - kiosk_start_on_wake | type_debug == 'bool'
+      - kiosk_start_host_wait_sec | string is match('^[0-9]+$')
+      - kiosk_start_host_wait_sec | int >= 10
+    fail_msg: >-
+      kiosk_start_host must be empty or an address or DNS name (letters, digits and . : _ -), and
+      needs kiosk_start_app (the app name as Sunshine lists it, without double quotes, backslashes, $ or backticks);
+      kiosk_start_host_mac must be empty or six hex byte pairs separated by ':' or '-';
+      kiosk_start_on_boot and kiosk_start_on_wake true or false; kiosk_start_host_wait_sec at least 10.
+    quiet: true

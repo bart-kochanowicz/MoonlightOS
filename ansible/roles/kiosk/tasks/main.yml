@@ -1,24 +1,6 @@
 ---
 - name: Validate kiosk settings
-  ansible.builtin.assert:
-    that:
-      - kiosk_session in ['kms', 'cage']
-      - kiosk_user != 'root'
-      - kiosk_tty_reset | type_debug == 'bool'
-      # The unit template turns this path into a systemd device unit name; keep it escapable.
-      - kiosk_drm_device is match('^/dev/[A-Za-z0-9/:._-]+$')
-      - "'//' not in kiosk_drm_device and '/.' not in kiosk_drm_device"
-      # Each restart waits for the GPU again; a missing GPU must still hit the start limit.
-      - >-
-        kiosk_start_limit_burst | int * (kiosk_drm_wait_sec | int + kiosk_restart_sec | int)
-        < kiosk_start_limit_interval_sec | int
-    fail_msg: >-
-      kiosk_session must be 'kms' or 'cage', the kiosk must not run as root, kiosk_tty_reset
-      must be true or false, kiosk_drm_device
-      must be an absolute path under /dev/ of letters, digits and / : . _ - (no // or /.), and
-      kiosk_start_limit_burst x (kiosk_drm_wait_sec + kiosk_restart_sec) must be below
-      kiosk_start_limit_interval_sec.
-    quiet: true
+  ansible.builtin.include_tasks: validate.yml
 
 - name: Install cage for the fallback session
   ansible.builtin.apt:
@@ -89,6 +71,60 @@
     group: root
     mode: "0755"
   notify: Restart kiosk
+
+# /run/moonlightos/kiosk belongs to the kiosk user, so kiosk-session can delete the start marker
+# that kiosk-start-app (root) leaves there.
+- name: Create the kiosk's runtime directory at every boot
+  ansible.builtin.template:
+    src: moonlightos-kiosk.tmpfiles.j2
+    dest: /etc/tmpfiles.d/moonlightos-kiosk.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Create the kiosk's runtime directory now
+
+- name: Install the start app helper
+  ansible.builtin.copy:
+    src: kiosk-start-app
+    dest: /usr/local/libexec/moonlightos/kiosk-start-app
+    owner: root
+    group: root
+    mode: "0755"
+
+# Installed while a start app is configured; disabled and removed otherwise (an empty [Install]
+# reads as "static", which systemd_service cannot disable idempotently).
+- name: Install the start app unit
+  ansible.builtin.template:
+    src: moonlightos-start-app.service.j2
+    dest: /etc/systemd/system/moonlightos-start-app.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: kiosk_start_enabled | bool
+  notify:
+    - Reload systemd
+    - Re-enable the start app unit
+
+- name: Look for the start app unit to remove
+  ansible.builtin.stat:
+    path: /etc/systemd/system/moonlightos-start-app.service
+  register: kiosk_start_unit_file
+  when: not (kiosk_start_enabled | bool)
+
+- name: Disable the start app unit
+  ansible.builtin.systemd_service:
+    name: moonlightos-start-app.service
+    enabled: false
+  when:
+    - not (kiosk_start_enabled | bool)
+    - kiosk_start_unit_file.stat.exists
+
+- name: Remove the start app unit
+  ansible.builtin.file:
+    path: /etc/systemd/system/moonlightos-start-app.service
+    state: absent
+  when: not (kiosk_start_enabled | bool)
+  notify: Reload systemd
 
 - name: Install maintenance, pairing and diagnostics helpers
   ansible.builtin.copy:
@@ -200,6 +236,13 @@
   ansible.builtin.systemd_service:
     name: moonlightos-maintenance-getty.service
     enabled: true
+
+# Enabled only: starting it now would switch the kiosk to the app in the middle of the run.
+- name: Enable the start app unit
+  ansible.builtin.systemd_service:
+    name: moonlightos-start-app.service
+    enabled: true
+  when: kiosk_start_enabled | bool
 
 - name: Start the kiosk service
   ansible.builtin.systemd_service:
