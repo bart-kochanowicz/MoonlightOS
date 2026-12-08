@@ -134,14 +134,15 @@ Expected sequence on the TV: Lenovo logo → black (sync) → at most a flash of
 black (sync to 4K) → MoonlightOS logo → Moonlight menu. First boots on 2026-12-08, before
 `fewer-boot-screen-changes`, showed eleven steps: a second Lenovo logo (GRUB's graphics mode),
 "Loading Linux" and a black gap before the menu; 28 s from the power button to the menu (40 s
-before the `boot` role). After it: 23 s, with a blinking cursor and a black gap before the menu
-left; both are addressed by `boot-handoff-and-maintenance-prompt`.
+before the `boot` role). After `fewer-boot-screen-changes`: 23 s, with a blinking cursor and a
+black gap before the menu left. After `boot-handoff-and-maintenance-prompt` and the VGA cursor fix
+(#22): Lenovo logo → black → black → MoonlightOS logo → Moonlight menu, 21 s.
 
 | ID | Criterion |
 | --- | --- |
 | AC-BOOT-SILENT | Three cold boots without input: no GRUB menu, the MoonlightOS logo at the TV's mode, no kernel or systemd text, then the Moonlight menu within 60 s (AC-KIOSK-BOOT); record the times and any GRUB text seen. |
 | AC-BOOT-MENU | Esc on a USB keyboard during the 2 s wait shows the GRUB menu with the recovery entries; holding Shift is tried and recorded. |
-| AC-BOOT-RESCUE | The recovery entry boots with boot text; the edited default entry (`quiet splash` removed, `systemd.mask=moonlight-kiosk.service` added) gives a login prompt on tty1 where the admin user can use `sudo`. |
+| AC-BOOT-RESCUE | The recovery entry boots with boot text; the edited default entry (`splash`, every `quiet` and `loglevel=3` removed, `systemd.mask=moonlight-kiosk.service` added) gives a login prompt on tty1 where the admin user can use `sudo`. |
 | AC-BOOT-HANDOFF | The screen goes from the logo straight to the Moonlight menu, with no text, cursor or black gap (with `boot_splash_retain: true`; Plymouth is deactivated before the kiosk and quits after Moonlight's picture is on screen). |
 | AC-BOOT-FALLBACK | With maintenance mode on, and after AC-KIOSK-CRASHLOOP, the TV shows a usable login prompt on tty1, not a frozen logo. |
 | AC-BOOT-OFF | `systemctl poweroff`, the power button and `systemctl reboot` show the logo and no shutdown text; the power sound still plays before power-off and not on reboot. |
@@ -294,7 +295,7 @@ the test.
 | HW-16 | The internal speaker is `plughw:CARD=PCH,DEV=0` (ALC233 Analog), the mixer has `Master` and `Speaker`, and a sound unit ordered after the sleep targets plays within 1 s of waking | `power_sound_*` | passed with the role, 2026-12-07: pad, power-button and RTC wake, boot, suspend, power-off, silent reboot, missing device (no display connected) |
 | HW-17 | The controller reports Home as `BTN_MODE` and switches itself off when Home is held for about 5 s; its `event` device carries `ID_VENDOR_ID=3537`, `ID_MODEL_ID=1040` | `power_guide_*` | passed with the role, 2026-12-07: udev properties match, watcher per `event` device, hold → suspend 1.4 s after pad off; pad time-out and hold during a stream still to check |
 | HW-18 | An active DP 1.2 to HDMI 2.0 adapter (UGREEN DP139) carries 4K60 at the standard 594 MHz timing to the LG TV, with its own EDID and a valid audio ELD, without a pinned EDID | hardware, no setting | menu stable after a reboot, 2026-12-08; long 4K60 stream with sound still to check |
-| HW-19 | GRUB in BIOS mode on the M720q sees Esc from a USB keyboard during a 2 s hidden wait | `boot_grub_timeout_sec` | open |
-| HW-20 | Plymouth with the script theme draws the logo at 3840x2160 through the DP139 adapter, from the initramfs (i915 loaded there) | role `boot` | open |
-| HW-21 | With Plymouth deactivated before the kiosk and quit after Moonlight's picture is on screen, the logo goes straight to the Moonlight menu, and tty1 still shows a login prompt in maintenance mode and after a crash loop | `boot_splash_retain` | `quit --retain-splash` alone failed on 2026-12-08 (Plymouth 24.004.60 removes its buffer, the plane goes black); the deactivate hand-off passed by hand the same day; with the role open |
-| HW-22 | GRUB prints no visible text ("Welcome to GRUB!", "Loading Linux ...") on the TV in BIOS mode with the hidden menu | role `boot` | open |
+| HW-19 | GRUB in BIOS mode on the M720q sees Esc from a USB keyboard during a 2 s hidden wait | `boot_grub_timeout_sec` | passed 2026-12-08: Esc and a held Shift both open the menu |
+| HW-20 | Plymouth with the script theme draws the logo at 3840x2160 through the DP139 adapter, from the initramfs (i915 loaded there) | role `boot` | passed 2026-12-08: sharp, centred; i915 initialises 3.8 s after kernel start, Plymouth at 3.9 s |
+| HW-21 | With Plymouth deactivated before the kiosk and quit after Moonlight's picture is on screen, the logo goes straight to the Moonlight menu, and tty1 still shows a login prompt in maintenance mode and after a crash loop | `boot_splash_retain` | `quit --retain-splash` alone failed on 2026-12-08 (Plymouth 24.004.60 removes its buffer, the plane goes black); the deactivate hand-off passed by hand the same day and with the role (#21): `plymouth-quit` waits about 1.7 s for Moonlight's picture, no black screen; the maintenance and crash-loop prompts show with a cursor |
+| HW-22 | GRUB prints no visible text ("Welcome to GRUB!", "Loading Linux ...") on the TV in BIOS mode with the hidden menu | role `boot` | failed as first built ("Welcome to GRUB!", a second Lenovo logo from GRUB's graphics mode, "Loading Linux", a blinking VGA cursor); passed 2026-12-08 with `boot_grub_quiet` (text mode, `clear`, `quiet_boot="1"`, VGA cursor off) |

@@ -88,7 +88,7 @@ on tty1 without the kiosk, by editing the kernel line of the default entry, even
 account is locked. [HW] (AC-BOOT-RESCUE)
 
 #### Scenario: Edited kernel line
-- **WHEN** the default entry is edited with `e`, `quiet splash` is removed, `systemd.mask=moonlight-kiosk.service` is added, and it is booted with Ctrl-X
+- **WHEN** the default entry is edited with `e`, `splash`, every `quiet` and `loglevel=3` are removed, `systemd.mask=moonlight-kiosk.service` is added, and it is booted with Ctrl-X
 - **THEN** boot text is shown, tty1 offers a login prompt, and the admin user can log in and use sudo
 
 ### Requirement: Logo at power-off and reboot
