@@ -238,11 +238,19 @@ udevadm info /dev/input/by-id/*event-joystick | grep -E "ID_VENDOR_ID|ID_MODEL_I
 
 The GRUB menu is hidden (role `boot`). To get it, press **Esc** (or F4, or hold Shift) on a USB
 keyboard during the `boot_grub_timeout_sec` wait (2 s) right after the Lenovo logo. Pressing Esc a
-few times from power-on is fine.
+few times from power-on is fine. With `boot_grub_quiet` (default) GRUB stays in text mode, so the
+menu is Debian's plain text menu.
+
+Expected picture on a cold boot: Lenovo logo → black (the TV syncs) → at most a flash of "GRUB
+loading" / "Welcome to GRUB!" (printed before GRUB reads its configuration) → black (sync to 4K when
+i915 starts) → MoonlightOS logo → Moonlight menu.
 
 ```sh
 cat /proc/cmdline                          # normal boot: ... quiet splash loglevel=3
-cat /etc/default/grub.d/moonlightos-boot.cfg
+cat /etc/default/grub.d/moonlightos-boot.cfg   # GRUB_TERMINAL=console with boot_grub_quiet
+grep -n '^quiet_boot' /etc/grub.d/10_linux     # "1" with boot_grub_quiet, Debian ships "0"
+ls -l /etc/grub.d/06_moonlightos_clear         # prints "clear" into grub.cfg
+grep -n '^TTYReset' /etc/systemd/system/moonlight-kiosk.service   # no (kiosk_tty_reset: false)
 plymouth-set-default-theme                 # moonlightos
 lsinitramfs /boot/initrd.img-$(uname -r) | grep -E "themes/moonlightos|i915.ko"
 systemctl cat plymouth-quit.service        # drop-in moonlightos-retain.conf: quit --retain-splash
@@ -267,10 +275,20 @@ Rescue at the machine, from the GRUB menu:
 - [ ] The logo stays on the TV and the login prompt on tty1 (maintenance mode, crash loop) is not
       shown: set `boot_splash_retain: false` and run the playbook; Plymouth then clears the screen
       when it quits. Over SSH everything keeps working either way.
+- [ ] "Loading Linux ..." is back on a normal boot: a `grub-common` update replaced
+      `/etc/grub.d/10_linux` (a conffile; dpkg may have asked). Run the playbook again; it sets
+      `quiet_boot="1"` on the new file. If Debian changed that line, the task matches nothing and the
+      messages stay; that is cosmetic.
+- [ ] A black screen between the logo and the Moonlight menu: check that the kiosk unit has
+      `TTYReset=no`. If it does, compare the mode Plymouth used (boot once with `plymouth.debug`
+      added through `e`, then `/var/log/plymouth-debug.log`) with the one Moonlight runs
+      (`sudo cat /sys/kernel/debug/dri/0/i915_display_info`).
 - [ ] `update-initramfs` fails in the plymouth hook (`fonts.conf`, `fc-cache`): the `fontconfig`
       package is missing; the role installs it.
-- [ ] Back to Debian's boot: `boot_grub_menu_hidden: false` and `boot_splash_enabled: false`, run the
-      playbook, reboot. The role removes its GRUB drop-in, theme and Plymouth drop-in and puts
+- [ ] Back to Debian's boot: `boot_grub_menu_hidden: false`, `boot_grub_quiet: false` and
+      `boot_splash_enabled: false`, run the playbook, reboot. `boot_grub_quiet: false` also writes
+      Debian's `quiet_boot="0"` back (`dpkg --verify grub-common` prints nothing for `10_linux`).
+      The role removes its GRUB drop-in, clear-screen script, theme and Plymouth drop-in and puts
       Debian's `/etc/plymouth/plymouthd.conf` back (`dpkg --verify plymouth` prints nothing for it).
 
 ## 10. Ansible

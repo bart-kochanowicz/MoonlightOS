@@ -1,0 +1,5 @@
+#!/bin/sh
+# Managed by Ansible (MoonlightOS), role boot (boot_grub_quiet). Output goes into grub.cfg: clear
+# the screen before the hidden wait, so "Welcome to GRUB!" does not stay on the TV.
+set -e
+echo "clear"

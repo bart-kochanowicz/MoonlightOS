@@ -29,6 +29,7 @@
         power_sound_on_sleep: false
         power_sound_mixer: []
         boot_grub_menu_hidden: false
+        kiosk_tty_reset: true
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
@@ -54,6 +55,7 @@
         power_sound_on_sleep: false
         power_sound_on_poweroff: false
         boot_splash_enabled: false
+        boot_grub_quiet: false
     # Values the boot role must refuse while the menu is hidden.
     boot_bad_timeouts: [0, 11, "2s", -1]
   tasks:

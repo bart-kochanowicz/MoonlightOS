@@ -17,6 +17,8 @@
     boot_grub_timeout_sec: "{{ render_case.boot_grub_timeout_sec | default(2) }}"
     boot_splash_enabled: "{{ render_case.boot_splash_enabled | default(true) }}"
     boot_splash_retain: "{{ render_case.boot_splash_retain | default(true) }}"
+    boot_grub_quiet: "{{ render_case.boot_grub_quiet | default(true) }}"
+    kiosk_tty_reset: "{{ render_case.kiosk_tty_reset | default(false) }}"
 
 - name: Check power settings with the role's asserts ({{ render_case.name }})
   ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/power/tasks/validate.yml"
@@ -165,7 +167,7 @@
         GRUB_CMDLINE_LINUX_DEFAULT="quiet"
         . "$1"
         . "$2"
-        printf '%s\n' "${GRUB_TIMEOUT_STYLE:-menu}" "$GRUB_TIMEOUT" "$GRUB_CMDLINE_LINUX_DEFAULT"
+        printf '%s\n' "${GRUB_TIMEOUT_STYLE:-menu}" "$GRUB_TIMEOUT" "$GRUB_CMDLINE_LINUX_DEFAULT" "${GRUB_TERMINAL:-unset}"
       - sh
       - "{{ render_root }}/{{ render_case.name }}/boot-grub.cfg"
       - "{{ render_root }}/{{ render_case.name }}/edid-grub.cfg"
@@ -177,6 +179,7 @@
     grub: "{{ boot_grub_sourced.stdout_lines }}"
     plymouthd: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/plymouthd.conf') }}"
     retain: "{{ lookup('file', playbook_dir ~ '/../roles/boot/files/plymouth-quit-retain.conf') }}"
+    kiosk_unit_lines: "{{ rendered_unit.splitlines() }}"
     expected_cmdline: >-
       {{ 'quiet' ~ (' quiet splash loglevel=3' if boot_splash_enabled | bool else '')
          ~ ' drm.edid_firmware=DP-1:edid/moonlightos-tv.bin' }}
@@ -185,6 +188,7 @@
       - grub[0] == ('hidden' if boot_grub_menu_hidden | bool else 'menu')
       - grub[1] == ((boot_grub_timeout_sec | string) if boot_grub_menu_hidden | bool else '5')
       - grub[2] == expected_cmdline
+      - grub[3] == ('console' if boot_grub_quiet | bool else 'unset')
       # Recovery entries use GRUB_CMDLINE_LINUX only.
       - "'GRUB_CMDLINE_LINUX=' not in lookup('file', render_root ~ '/' ~ render_case.name ~ '/boot-grub.cfg')"
       - ('Theme=moonlightos' in plymouthd.splitlines()) == (boot_splash_enabled | bool)
@@ -192,4 +196,10 @@
       - boot_splash_enabled | bool or (plymouthd ~ '\n') | hash('md5') == '5dfaec0850d7d5aed2594c60b3563aaf'
       # The plymouth-quit drop-in empties ExecStart before setting its own (oneshot unit).
       - retain.splitlines() | select('match', '^ExecStart=') | list == ['ExecStart=', 'ExecStart=-/usr/bin/plymouth quit --retain-splash']
+      # The kiosk resets tty1 only when asked; the other TTY settings stay.
+      - ('TTYReset=' ~ ('yes' if kiosk_tty_reset | bool else 'no')) in kiosk_unit_lines
+      - kiosk_unit_lines | select('match', '^TTYReset=') | list | length == 1
+      - "'TTYPath=/dev/tty1' in kiosk_unit_lines"
+      - "'TTYVHangup=yes' in kiosk_unit_lines"
+      - "'TTYVTDisallocate=yes' in kiosk_unit_lines"
     quiet: true

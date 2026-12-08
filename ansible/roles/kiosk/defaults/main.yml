@@ -20,6 +20,11 @@ kiosk_service_name: moonlight-kiosk.service
 # Journal identifier of Moonlight's output: journalctl -t <this>. Derived, do not override.
 kiosk_log_id: "{{ kiosk_service_name | regex_replace('\\.service$', '') }}"
 kiosk_cage_args: "-s" # -s: keep VT switching (Ctrl+Alt+Fn) for local repair
+# Reset tty1 when the kiosk starts (systemd TTYReset=). A reset switches the VT back to text mode,
+# which ends the boot logo that Plymouth leaves on screen, so there is a black gap before Moonlight.
+# false: no reset at start; getty@tty1 resets the terminal itself before every login prompt
+# (maintenance mode, crash loop), and logind restores the VT when the kiosk session ends.
+kiosk_tty_reset: false
 
 # Intel iGPU, by PCI path so card0/card1 numbering does not matter.
 kiosk_drm_device: /dev/dri/by-path/pci-0000:00:02.0-card

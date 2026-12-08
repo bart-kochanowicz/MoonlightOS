@@ -4,6 +4,7 @@
     that:
       - kiosk_session in ['kms', 'cage']
       - kiosk_user != 'root'
+      - kiosk_tty_reset | type_debug == 'bool'
       # The unit template turns this path into a systemd device unit name; keep it escapable.
       - kiosk_drm_device is match('^/dev/[A-Za-z0-9/:._-]+$')
       - "'//' not in kiosk_drm_device and '/.' not in kiosk_drm_device"
@@ -12,7 +13,8 @@
         kiosk_start_limit_burst | int * (kiosk_drm_wait_sec | int + kiosk_restart_sec | int)
         < kiosk_start_limit_interval_sec | int
     fail_msg: >-
-      kiosk_session must be 'kms' or 'cage', the kiosk must not run as root, kiosk_drm_device
+      kiosk_session must be 'kms' or 'cage', the kiosk must not run as root, kiosk_tty_reset
+      must be true or false, kiosk_drm_device
       must be an absolute path under /dev/ of letters, digits and / : . _ - (no // or /.), and
       kiosk_start_limit_burst x (kiosk_drm_wait_sec + kiosk_restart_sec) must be below
       kiosk_start_limit_interval_sec.

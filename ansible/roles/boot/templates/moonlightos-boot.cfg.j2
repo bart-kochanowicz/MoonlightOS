@@ -4,6 +4,10 @@
 GRUB_TIMEOUT_STYLE=hidden
 GRUB_TIMEOUT={{ boot_grub_timeout_sec }}
 {% endif %}
+{% if boot_grub_quiet %}
+# Stay in the BIOS text mode: no graphics mode switch (one TV sync fewer), no stale firmware picture.
+GRUB_TERMINAL=console
+{% endif %}
 {% if boot_splash_enabled %}
 # Plymouth logo and no console text on the normal entries; recovery entries do not use this variable.
 GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3"

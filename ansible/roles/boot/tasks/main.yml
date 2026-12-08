@@ -20,14 +20,44 @@
     owner: root
     group: root
     mode: "0644"
-  when: boot_grub_menu_hidden or boot_splash_enabled
+  when: boot_grub_menu_hidden or boot_grub_quiet or boot_splash_enabled
   notify: Update GRUB for the boot screen
 
 - name: Remove the GRUB drop-in for the boot screen
   ansible.builtin.file:
     path: /etc/default/grub.d/moonlightos-boot.cfg
     state: absent
-  when: not (boot_grub_menu_hidden or boot_splash_enabled)
+  when: not (boot_grub_menu_hidden or boot_grub_quiet or boot_splash_enabled)
+  notify: Update GRUB for the boot screen
+
+# Runs after 05_debian_theme; everything in grub.cfg runs before the hidden wait, so the wait is a
+# black text screen instead of "Welcome to GRUB!".
+- name: Clear the screen before the GRUB wait
+  ansible.builtin.copy:
+    src: grub.d-06_moonlightos_clear
+    dest: /etc/grub.d/06_moonlightos_clear
+    owner: root
+    group: root
+    mode: "0755"
+  when: boot_grub_quiet
+  notify: Update GRUB for the boot screen
+
+- name: Remove the GRUB clear-screen script
+  ansible.builtin.file:
+    path: /etc/grub.d/06_moonlightos_clear
+    state: absent
+  when: not boot_grub_quiet
+  notify: Update GRUB for the boot screen
+
+# /etc/grub.d/10_linux is a conffile of grub-common; Debian hard-codes quiet_boot="0", which makes
+# the default entry print "Loading Linux ..." and "Loading initial ramdisk ...". Only that one line
+# is changed, and switching off writes the shipped value back. If Debian changes the line, nothing
+# matches and the messages come back (harmless, visible on the TV).
+- name: Set GRUB's quiet boot for the default entry
+  ansible.builtin.replace:
+    path: /etc/grub.d/10_linux
+    regexp: '^quiet_boot="{{ "0" if boot_grub_quiet else "1" }}"$'
+    replace: 'quiet_boot="{{ "1" if boot_grub_quiet else "0" }}"'
   notify: Update GRUB for the boot screen
 
 # --- Plymouth with the MoonlightOS logo ----------------------------------------------------------
