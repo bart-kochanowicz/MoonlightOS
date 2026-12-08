@@ -1,0 +1,6 @@
+# Managed by Ansible (MoonlightOS).
+# Give every DRM card node (and its /dev/dri/by-path links) a systemd device unit, so the kiosk unit
+# can be ordered after the GPU it opens. Debian's udev rules do not tag the drm subsystem for systemd.
+# DEVTYPE drm_minor keeps the connectors (card0-DP-1, also "card*") out; render nodes are not "card*".
+# The unit becomes active only after udev has run all rules for the card, seat ACLs included.
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ENV{DEVTYPE}=="drm_minor", TAG+="systemd"

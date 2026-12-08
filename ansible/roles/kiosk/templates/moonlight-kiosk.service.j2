@@ -13,6 +13,12 @@ After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.se
 # network and polls hosts on its own, so a missing link at boot must not keep the TV black
 # (AC-KIOSK-BOOT-OFFLINE).
 After=sound.target getty@{{ kiosk_tty }}.service
+# Wait for the GPU node: without this the kiosk can start before i915 creates it and exit once with
+# "Could not open DRM device". The device unit exists because of 70-moonlightos-drm.rules. Wants=,
+# not Requires=: if the GPU never appears the kiosk still starts and fails, so OnFailure= below runs.
+{% set kiosk_drm_unit = kiosk_drm_device[1:] | replace('-', '\\x2d') | replace('/', '-') ~ '.device' %}
+Wants={{ kiosk_drm_unit }}
+After={{ kiosk_drm_unit }}
 Conflicts=getty@{{ kiosk_tty }}.service
 ConditionPathExists=/dev/tty0
 ConditionPathExists=!/etc/moonlightos/maintenance

@@ -1,4 +1,13 @@
 ---
+# Before "Reload systemd" and "Restart kiosk" (handlers run in this file's order), so the card's
+# device unit exists when the kiosk is restarted.
+- name: Tag DRM cards for systemd now
+  ansible.builtin.shell: |
+    set -eu
+    udevadm control --reload
+    udevadm trigger --settle --action=change --subsystem-match=drm
+  changed_when: true
+
 - name: Reload systemd
   ansible.builtin.systemd_service:
     daemon_reload: true

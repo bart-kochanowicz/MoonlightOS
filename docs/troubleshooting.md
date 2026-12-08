@@ -31,6 +31,11 @@ loginctl list-sessions; loginctl session-status <id>   # user moonlight, seat0, 
 - [ ] No `Could not open DRM device` / `Permission denied` on `/dev/dri/card*`: the logind session must be
       active on seat0. If it is not, check `/etc/pam.d/moonlightos-kiosk`, that `libpam-systemd` is
       installed, and that nothing else (getty with autologin, another compositor) holds tty1 or DRM master.
+- [ ] `Could not open DRM device ... (No such file or directory)` once at boot, then a normal start: the
+      kiosk started before i915 created the card. The unit waits for the card's device unit; check that
+      `systemctl list-dependencies moonlight-kiosk.service` lists `dev-dri-by\x2dpath-...card.device` as
+      active and that `udevadm info /dev/dri/card0 | grep TAGS` has `systemd`. If not, check
+      `/etc/udev/rules.d/70-moonlightos-drm.rules` and run the playbook again.
 - [ ] No `Could not find the EGLFS integration plugin` / `could not load the Qt platform plugin "eglfs"`:
       `libqt6opengl6` must be installed (`ls /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqeglfs.so`).
 - [ ] Unit is `failed` after 5 starts: fix the cause, then `sudo systemctl reset-failed moonlight-kiosk`

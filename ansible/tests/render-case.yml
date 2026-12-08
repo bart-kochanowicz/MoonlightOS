@@ -46,6 +46,7 @@
     rendered_env: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/kiosk.env') }}"
     rendered_kms: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/eglfs-kms.json') | from_json }}"
     rendered_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlight-kiosk.service') }}"
+    kiosk_drm_unit: 'dev-dri-by\x2dpath-pci\x2d0000:00:02.0\x2dcard.device'
     rendered_edid_grub: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/edid-grub.cfg') }}"
     rendered_power_conf: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/power.conf') }}"
     rendered_pad_rule: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/pad-sleep.rules') }}"
@@ -70,6 +71,10 @@
       - "'PAMName=moonlightos-kiosk' in rendered_unit"
       - "'SyslogIdentifier=moonlight-kiosk' in rendered_unit"
       - "'network-online.target' not in rendered_unit"
+      # Ordered after the GPU's device unit (systemd-escape --path --suffix=device of kiosk_drm_device).
+      - ('Wants=' ~ kiosk_drm_unit) in rendered_unit.splitlines()
+      - ('After=' ~ kiosk_drm_unit) in rendered_unit.splitlines()
+      - rendered_unit.splitlines() | select('match', '(Requires|BindsTo)=') | list | length == 0
       - ('ENV{PRODUCT}=="' ~ render_case.power_udev_product ~ '"') in rendered_pad_rule
       - "'ACTION==\"remove\"' in rendered_pad_rule"
       - "'restart moonlightos-pad-sleep.service' in rendered_pad_rule"
