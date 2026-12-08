@@ -278,6 +278,20 @@ Acceptance for the parts implemented so far (role `power`):
 The Home Assistant side of items 3 and 4 lives outside this repository; `docs/home-assistant.md`
 has the contract and an example.
 
+### Start app: straight into the game library
+
+After boot and after every resume, once the host answers on TCP 47989, the kiosk streams one app
+(`kiosk_start_app`, Steam Big Picture) instead of waiting in the menu, and shows the menu when the
+stream ends. Until the host answers the menu stays; meanwhile the client sends Wake-on-LAN packets
+to the host's address if `kiosk_start_host_mac` is set. Moonlight's own `stream` command waits only
+30 s for a host and then shows an error dialog, so the client waits for the host itself first
+(OpenSpec change `start-app-on-wake`).
+
+| ID | Criterion |
+| --- | --- |
+| AC-KIOSK-START-APP | With `kiosk_start_host` set and the host awake and paired: cold boot → logo, menu, then Big Picture streams with sound and controller within 60 s of power-on; quitting the stream (Start+Select+LB+RB, or Big Picture closed on the host) shows the menu, and the app does not start again until the next boot or resume. |
+| AC-KIOSK-START-APP-WAKE | Client and host asleep for at least 30 minutes, `kiosk_start_host_mac` set; pad switched on → menu, the host wakes from the client's packets, and Big Picture streams once it answers (record pad on → menu → host answering → stream). A stream started by hand during the wait is not cut off; host off for longer than `kiosk_start_host_wait_sec` → the menu stays. |
+
 ## Separate extensions (not part of the MVP)
 
 | Extension | Notes |
@@ -320,3 +334,5 @@ the test.
 | HW-22 | GRUB prints no visible text ("Welcome to GRUB!", "Loading Linux ...") on the TV in BIOS mode with the hidden menu | role `boot` | failed as first built ("Welcome to GRUB!", a second Lenovo logo from GRUB's graphics mode, "Loading Linux", a blinking VGA cursor); passed 2026-12-08 with `boot_grub_quiet` (text mode, `clear`, `quiet_boot="1"`, VGA cursor off) |
 | HW-23 | The LG TV switches on from standby when the client broadcasts a magic packet for its MAC ("Turn on via Wi-Fi" on) | `power_events_tv_mac` (AC-POWER-TV-WAKE) | passed 2026-12-08: the TV switched on from standby after a cold boot and after a pad wake; the first packet left about 8.6 s after resume, about 5 s after the carrier came back (dhcpcd re-requests its lease first) |
 | HW-24 | Time from resume to the first accepted `wake` event, with the wired link coming back after S3 | `power_events_retry_sec` (AC-POWER-NOTIFY) | open |
+| HW-25 | `moonlight-qt stream <host> <app>` draws and streams under EGLFS on this client, started by `kiosk-session` (the same path `pair` already takes) | `kiosk_start_*` (AC-KIOSK-START-APP) | passed 2026-12-08: after a pad wake `kiosk-session` streamed Steam Big Picture under EGLFS (EGL/GLES + VAAPI on KMSDRM), with sound and controller, 13.5 s after resume; the menu came back after Start+Select+LB+RB |
+| HW-26 | Time from the host's wake (magic packet) to Sunshine answering on TCP 47989, after a sleep of at least 30 minutes | `kiosk_start_host_wait_sec` (AC-KIOSK-START-APP-WAKE) | 2026-12-08: the host (Realtek RTL8125) does not answer ARP in S3, so routed packets need a permanent ARP entry on the gateway (homelab `ucg-runtime`); with it, after 44 min of sleep the host answered 19 s after the client's resume (about 10 s after the client's link came up) |

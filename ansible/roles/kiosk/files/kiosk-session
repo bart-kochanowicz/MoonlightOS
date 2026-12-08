@@ -2,24 +2,81 @@
 # MoonlightOS kiosk session launcher. Managed by Ansible.
 # Started as the kiosk user by moonlight-kiosk.service (and by moonlightos-pair).
 # Environment comes from /etc/moonlightos/kiosk.env. Arguments are passed to Moonlight.
+#
+# Start app: when started without arguments, with MOONLIGHTOS_START_HOST and MOONLIGHTOS_START_APP
+# set and a fresh marker left by kiosk-start-app (moonlightos-start-app.service), the session deletes
+# the marker, streams that app once ("moonlight-qt stream"), and then shows the menu whatever the
+# stream's result. The marker is gone before the stream starts, so a crash restart shows the menu.
 set -euo pipefail
 
 session="${MOONLIGHTOS_SESSION:-kms}"
-moonlight=/usr/bin/moonlight-qt
+# The overrides are for ansible/tests/test-kiosk-session.py.
+moonlight="${MOONLIGHTOS_MOONLIGHT_BIN:-/usr/bin/moonlight-qt}"
+cage="${MOONLIGHTOS_CAGE_BIN:-/usr/bin/cage}"
+marker="${MOONLIGHTOS_START_MARKER:-/run/moonlightos/kiosk/start-app}"
+# Internal: kiosk-session runs itself as cage's client, so stream and menu share one compositor.
+start_app_client=--moonlightos-start-app-client
 
-echo "moonlightos: session=${session} GL_IS_SLOW=${GL_IS_SLOW:-unset} LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME:-unset}" \
-     "SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-unset} XDG_SESSION_ID=${XDG_SESSION_ID:-none} args=$*" >&2
+log() { echo "moonlightos: $*" >&2; }
+
+log "session=${session} GL_IS_SLOW=${GL_IS_SLOW:-unset} LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME:-unset}" \
+    "SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-unset} XDG_SESSION_ID=${XDG_SESSION_ID:-none} args=$*"
+
+# True if this start is the start app's: no arguments, a start app configured, and a marker younger
+# than 2 minutes that this user could delete. A marker that cannot be deleted is ignored, or every
+# restart would stream again.
+take_start_marker() {
+    [[ $# -eq 0 && -n ${MOONLIGHTOS_START_HOST:-} && -n ${MOONLIGHTOS_START_APP:-} ]] || return 1
+    [[ -e $marker ]] || return 1
+    local fresh
+    fresh="$(find "$marker" -maxdepth 0 -mmin -2 2>/dev/null || true)"
+    if ! rm -f "$marker" 2>/dev/null || [[ -e $marker ]]; then
+        log "start app skipped: cannot delete ${marker}"
+        return 1
+    fi
+    if [[ -z $fresh ]]; then
+        log "start app skipped: stale marker"
+        return 1
+    fi
+    return 0
+}
+
+# Stream the start app, then become the menu.
+stream_then_menu() {
+    local status=0
+    log "start app: streaming '${MOONLIGHTOS_START_APP}' from ${MOONLIGHTOS_START_HOST}"
+    "$moonlight" stream "$MOONLIGHTOS_START_HOST" "$MOONLIGHTOS_START_APP" || status=$?
+    log "start app: stream ended (exit ${status}); showing the menu"
+    exec "$moonlight"
+}
+
+if [[ ${1:-} == "$start_app_client" ]]; then
+    stream_then_menu
+fi
+
+start_app=false
+if take_start_marker "$@"; then
+    start_app=true
+fi
 
 case "$session" in
     kms)
+        if $start_app; then
+            stream_then_menu
+        fi
+        log "menu"
         exec "$moonlight" "$@"
         ;;
     cage)
         read -r -a cage_args <<< "${MOONLIGHTOS_CAGE_ARGS:--s}"
-        exec /usr/bin/cage "${cage_args[@]}" -- "$moonlight" "$@"
+        if $start_app; then
+            exec "$cage" "${cage_args[@]}" -- "$0" "$start_app_client"
+        fi
+        log "menu"
+        exec "$cage" "${cage_args[@]}" -- "$moonlight" "$@"
         ;;
     *)
-        echo "moonlightos: unknown MOONLIGHTOS_SESSION='${session}' (expected kms or cage)" >&2
+        log "unknown MOONLIGHTOS_SESSION='${session}' (expected kms or cage)"
         exit 64
         ;;
 esac

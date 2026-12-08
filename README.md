@@ -74,13 +74,13 @@ ansible/
   roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
                               moonlightos-maintenance / -pair / -diag helpers, login prompt in
-                              maintenance mode
+                              maintenance mode, start app after boot and wake (kiosk-start-app)
   roles/power/                wake with the controller (USB root hub wakeup), suspend after the
                               controller has been off for a while or right away after a Home hold,
                               power sound on the internal speaker, power events to Home Assistant
                               and the TV's magic packet (power-notify)
   tests/                      offline tests: renders the templates and checks them (kiosk, boot, power);
-                              power-notify against local listeners
+                              power-notify, kiosk-session and kiosk-start-app with stubs
 ```
 
 ## Moonlight Qt: version and source
@@ -146,6 +146,7 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Power events sent and their result | `journalctl -b -t moonlightos-power-events` (sleep: `-b -1`) |
 | Switch renderer for an A/B test | `kiosk_prefer_drm_renderer: true/false`, re-run the playbook |
 | Switch to the cage fallback session | `kiosk_session: cage`, re-run the playbook |
+| Stream Steam Big Picture right after boot and wake | `kiosk_start_host` (and `kiosk_start_host_mac` to wake the host) in `host_vars`, re-run the playbook. App name: `kiosk_start_app`. Log: `journalctl -b -t moonlightos-start-app` |
 
 ## Local validation
 

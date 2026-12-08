@@ -1,0 +1,39 @@
+# Managed by Ansible (MoonlightOS).
+# Start app: once {{ kiosk_start_host }} answers on TCP 47989, restart the kiosk to stream "{{ kiosk_start_app }}"
+# ({{ 'at boot' if kiosk_start_on_boot | bool else '' }}{{ ' and ' if (kiosk_start_on_boot | bool and kiosk_start_on_wake | bool) else '' }}{{ 'after every resume' if kiosk_start_on_wake | bool else '' }}). Until then, and if it never answers, the menu stays.
+# kiosk-session streams the app once, then shows the menu.
+#   journalctl -b -t moonlightos-start-app
+[Unit]
+Description=MoonlightOS: stream the start app once the host answers
+After={{ kiosk_service_name }}
+{% if kiosk_start_on_wake | bool %}
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+{% endif %}
+ConditionPathExists=!/etc/moonlightos/maintenance
+
+[Service]
+# exec, not oneshot: boot does not wait for the host. If the client sleeps again during the wait,
+# the next resume finds the unit still active, and the wait (monotonic clock) goes on.
+Type=exec
+ExecStart=/usr/local/libexec/moonlightos/kiosk-start-app --host {{ kiosk_start_host }} --wait-sec {{ kiosk_start_host_wait_sec }} --kiosk-unit {{ kiosk_service_name }} --kiosk-user {{ kiosk_user }}{{ (' --mac ' ~ kiosk_start_host_mac) if kiosk_start_host_mac | length > 0 else '' }}
+RuntimeMaxSec={{ kiosk_start_host_wait_sec | int + 60 }}
+SyslogIdentifier=moonlightos-start-app
+# Root, for systemctl try-restart and the journal; writes only the marker directory.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=-/run/moonlightos/kiosk
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+{% if kiosk_start_on_boot | bool %}
+WantedBy=multi-user.target
+{% endif %}
+{% if kiosk_start_on_wake | bool %}
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+{% endif %}

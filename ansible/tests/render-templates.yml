@@ -38,6 +38,10 @@
         power_events_retry_sec: 45
         power_events_expect_start: [tv, wake]
         power_events_expect_sleep: true
+        # Start app at boot and after resume, with Wake-on-LAN of the host.
+        kiosk_start_host: 192.0.2.10
+        kiosk_start_host_mac: "02:00:00:00:00:00"
+        kiosk_start_expect_on: true
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
@@ -55,6 +59,10 @@
         power_events_tv_mac: 02-00-00-00-00-02
         power_events_expect_start: [tv]
         power_events_expect_sleep: false
+        # Start app only after resume, host by DNS name, no MAC.
+        kiosk_start_host: sunshine.example.com
+        kiosk_start_on_boot: false
+        kiosk_start_expect_on: true
       - name: kms-silent
         kiosk_session: kms
         kiosk_prefer_drm_renderer: false
@@ -73,6 +81,11 @@
         power_events_on_sleep: false
         power_events_expect_start: [wake]
         power_events_expect_sleep: false
+        # A host with both switches off: the start app stays off.
+        kiosk_start_host: 192.0.2.10
+        kiosk_start_on_boot: false
+        kiosk_start_on_wake: false
+        kiosk_start_expect_on: false
       - name: kms-events-sleep-only
         kiosk_session: kms
         kiosk_prefer_drm_renderer: false
@@ -85,6 +98,17 @@
         power_events_on_wake: false
         power_events_expect_start: []
         power_events_expect_sleep: true
+    # Values the kiosk role must refuse (restore: the role default).
+    kiosk_bad_settings:
+      - { var: kiosk_start_host, value: "192.0.2.10 extra", restore: "" }
+      - { var: kiosk_start_host, value: "host;reboot", restore: "" }
+      - { var: kiosk_start_host, value: "-x", restore: "" }
+      - { var: kiosk_start_host_mac, value: "02:00:00:00:00", restore: "" }
+      - { var: kiosk_start_host_mac, value: "0200.0000.0000", restore: "" }
+      - { var: kiosk_start_app, value: 'Steam "Big" Picture', restore: "" }
+      - { var: kiosk_start_app, value: "$(reboot)", restore: "" }
+      - { var: kiosk_start_host_wait_sec, value: 9, restore: 90 }
+      - { var: kiosk_start_on_wake, value: "yes", restore: true }
     # Values the boot role must refuse while the menu is hidden.
     boot_bad_timeouts: [0, 11, "2s", -1]
     # Values the power role must refuse (restore: the role default).
@@ -129,6 +153,37 @@
       loop_control:
         loop_var: render_case
         label: "{{ render_case.name }}"
+
+    - name: Refuse bad start app settings
+      ansible.builtin.include_tasks: kiosk-bad-setting.yml
+      loop: "{{ kiosk_bad_settings }}"
+      loop_control:
+        loop_var: kiosk_bad
+
+    - name: Refuse a host without an app
+      block:
+        - name: Set a host and no app
+          ansible.builtin.set_fact:
+            kiosk_start_host: 192.0.2.10
+            kiosk_start_app: ""
+
+        - name: Run the kiosk role's asserts (host without app)
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/kiosk/tasks/validate.yml"
+
+        - name: Fail, a host without an app was accepted
+          ansible.builtin.fail:
+            msg: kiosk_start_host without kiosk_start_app was accepted
+          register: kiosk_no_app_accepted
+      rescue:
+        - name: Fail the test if a host without an app was accepted
+          ansible.builtin.assert:
+            that:
+              - kiosk_no_app_accepted is not defined
+            quiet: true
+      always:
+        - name: Restore the start host
+          ansible.builtin.set_fact:
+            kiosk_start_host: ""
 
     - name: Refuse a hidden GRUB menu without a usable wait
       ansible.builtin.include_tasks: boot-bad-timeout.yml
