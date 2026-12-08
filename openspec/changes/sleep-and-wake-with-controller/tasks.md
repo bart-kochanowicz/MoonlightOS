@@ -21,12 +21,12 @@
 ## 4. Hardware [HW]
 
 - [x] 4.1 Run the playbook twice; verify the second run reports `changed=0` and the kiosk was not restarted. 2026-12-08: with all roles applied, every second run reported `changed=0` and ran no handlers, so the kiosk was not restarted (runs after the EDID pin removal, PR #16, and PR #17)
-- [ ] 4.2 With `power_pad_sleep_grace_sec` lowered for the test (for example 60 in `host_vars`), switch the pad off in the menu; verify the client suspends after the grace period and the journal shows why (AC-POWER-PAD-SLEEP)
-- [ ] 4.3 Switch the pad on; verify the client wakes and the menu and the pad work without a kiosk restart, and record the time from pad on to menu (AC-POWER-PAD-WAKE)
+- [x] 4.2 With `power_pad_sleep_grace_sec` lowered for the test (for example 60 in `host_vars`), switch the pad off in the menu; verify the client suspends after the grace period and the journal shows why (AC-POWER-PAD-SLEEP). 2026-12-08 with the default grace of 900 s (not lowered): pad off at 13:02:49; counting paused while an SSH session was open and restarted at 13:05:30 when it closed; 13:20:26 "Controller gone for 900 s; suspending", the power sound, `sleep.target`; woken by the pad at 13:21:45 (AC-POWER-PAD-SLEEP)
+- [ ] 4.3 Switch the pad on; verify the client wakes and the menu and the pad work without a kiosk restart, and record the time from pad on to menu (AC-POWER-PAD-WAKE). 2026-12-08 so far, on the LG TV through the UGREEN DP139 adapter: the user woke the client with the pad many times, the menu came back and the pad worked; journal of the 12:52:43 wake: the receiver re-enumerated as 3537:1040 at resume, `NRestarts=0` across the suspend. Still open: the time from pad on to menu, taken with a stopwatch (AC-POWER-PAD-WAKE, at most 20 s)
 - [ ] 4.4 After resume, start a stream; verify picture, sound and the pad (AC-POWER-RESUME)
-- [ ] 4.5 Verify the guards: no suspend if the pad comes back within the grace period, during a stream, in maintenance mode, or with an SSH session open
+- [ ] 4.5 Verify the guards: no suspend if the pad comes back within the grace period, during a stream, in maintenance mode, or with an SSH session open. 2026-12-08 so far: with an SSH session open, `pad-sleep` logged "Not counting: someone is logged in over SSH" while the pad was off. Still open: pad back within the grace period, during a stream, maintenance mode
 - [ ] 4.6 Set `power_pad_sleep_enabled: false` while a countdown runs; verify the run stops it and the client stays awake. Reboot with the pad off; verify the root hubs have `power/wakeup=enabled` and the client does not suspend at boot
-- [ ] 4.7 Repeat 4.3 and 4.4 on the TV through the DP to HDMI adapter
+- [ ] 4.7 Repeat 4.3 and 4.4 on the TV through the DP to HDMI adapter. 2026-12-08 so far: the 4.3 wake was on the TV through the DP to HDMI adapter (see 4.3). Still open: the stream after resume (4.4) on the TV
 
 ## Workflow follow-up
 
