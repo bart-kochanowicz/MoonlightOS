@@ -25,7 +25,7 @@
 
 ## 5. Hardware [HW]
 
-- [ ] 5.1 Run the playbook twice; verify the second run reports `changed=0` and the kiosk was not restarted
+- [x] 5.1 Run the playbook twice; verify the second run reports `changed=0` and the kiosk was not restarted. 2026-12-08: with all roles applied, every second run reported `changed=0` and ran no handlers, so the kiosk was not restarted (runs after the EDID pin removal, PR #16, and PR #17)
 - [ ] 5.2 Wake with the controller, with the power button, and boot from power-off; verify the power sound each time, within 1 s of waking (AC-POWER-SOUND-WAKE)
 - [ ] 5.3 Let pad sleep run (grace lowered in `host_vars`), run `systemctl suspend` and `systemctl poweroff`; verify the power sound plays before each and the transition is not delayed by more than 2 s. Run `systemctl reboot`; verify it is silent (AC-POWER-SOUND-SLEEP)
 - [ ] 5.4 Verify `/usr/local/share/moonlightos/sounds/wake.wav` from the prototype is gone and both units play `power.wav`

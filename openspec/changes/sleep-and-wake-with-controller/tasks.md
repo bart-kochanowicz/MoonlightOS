@@ -20,7 +20,7 @@
 
 ## 4. Hardware [HW]
 
-- [ ] 4.1 Run the playbook twice; verify the second run reports `changed=0` and the kiosk was not restarted
+- [x] 4.1 Run the playbook twice; verify the second run reports `changed=0` and the kiosk was not restarted. 2026-12-08: with all roles applied, every second run reported `changed=0` and ran no handlers, so the kiosk was not restarted (runs after the EDID pin removal, PR #16, and PR #17)
 - [ ] 4.2 With `power_pad_sleep_grace_sec` lowered for the test (for example 60 in `host_vars`), switch the pad off in the menu; verify the client suspends after the grace period and the journal shows why (AC-POWER-PAD-SLEEP)
 - [ ] 4.3 Switch the pad on; verify the client wakes and the menu and the pad work without a kiosk restart, and record the time from pad on to menu (AC-POWER-PAD-WAKE)
 - [ ] 4.4 After resume, start a stream; verify picture, sound and the pad (AC-POWER-RESUME)

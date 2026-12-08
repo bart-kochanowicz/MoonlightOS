@@ -12,6 +12,9 @@ the only 3840x2160@60 mode the driver sees. This script:
   5K, 8K) with VIC 16 (1080p60) in the video and 4:2:0 video data blocks;
 - fixes the block checksums. Everything else (audio, HDMI data blocks) stays as it is.
 
+Do not go below 540 MHz to save more bandwidth: the horizontal blanking (160 pixels here) carries
+HDMI audio, and with 80 pixels (529.2 MHz) an LG TV kept the picture but lost the sound.
+
 Read the input on the client from /sys/class/drm/card0-DP-1/edid while the TV is on its input.
 Usage: scripts/make-tv-edid.py tv.bin tv-4k60.bin [--clock 540]
 """

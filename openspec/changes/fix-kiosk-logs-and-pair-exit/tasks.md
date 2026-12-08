@@ -18,7 +18,7 @@
 
 ## 4. Hardware [HW]
 
-- [ ] 4.1 Run the playbook twice; verify the first run restarts the kiosk once and the second reports `changed=0`
+- [x] 4.1 Run the playbook twice; verify the first run restarts the kiosk once and the second reports `changed=0`. 2026-12-07: first run restarted the kiosk once, second run `changed=0`. 2026-12-08: with all roles applied, every second run reported `changed=0` and ran no handlers, so the kiosk was not restarted (runs after the EDID pin removal, PR #16, and PR #17)
 - [ ] 4.2 After a stream, verify `journalctl -b -t moonlight-kiosk` shows `Renderer '` and a `Global video stats` block, and that `sudo moonlightos-diag` shows them in its Moonlight section
 - [ ] 4.3 Run `sudo moonlightos-pair <sunshine-address>` for a host that is not paired yet, enter the PIN, and verify the helper returns by itself with exit code 0 and the kiosk menu comes back
 - [ ] 4.4 Run it with a wrong PIN; verify it returns within seconds with a non-zero exit code and the kiosk menu comes back. Run it with `MOONLIGHTOS_PAIR_TIMEOUT=60` and no PIN; verify it returns after about a minute the same way
