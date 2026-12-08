@@ -33,6 +33,8 @@ kiosk_eglfs_output_mode: "3840x2160@60"
 # draws. Rescue steps: docs/troubleshooting.md, "Boot screen".
 boot_grub_menu_hidden: true
 boot_grub_timeout_sec: 2
+# GRUB stays in text mode, clears the screen and prints no "Loading Linux" on the default entry.
+boot_grub_quiet: true
 boot_splash_enabled: true
 boot_splash_retain: true
 

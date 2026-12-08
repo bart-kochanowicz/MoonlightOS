@@ -35,7 +35,9 @@ WorkingDirectory=~
 # Opens a logind session on seat0 for {{ kiosk_tty }}: XDG_RUNTIME_DIR, device ACLs, DRM master.
 PAMName=moonlightos-kiosk
 TTYPath=/dev/{{ kiosk_tty }}
-TTYReset=yes
+# No reset at start by default (kiosk_tty_reset): it would switch tty1 to text mode and end the
+# boot logo before Moonlight draws. getty@{{ kiosk_tty }} resets the terminal for every login prompt.
+TTYReset={{ 'yes' if kiosk_tty_reset else 'no' }}
 TTYVHangup=yes
 TTYVTDisallocate=yes
 StandardInput=tty-fail

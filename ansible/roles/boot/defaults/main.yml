@@ -1,6 +1,7 @@
 ---
 # Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
-# boot_grub_menu_hidden, boot_grub_timeout_sec, boot_splash_enabled, boot_splash_retain.
+# boot_grub_menu_hidden, boot_grub_timeout_sec, boot_grub_quiet, boot_splash_enabled,
+# boot_splash_retain.
 # Change them there (or in host_vars), not here, or the change has no effect.
 # Every change here takes effect at the next boot (the playbook runs update-grub/update-initramfs).
 
@@ -9,6 +10,13 @@
 # 1-10 s while the menu is hidden; without a wait the menu cannot be reached. false: Debian's menu.
 boot_grub_menu_hidden: true
 boot_grub_timeout_sec: 2
+
+# Keep GRUB's own output off the TV: GRUB stays in the BIOS text mode (GRUB_TERMINAL=console, so no
+# graphics mode switch and no TV sync), clears the screen before the wait, and the default entry
+# prints no "Loading Linux" lines (quiet_boot="1" in Debian's /etc/grub.d/10_linux, a conffile of
+# grub-common). Recovery and "Advanced options" entries still print them. The menu behind Esc is
+# Debian's text menu. false: Debian's GRUB output, and 10_linux as shipped.
+boot_grub_quiet: true
 
 # Plymouth with the MoonlightOS logo (scripts/make-boot-logo.py) and "quiet splash loglevel=3" on
 # the normal boot entries; recovery entries keep their boot text. Debian's Plymouth initramfs hook

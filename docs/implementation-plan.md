@@ -127,8 +127,14 @@ Steps:
 
 ### Boot screen
 
-Role `boot`, OpenSpec change `silent-boot-with-logo`. First reboot after applying only with a USB
-keyboard on the client and someone at the TV.
+Role `boot`, OpenSpec changes `silent-boot-with-logo` and `fewer-boot-screen-changes`. First
+reboot after applying only with a USB keyboard on the client and someone at the TV.
+
+Expected sequence on the TV: Lenovo logo → black (sync) → at most a flash of GRUB's own text →
+black (sync to 4K) → MoonlightOS logo → Moonlight menu. First boots on 2026-12-08, before
+`fewer-boot-screen-changes`, showed eleven steps: a second Lenovo logo (GRUB's graphics mode),
+"Loading Linux" and a black gap before the menu; 28 s from the power button to the menu (40 s
+before the `boot` role).
 
 | ID | Criterion |
 | --- | --- |
