@@ -272,7 +272,8 @@ Rescue at the machine, from the GRUB menu:
 - **Recovery entry** ("Advanced options for Debian" → "(recovery mode)"): boots with all boot text
   (no `splash`). It asks for the root password; with a locked root account it may not give a shell.
 - **Edited kernel line**, which works with a locked root account: select the normal entry, press
-  `e`, on the `linux` line delete `quiet splash` and add `systemd.mask=moonlight-kiosk.service`, then
+  `e`, on the `linux` line delete `splash`, both `quiet` (the line has Debian's and the role's) and
+  `loglevel=3`, add `systemd.mask=moonlight-kiosk.service`, then
   Ctrl-X. The boot text is shown, the kiosk does not start, and tty1 has a login prompt for the
   admin user (`sudo` works). The change is for this boot only.
 - Over SSH, `sudo moonlightos-maintenance on` does the same for every boot until `off`.

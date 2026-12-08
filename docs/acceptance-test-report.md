@@ -72,6 +72,13 @@ change; 1 frame = 4.17 ms.
 | AC-KIOSK-REPAIR | | |
 | AC-KIOSK-STREAM | | |
 | AC-ANSIBLE-IDEMPOTENT | | run 2 recap: ; run 3 (check) recap: |
+| AC-BOOT-SILENT | | steps seen on the TV: ; power button to menu: s |
+| AC-BOOT-MENU | | Esc: ; Shift: |
+| AC-BOOT-RESCUE | | recovery entry: ; edited kernel line, admin login and `sudo -v`: |
+| AC-BOOT-HANDOFF | | black screen between logo and menu yes/no |
+| AC-BOOT-FALLBACK | | maintenance reboot prompt: ; crash-loop prompt: ; cursor yes/no |
+| AC-BOOT-OFF | | poweroff / power button / reboot: logo, text, sound |
+| AC-BOOT-REVERT | | `dpkg --verify grub-common plymouth`: |
 
 ## Power checks (phase 3)
 
