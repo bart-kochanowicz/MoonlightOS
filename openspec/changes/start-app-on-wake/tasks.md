@@ -1,0 +1,43 @@
+# Tasks
+
+## 1. Kiosk session [LOCAL]
+
+- [ ] 1.1 Add the settings from design.md (`kiosk_start_host`, `kiosk_start_app`, `kiosk_start_host_mac`, `kiosk_start_on_boot`, `kiosk_start_on_wake`, `kiosk_start_host_wait_sec`) to `ansible/roles/kiosk/defaults/main.yml`. Add the app name and the switches (not the host or the MAC) to `ansible/inventory/group_vars/moonlight_clients.yml`. Add asserts for them. Verify the render test passes with the defaults and fails for a bad MAC and for a host with a space
+- [ ] 1.2 Write `MOONLIGHTOS_START_HOST` and `MOONLIGHTOS_START_APP` to `kiosk.env` (empty when off), and add a `tmpfiles.d` entry for `/run/moonlightos/kiosk` (kiosk user, 0755). Verify with the render test
+- [ ] 1.3 Change `kiosk-session`: with arguments, pass them through as today. Without arguments, a marker and a host set: delete the marker, run `stream` without `exec`, then `exec` the menu. Under `cage`, run both steps inside one compositor. Log which path ran. Verify `bash -n`, shellcheck, and a local dry run with a stub `moonlight-qt` on `PATH` (a variable that overrides `/usr/bin/moonlight-qt`) for: no marker, marker, marker with an empty host, arguments (`pair`), and both session types
+
+## 2. Start helper and unit [LOCAL]
+
+- [ ] 2.1 Add `ansible/roles/kiosk/files/kiosk-start-app` (Python standard library) as in design.md:
+  - guards (kiosk active, no maintenance file, no stream, using the same `ss` check as `pad-sleep`);
+  - waiting for the link, and for TCP 47989 on the host on the monotonic clock;
+  - a magic packet to the host's address on UDP 9 and 47998 every 5 s when a MAC is set;
+  - the guards again, then the marker and `systemctl try-restart`;
+  - log lines under `moonlightos-start-app`.
+
+  Verify `py_compile`, and a local test (`ansible/tests/test-kiosk-start-app.py`, `unittest`) against a TCP listener on 127.0.0.1 and a UDP listener with the guards stubbed: the host answers at once, the host answers after a few seconds (packets seen meanwhile), the host never answers (exits after the wait, no marker), a stream appears during the wait (no marker), and a MAC with `:` and with `-`. Call the test from `scripts/validate.sh`
+- [ ] 2.2 Add the template `moonlightos-start-app.service`: oneshot, `After=moonlight-kiosk.service`, `[Install]` for `multi-user.target` and/or the four sleep targets per switch, `TimeoutStartSec` = wait + 30, `SyslogIdentifier=moonlightos-start-app`. Install and enable it when the host and app are set, and disable and remove it otherwise, with a `reenable` handler when `[Install]` changes. Verify with the render test: each switch combination, none, and `After=` the sleep targets for wake
+
+## 3. Docs [LOCAL]
+
+- [ ] 3.1 Add AC-KIOSK-START-APP and AC-KIOSK-START-APP-WAKE to `docs/implementation-plan.md` (phase 3), with HW register entries for "`moonlight-qt stream` draws and streams under EGLFS on this client" and "time from host wake to TCP 47989 answering". Add the settings to the README operating table, with the `host_vars` example using placeholders (`192.0.2.10`, `02:00:00:00:00:00`). Add a "The start app does not start" section to `docs/troubleshooting.md` (`journalctl -t moonlightos-start-app`, `moonlight-qt list <host>` for app names, ARP offload on the host). Verify with markdownlint and the address check
+
+## 4. Integration [LOCAL]
+
+- [ ] 4.1 Run `openspec validate start-app-on-wake --strict` and `scripts/validate.sh`; verify it ends with `All local checks passed.`
+
+## 5. Hardware [HW]
+
+- [ ] 5.1 Run the playbook twice with the host and MAC in `host_vars`; verify the second run reports `changed=0` and the kiosk was not restarted by the second run
+- [ ] 5.2 Cold boot with the host awake; verify logo, then menu, then Big Picture streams with sound and controller, and record the time from power-on (AC-KIOSK-START-APP)
+- [ ] 5.3 Put the client and the host to sleep for at least 30 minutes, then switch the pad on. Verify the menu comes back, the host wakes from the client's packet, and Big Picture streams once the host answers. Record the times: pad on → menu → host answering → stream (AC-KIOSK-START-APP-WAKE)
+- [ ] 5.4 End the stream with Start+Select+LB+RB and, separately, by closing Big Picture on the host; verify the menu appears and the app is not started again. Kill `moonlight-qt` during the start app's stream; verify the menu comes back, not the app
+- [ ] 5.5 With the host off, wake the client; verify the menu stays after the wait and the journal says so. During a wait, start a stream by hand from the menu; verify it is not cut off
+- [ ] 5.6 Turn on maintenance mode and resume; verify no start. Run `moonlightos-pair`; verify pairing works and no start happens meanwhile
+- [ ] 5.7 Set a wrong app name; verify Moonlight's error, then the menu, and no loop
+
+## Workflow follow-up
+
+- Independent of `notify-home-assistant-on-power`, which may be merged before or after this change.
+  With both, the host gets packets from the client and from Home Assistant, which is harmless.
+- Archive after the [HW] tasks are done.
