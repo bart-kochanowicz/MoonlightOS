@@ -20,7 +20,7 @@
 
 - [x] 4.1 Run the playbook twice with the pin set; verify the first run installs it and the second reports `changed=0`. 2026-12-07: first run changed=10 (file, hook, GRUB drop-in, update-initramfs, update-grub, applied at once, kiosk restarted), second run changed=0
 - [x] 4.2 Reboot; verify `/proc/cmdline` has `drm.edid_firmware`, the connector lists 3840x2160@60 at 540 MHz and no 594 MHz mode, and the menu runs at 540 MHz. 2026-12-07: all three hold, the ELD is valid (`LG TV SSCR2`)
-- [ ] 4.3 Start a 4K60 stream; verify it stays at 540 MHz, does not flicker, and has sound
+- [x] 4.3 Start a 4K60 stream; verify it stays at 540 MHz, does not flicker, and has sound. Result 2026-12-07, did not pass: the stream stayed at 540 MHz with sound, but dropped out every few minutes and more often the longer it ran. The Co2 cable caused this, not the pin: at 594 MHz the same cable flickered or lost the signal at once. Superseded: the UGREEN DP139 adapter carries 594 MHz, and the pin was removed (task 4.4)
 - [x] 4.4 After the new adapter arrives: remove the setting, run the playbook, reboot; verify the TV's own EDID is back. 2026-12-08 with a UGREEN DP139 active adapter: the run removed the file, hook and GRUB drop-in, but "Clear the pinned EDID now" failed: `echo reset` writes 6 bytes and the 6.12 kernel takes only the exact 5-byte `reset` (EIO); fixed with `printf reset` in both handlers. After the reboot `/proc/cmdline` has no `drm.edid_firmware`, the connector EDID is the adapter's own, the menu runs 3840x2160@60 at 594 MHz and the ELD is valid
 
 ## Workflow follow-up

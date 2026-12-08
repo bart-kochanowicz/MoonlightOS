@@ -89,11 +89,16 @@ options are:
 
 - A short **active** DP 1.2 to HDMI 2.0 adapter (4K60 RGB/4:4:4, 18 Gbps, for example Club 3D
   CAC-1070/CAC-2070, Delock 62734, CalDigit or Belkin DP 1.2 to HDMI 2.0) and a certified Premium
-  High Speed or Ultra High Speed HDMI cable of 1-2 m.
+  High Speed or Ultra High Speed HDMI cable of 1-2 m. Tested on 2026-12-08: a UGREEN DP139
+  (0.2 m) with a high-speed HDMI cable runs the menu at the standard 594 MHz timing, stable and with
+  a valid audio ELD; a long stream is still to be checked. It sends its own EDID (DisplayPort interface, 4K60 at 594 MHz, LPCM 2.0), so the TV's input settings
+  still apply but no pin is needed.
 - A slower 4K60 timing. The TV rejected CVT reduced blanking (533.25 MHz, vertical total 2222), but
   after the input settings above were right it accepted 540 MHz (CTA vertical timing, horizontal
-  total 4000), and that cable carried it. A Qt modeline alone is not enough: Moonlight switches the
-  TV to the matching mode from the connector's list (594 MHz) when a stream starts, in full-screen
+  total 4000), and that cable carried it. A stream still dropped out every few minutes, and more
+  often the longer it ran, so treat the pin as a stopgap. Keep the horizontal blanking at 160 pixels
+  or more: at 529.2 MHz (80 pixels) the TV showed a picture but HDMI audio was gone. A Qt modeline
+  alone is not enough: Moonlight switches the TV to the matching mode from the connector's list (594 MHz) when a stream starts, in full-screen
   and borderless mode alike. Only a mode list without the 594 MHz entries keeps it at 540 MHz.
   To get one, pin a modified copy of the TV's EDID:
 
