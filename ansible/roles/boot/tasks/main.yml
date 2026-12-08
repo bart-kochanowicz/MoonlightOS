@@ -31,8 +31,8 @@
   notify: Update GRUB for the boot screen
 
 # Runs after 05_debian_theme; everything in grub.cfg runs before the hidden wait, so the wait is a
-# black text screen instead of "Welcome to GRUB!".
-- name: Clear the screen before the GRUB wait
+# black text screen instead of "Welcome to GRUB!", and without the blinking VGA cursor.
+- name: Clear the screen and hide the cursor before the GRUB wait
   ansible.builtin.copy:
     src: grub.d-06_moonlightos_clear
     dest: /etc/grub.d/06_moonlightos_clear

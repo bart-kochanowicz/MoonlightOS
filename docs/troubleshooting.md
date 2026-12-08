@@ -249,14 +249,15 @@ How the logo reaches Moonlight: the kiosk runs `plymouth deactivate` first (Plym
 master, its picture stays), Moonlight replaces the picture without a mode set, and
 `plymouth-quit.service` quits Plymouth only once no plane shows Plymouth's buffer (`plymouth-handoff-wait`,
 at most 10 s). Quitting Plymouth while its picture is on screen disables the plane: that is a black
-screen. The cursor is off during boot (`vt.global_cursor_default=0`); `moonlightos-cursor.service`
+screen. The cursor is off during boot: GRUB switches off the VGA hardware cursor (`outb` in the
+clear script) and Linux keeps it off (`vt.global_cursor_default=0`); `moonlightos-cursor.service`
 turns the default back on afterwards, so login prompts on tty1 have one.
 
 ```sh
 cat /proc/cmdline                          # normal boot: ... quiet splash loglevel=3 vt.global_cursor_default=0
 cat /etc/default/grub.d/moonlightos-boot.cfg   # GRUB_TERMINAL=console with boot_grub_quiet
 grep -n '^quiet_boot' /etc/grub.d/10_linux     # "1" with boot_grub_quiet, Debian ships "0"
-ls -l /etc/grub.d/06_moonlightos_clear         # prints "clear" into grub.cfg
+sh /etc/grub.d/06_moonlightos_clear           # clear, insmod iorw, outb 0x3d4 0x0a, outb 0x3d5 0x20
 grep -n '^TTYReset' /etc/systemd/system/moonlight-kiosk.service   # no (kiosk_tty_reset: false)
 plymouth-set-default-theme                 # moonlightos
 lsinitramfs /boot/initrd.img-$(uname -r) | grep -E "themes/moonlightos|i915.ko"

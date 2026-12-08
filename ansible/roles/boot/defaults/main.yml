@@ -12,9 +12,9 @@ boot_grub_menu_hidden: true
 boot_grub_timeout_sec: 2
 
 # Keep GRUB's own output off the TV: GRUB stays in the BIOS text mode (GRUB_TERMINAL=console, so no
-# graphics mode switch and no TV sync), clears the screen before the wait, and the default entry
-# prints no "Loading Linux" lines (quiet_boot="1" in Debian's /etc/grub.d/10_linux, a conffile of
-# grub-common). Recovery and "Advanced options" entries still print them. The menu behind Esc is
+# graphics mode switch and no TV sync), clears the screen and switches off the VGA cursor before
+# the wait, and the default entry prints no "Loading Linux" lines (quiet_boot="1" in Debian's
+# /etc/grub.d/10_linux, a conffile of grub-common). Recovery and "Advanced options" entries still print them. The menu behind Esc is
 # Debian's text menu. false: Debian's GRUB output, and 10_linux as shipped.
 boot_grub_quiet: true
 

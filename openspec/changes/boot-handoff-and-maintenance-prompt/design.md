@@ -31,7 +31,12 @@ session launcher (it runs as the kiosk user); a newer Plymouth with `CLOSEFB` (n
 `getty@tty1` stays ordered after `plymouth-quit-wait.service`, so a fallback prompt waits at most
 the 10 s of the hand-off.
 
-**Cursor.** `vt.global_cursor_default=0` is appended with `splash` in the GRUB drop-in.
+**Cursor.** The blinking "_" seen on the TV is the VGA hardware cursor that BIOS and GRUB leave
+on; with `quiet`, Linux prints nothing before i915 takes over and so never touches it. The
+fewer-boot-screen-changes clear script therefore also emits `insmod iorw`, `outb 0x3d4 0x0a`,
+`outb 0x3d5 0x20` (CRTC cursor start register, bit 5 "cursor off"); `outb` is in grub-pc 2.12's
+`iorw` module (BIOS boot, no lockdown). Tried by hand on 2026-12-08: no cursor, no GRUB error.
+`vt.global_cursor_default=0` is appended with `splash` in the GRUB drop-in.
 `moonlightos-cursor.service` (oneshot, boot role, `After=plymouth-quit.service`, wanted by
 multi-user) writes 1 back. The kiosk never resets tty1 (`TTYReset=no`), so its console stays
 without a cursor; getty's reset gives every login prompt its cursor. Rejected: leaving the cursor
