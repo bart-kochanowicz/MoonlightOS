@@ -58,6 +58,19 @@ for script in "${python_scripts[@]}"; do
 done
 rm -rf "$pycache_dir"
 
+# Helper tests against local listeners on 127.0.0.1 (unittest, standard library only).
+step "helper tests (ansible/tests/test-*.py)"
+for test_script in ansible/tests/test-*.py; do
+    [[ -f $test_script ]] || continue
+    echo "$test_script"
+    if test_output="$(PYTHONDONTWRITEBYTECODE=1 python3 "$test_script" 2>&1)"; then
+        printf '%s\n' "$test_output" | tail -n 3
+    else
+        printf '%s\n' "$test_output"
+        fail "$test_script"
+    fi
+done
+
 step "shellcheck"
 if have shellcheck; then
     shellcheck -x "${shell_scripts[@]}" || fail shellcheck
@@ -118,6 +131,19 @@ ansible-playbook -i "$inventory" site.yml --syntax-check || fail "syntax-check"
 
 step "render templates for both session types"
 ansible-playbook -i localhost, -c local tests/render-templates.yml || fail "render templates"
+
+step "power event URL kept out of the output (check mode, --diff)"
+if secret_output="$(ansible-playbook -i localhost, -c local --check --diff tests/power-events-secret.yml 2>&1)"; then
+    if grep -q 'secret-id-must-not-be-shown' <<<"$secret_output"; then
+        printf '%s\n' "$secret_output"
+        fail "the power event URL appears in the Ansible output"
+    else
+        echo "URL not shown"
+    fi
+else
+    printf '%s\n' "$secret_output"
+    fail "tests/power-events-secret.yml"
+fi
 
 step "ansible-lint"
 if have ansible-lint; then

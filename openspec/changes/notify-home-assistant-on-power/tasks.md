@@ -2,30 +2,30 @@
 
 ## 1. Helper [LOCAL]
 
-- [ ] 1.1 Add `ansible/roles/power/files/power-notify` (Python standard library) with the commands `wake`, `sleep` and `tv`, as described in design.md: URL from `$CREDENTIALS_DIRECTORY/url`, POST of `{"event": ...}` with a verifying TLS context, the wake retry loop (`--retry-sec`), a single attempt with a 2 s timeout for sleep, waiting for a carrier and a default route, the magic packet sent three times to the limited broadcast address (`<broadcast>`), UDP port 9, log lines that show the host but never the path, and exit code 0 when nothing is configured. Verify `python3 -m py_compile` through `scripts/validate.sh`
-- [ ] 1.2 Add a local test (`ansible/tests/test-power-notify.py`, `unittest`) that runs the helper against a local `http.server` on 127.0.0.1 and a UDP listener: body and headers of wake and sleep, a 500 followed by a 200 (one retry, then stop), a server that never answers (sleep returns within 3 s), and the 102-byte packet for a MAC with `:` and with `-` separators. The test points the helper at a test interface/route so the link wait passes. Call it from `scripts/validate.sh`. Verify the test fails when the helper is broken, for example with the wrong packet length
+- [x] 1.1 Add `ansible/roles/power/files/power-notify` (Python standard library) with the commands `wake`, `sleep` and `tv`, as described in design.md: URL from `$CREDENTIALS_DIRECTORY/url`, POST of `{"event": ...}` with a verifying TLS context, the wake retry loop (`--retry-sec`), a single attempt with a 2 s timeout for sleep, waiting for a carrier and a default route, the magic packet sent three times to the limited broadcast address (`<broadcast>`), UDP port 9, log lines that show the host but never the path, and exit code 0 when nothing is configured. Verify `python3 -m py_compile` through `scripts/validate.sh`
+- [x] 1.2 Add a local test (`ansible/tests/test-power-notify.py`, `unittest`) that runs the helper against a local `http.server` on 127.0.0.1 and a UDP listener: body and headers of wake and sleep, a 500 followed by a 200 (one retry, then stop), a server that never answers (sleep returns within 3 s), and the 102-byte packet for a MAC with `:` and with `-` separators. The test points the helper at a test interface/route so the link wait passes. Call it from `scripts/validate.sh`. Verify the test fails when the helper is broken, for example with the wrong packet length
 
 ## 2. Role [LOCAL]
 
-- [ ] 2.1 Add `power_events_url`, `power_events_on_wake`, `power_events_on_sleep`, `power_events_retry_sec` and `power_events_tv_mac` to `ansible/roles/power/defaults/main.yml`, and the switches (not the URL or the MAC) to `ansible/inventory/group_vars/moonlight_clients.yml`. Add asserts to `tasks/validate.yml` (URL scheme, MAC format, booleans, window ≥ 5). Verify the render test passes with the defaults and fails for a bad URL and a bad MAC
-- [ ] 2.2 Install the helper. Write `/etc/moonlightos/power-events.url` (root, 0600) with `no_log: true` and `diff: false` when the URL is set, and remove it when the URL is empty. Verify with `ansible-playbook --check --diff` on the render play that no URL appears in the output
-- [ ] 2.3 Add templates for `moonlightos-power-events-resume.service`, `moonlightos-power-events-suspend.service` and `moonlightos-power-events.service` (ordering, `LoadCredential=`, `DynamicUser=yes`, `SyslogIdentifier=moonlightos-power-events`, sandboxing with `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, timeouts, `Conflicts=` between suspend and resume, reboot check in `ExecStop=`). Generalise `tasks/sound-unit.yml` into an include that installs and enables, or disables and removes, any optional power unit, and use it for the sound units and the three new ones. Verify the sound units render byte-identical to before
-- [ ] 2.4 Extend `ansible/tests/render-case.yml`. With the URL and MAC empty, no event units are installed. With only the MAC set, only `tv` is called. With the URL and sleep off, there is no suspend unit. In every case, no rendered unit contains the URL, the power-off unit is `After=network-online.target`, and the suspend unit has `TimeoutStartSec=3`. Verify with `scripts/validate.sh`
+- [x] 2.1 Add `power_events_url`, `power_events_on_wake`, `power_events_on_sleep`, `power_events_retry_sec` and `power_events_tv_mac` to `ansible/roles/power/defaults/main.yml`, and the switches (not the URL or the MAC) to `ansible/inventory/group_vars/moonlight_clients.yml`. Add asserts to `tasks/validate.yml` (URL scheme, MAC format, booleans, window ≥ 5). Verify the render test passes with the defaults and fails for a bad URL and a bad MAC
+- [x] 2.2 Install the helper. Write `/etc/moonlightos/power-events.url` (root, 0600) with `no_log: true` and `diff: false` when the URL is set, and remove it when the URL is empty. Verify with `ansible-playbook --check --diff` on the render play that no URL appears in the output
+- [x] 2.3 Add templates for `moonlightos-power-events-resume.service`, `moonlightos-power-events-suspend.service` and `moonlightos-power-events.service` (ordering, `LoadCredential=`, `DynamicUser=yes`, `SyslogIdentifier=moonlightos-power-events`, sandboxing with `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, timeouts, `Conflicts=` between suspend and resume, reboot check in `ExecStop=`). Generalise `tasks/sound-unit.yml` into an include that installs and enables, or disables and removes, any optional power unit, and use it for the sound units and the three new ones. Verify the sound units render byte-identical to before
+- [x] 2.4 Extend `ansible/tests/render-case.yml`. With the URL and MAC empty, no event units are installed. With only the MAC set, only `tv` is called. With the URL and sleep off, there is no suspend unit. In every case, no rendered unit contains the URL, the power-off unit is `After=network-online.target`, and the suspend unit has `TimeoutStartSec=3`. Verify with `scripts/validate.sh`
 
 ## 3. Docs [LOCAL]
 
-- [ ] 3.1 Add `docs/home-assistant.md` with:
+- [x] 3.1 Add `docs/home-assistant.md` with:
   - the contract (method, URL form, body, timing, no event on reboot);
   - the `host_vars` example with placeholders (`https://ha.example.com/api/webhook/<id>`, `02:00:00:00:00:00`);
   - an example Home Assistant automation with placeholders: webhook trigger with `local_only`, TV on, then `media_player.select_source`, Wake-on-LAN of the host, TV off on sleep only on the client's input;
   - the prerequisites (TV "Turn on via Wi-Fi/LAN", wired or Wi-Fi MAC, HTTPS reachable from the client's network).
 
   Verify with markdownlint and the address check in `scripts/validate.sh`
-- [ ] 3.2 Add AC-POWER-NOTIFY, AC-POWER-TV-WAKE and AC-POWER-CHAIN to `docs/implementation-plan.md` (phase 3, items 3 and 4), with HW register entries for "the TV wakes from a magic packet sent by the client" and "time from resume to the first accepted wake event". Add the settings to the README operating table and a "TV or host does not wake with the client" section to `docs/troubleshooting.md` (`journalctl -t moonlightos-power-events`). Verify with markdownlint
+- [x] 3.2 Add AC-POWER-NOTIFY, AC-POWER-TV-WAKE and AC-POWER-CHAIN to `docs/implementation-plan.md` (phase 3, items 3 and 4), with HW register entries for "the TV wakes from a magic packet sent by the client" and "time from resume to the first accepted wake event". Add the settings to the README operating table and a "TV or host does not wake with the client" section to `docs/troubleshooting.md` (`journalctl -t moonlightos-power-events`). Verify with markdownlint
 
 ## 4. Integration [LOCAL]
 
-- [ ] 4.1 Run `openspec validate notify-home-assistant-on-power --strict` and `scripts/validate.sh`; verify it ends with `All local checks passed.`
+- [x] 4.1 Run `openspec validate notify-home-assistant-on-power --strict` and `scripts/validate.sh`; verify it ends with `All local checks passed.`
 
 ## 5. Hardware: client side [HW]
 

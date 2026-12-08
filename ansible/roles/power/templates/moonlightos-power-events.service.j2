@@ -1,0 +1,53 @@
+# Managed by Ansible (MoonlightOS).
+# Power events at boot ({{ power_events_on_start | join(' and ') if power_events_on_start else 'none' }}) and at power-off ({{ 'the sleep event' if power_events_sleep | bool else 'none' }}); power-notify.
+# Active from boot to shutdown. A unit that only started at shutdown would find the network already
+# going down; this one is stopped before the network (After=network-online.target), and its ExecStop
+# sends the sleep event unless a reboot is queued. DefaultDependencies=no keeps multi-user.target
+# from waiting for the network through this unit; the shutdown dependencies are then set by hand.
+# Resume and suspend are moonlightos-power-events-resume/-suspend.service.
+#   journalctl -b -t moonlightos-power-events
+[Unit]
+Description=MoonlightOS: power events at boot and power-off
+DefaultDependencies=no
+Wants=network-online.target
+After=basic.target network-online.target dbus.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+# simple, not oneshot: active at once, so a power-off during the wake retries still runs ExecStop.
+Type=simple
+RemainAfterExit=yes
+{% if power_events_on_start %}
+ExecStart=-{{ power_events_helper }} {{ power_events_start_args }}
+{% else %}
+ExecStart=/usr/bin/true
+{% endif %}
+{% if power_events_sleep | bool %}
+# systemctl list-jobs over D-Bus finds a queued reboot; then nothing is sent.
+ExecStop=-{{ power_events_helper }} --unless-reboot sleep
+{% endif %}
+TimeoutStopSec=6
+SyslogIdentifier=moonlightos-power-events
+{% if power_events_wake | bool or power_events_sleep | bool %}
+# The URL is a secret: a credential, not in the environment, the command line or systemctl show.
+LoadCredential=url:{{ power_events_url_file }}
+{% endif %}
+DynamicUser=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectHome=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

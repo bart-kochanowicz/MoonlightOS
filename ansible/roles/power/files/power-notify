@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Announce the client's power transitions and wake the TV. Managed by Ansible.
+
+    power-notify [--tv-mac MAC] [--retry-sec N] [--unless-reboot] EVENT...
+
+EVENT is one or more of, run in the order given:
+
+  tv     Wait up to 15 s for a carrier and a default route, then broadcast a Wake-on-LAN magic
+         packet for --tv-mac on UDP port 9, three times, 1 s apart.
+  wake   POST {"event": "wake"} to the power event URL. Waits for the link, then tries every 2 s
+         (3 s per attempt) until a 2xx answer or --retry-sec have passed.
+  sleep  POST {"event": "sleep"}, a single attempt with a 2 s timeout. With --unless-reboot,
+         nothing is sent while a reboot is queued (systemctl list-jobs).
+
+The URL is a secret: it is read from the systemd credential "url" ($CREDENTIALS_DIRECTORY/url) and
+log lines name its host, never its path. Without a URL, wake and sleep do nothing. Failures are
+logged and the exit code stays 0, so a power transition never fails because of the network.
+
+Run by moonlightos-power-events*.service; logs: journalctl -t moonlightos-power-events
+Standard library only. The options after "testing" only exist for ansible/tests/test-power-notify.py.
+"""
+
+import argparse
+import json
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+LINK_WAIT_SEC = 15
+WAKE_ATTEMPT_SEC = 3
+WAKE_INTERVAL_SEC = 2
+SLEEP_TIMEOUT_SEC = 2
+TV_PACKETS = 3
+TV_INTERVAL_SEC = 1
+REBOOT_TARGETS = {"reboot.target", "kexec.target", "soft-reboot.target"}
+MAC_RE = re.compile(r"^([0-9A-Fa-f]{2})([:-][0-9A-Fa-f]{2}){5}$")
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+# --- Link ----------------------------------------------------------------------------------------
+def default_route_iface(route_file):
+    """Interface of the first IPv4 default route that is up, from /proc/net/route, or None."""
+    try:
+        with open(route_file, encoding="ascii") as routes:
+            next(routes, None)  # header
+            for line in routes:
+                fields = line.split()
+                if len(fields) >= 4 and fields[1] == "00000000" and int(fields[3], 16) & 0x1:
+                    return fields[0]
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def has_carrier(net_dir, iface):
+    try:
+        with open(os.path.join(net_dir, iface, "carrier"), encoding="ascii") as carrier:
+            return carrier.read().strip() == "1"
+    except OSError:  # reading carrier fails while the interface is down
+        return False
+
+
+def wait_for_link(args, deadline):
+    """Wait until the default route's interface has a carrier. True if it has before deadline."""
+    while True:
+        iface = default_route_iface(args.route_file)
+        if iface and has_carrier(args.net_dir, iface):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.5)
+
+
+# --- Magic packet ---------------------------------------------------------------------------------
+def magic_packet(mac):
+    """6 x 0xFF, then the MAC 16 times: 102 bytes."""
+    return b"\xff" * 6 + bytes.fromhex(re.sub("[:-]", "", mac)) * 16
+
+
+def send_tv(args):
+    if not args.tv_mac:
+        log("tv: no TV MAC configured, nothing sent.")
+        return
+    if not wait_for_link(args, time.monotonic() + LINK_WAIT_SEC):
+        log(f"tv: no network link after {LINK_WAIT_SEC} s, sending anyway.")
+    packet = magic_packet(args.tv_mac)
+    sent = 0
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for attempt in range(TV_PACKETS):
+            if attempt:
+                time.sleep(TV_INTERVAL_SEC)
+            try:
+                sock.sendto(packet, (args.wol_address, args.wol_port))
+                sent += 1
+            except OSError as err:
+                log(f"tv: magic packet for {args.tv_mac} not sent: {err.strerror or err}.")
+    if sent:
+        log(f"tv: magic packet for {args.tv_mac} broadcast {sent} time(s) on UDP port {args.wol_port}.")
+
+
+# --- Webhook --------------------------------------------------------------------------------------
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is not accepted: it would turn the POST into a GET or send it elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def read_url(args):
+    path = args.url_file
+    if not path:
+        cred_dir = os.environ.get("CREDENTIALS_DIRECTORY")
+        if not cred_dir:
+            return None
+        path = os.path.join(cred_dir, "url")
+    try:
+        with open(path, encoding="utf-8") as url_file:
+            return url_file.read().strip() or None
+    except OSError:
+        return None
+
+
+def url_host(url):
+    """Host (and port) of the URL, the only part that may be logged."""
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or "?"
+    return f"{host}:{parts.port}" if parts.port else host
+
+
+def post(opener, url, event, timeout):
+    """One attempt. Returns (accepted, description); the description never holds the URL."""
+    request = urllib.request.Request(
+        url,
+        data=json.dumps({"event": event}).encode("ascii"),
+        headers={"Content-Type": "application/json", "User-Agent": "moonlightos-power-notify"},
+        method="POST",
+    )
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            status = response.status
+    except urllib.error.HTTPError as err:
+        return False, f"HTTP {err.code}"
+    except urllib.error.URLError as err:
+        reason = err.reason
+        return False, getattr(reason, "strerror", None) or str(reason)
+    except (OSError, ValueError) as err:  # timeouts while reading, malformed URL
+        return False, getattr(err, "strerror", None) or str(err) or type(err).__name__
+    if 200 <= status < 300:
+        return True, f"HTTP {status}"
+    return False, f"HTTP {status}"
+
+
+def make_opener():
+    # The default context verifies the certificate and the host name against the system store.
+    context = ssl.create_default_context()
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), NoRedirect())
+
+
+def send_wake(args, url, opener):
+    host = url_host(url)
+    started = time.monotonic()
+    deadline = started + args.retry_sec
+    if not wait_for_link(args, deadline):
+        log(f"wake: no network link within {args.retry_sec} s, event to {host} not sent.")
+        return
+    attempt = 0
+    while True:
+        attempt += 1
+        timeout = max(0.5, min(WAKE_ATTEMPT_SEC, deadline - time.monotonic()))
+        accepted, detail = post(opener, url, "wake", timeout)
+        elapsed = time.monotonic() - started
+        if accepted:
+            log(f"wake: event accepted by {host} ({detail}, attempt {attempt}, {elapsed:.1f} s).")
+            return
+        log(f"wake: attempt {attempt} to {host} failed: {detail}.")
+        if time.monotonic() + WAKE_INTERVAL_SEC >= deadline:
+            log(f"wake: giving up after {attempt} attempt(s) in {elapsed:.1f} s.")
+            return
+        time.sleep(WAKE_INTERVAL_SEC)
+
+
+def reboot_queued(systemctl):
+    try:
+        jobs = subprocess.run(
+            [systemctl, "list-jobs", "--no-legend", "--plain"],
+            capture_output=True, text=True, timeout=2, check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    for line in jobs.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] in REBOOT_TARGETS and fields[2] == "start":
+            return True
+    return False
+
+
+def send_sleep(args, url, opener):
+    host = url_host(url)
+    if args.unless_reboot and reboot_queued(args.systemctl):
+        log("sleep: a reboot is queued, no event sent.")
+        return
+    accepted, detail = post(opener, url, "sleep", SLEEP_TIMEOUT_SEC)
+    if accepted:
+        log(f"sleep: event accepted by {host} ({detail}).")
+    else:
+        log(f"sleep: event to {host} failed: {detail}.")
+
+
+# --- Main -----------------------------------------------------------------------------------------
+def mac_address(value):
+    if value and not MAC_RE.match(value):  # argparse also passes the "" default through here
+        raise argparse.ArgumentTypeError("expected six hex byte pairs separated by ':' or '-'")
+    return value
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="Announce power transitions and wake the TV.")
+    parser.add_argument("events", nargs="+", choices=["tv", "wake", "sleep"], metavar="EVENT",
+                        help="tv, wake or sleep, run in the order given")
+    parser.add_argument("--tv-mac", type=mac_address, default="", help="MAC address of the TV")
+    parser.add_argument("--retry-sec", type=float, default=60.0,
+                        help="how long the wake event is retried (default 60)")
+    parser.add_argument("--unless-reboot", action="store_true",
+                        help="send no sleep event while a reboot is queued")
+    testing = parser.add_argument_group("testing")
+    testing.add_argument("--url-file", default="", help=argparse.SUPPRESS)
+    testing.add_argument("--route-file", default="/proc/net/route", help=argparse.SUPPRESS)
+    testing.add_argument("--net-dir", default="/sys/class/net", help=argparse.SUPPRESS)
+    testing.add_argument("--wol-address", default="<broadcast>", help=argparse.SUPPRESS)
+    testing.add_argument("--wol-port", type=int, default=9, help=argparse.SUPPRESS)
+    testing.add_argument("--systemctl", default="systemctl", help=argparse.SUPPRESS)
+    return parser.parse_args(argv)
+
+
+def main(argv):
+    args = parse_args(argv)
+    url = None
+    opener = None
+    if any(event in ("wake", "sleep") for event in args.events):
+        url = read_url(args)
+        opener = make_opener()
+    for event in args.events:
+        if event == "tv":
+            send_tv(args)
+        elif url is None:
+            log(f"{event}: no power event URL configured, nothing sent.")
+        elif event == "wake":
+            send_wake(args, url, opener)
+        else:
+            send_sleep(args, url, opener)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -51,6 +51,7 @@ docs/
   moonlight-qt-on-debian.md   upstream check: version, install source, Qt version, embedded/gpuslow
   first-test-m720q.md         step-by-step manual vertical test on the M720q (phase 1)
   troubleshooting.md          diagnostic checklist (kiosk, display, VA-API, audio, controller, VLANs)
+  home-assistant.md           power events to a Home Assistant webhook and the TV's wake: contract, example
   acceptance-test-report.md   template for recording measurements
 scripts/
   build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
@@ -76,8 +77,10 @@ ansible/
                               maintenance mode
   roles/power/                wake with the controller (USB root hub wakeup), suspend after the
                               controller has been off for a while or right away after a Home hold,
-                              power sound on the internal speaker
-  tests/                      offline test: renders the templates and checks them (kiosk, boot, power)
+                              power sound on the internal speaker, power events to Home Assistant
+                              and the TV's magic packet (power-notify)
+  tests/                      offline tests: renders the templates and checks them (kiosk, boot, power);
+                              power-notify against local listeners
 ```
 
 ## Moonlight Qt: version and source
@@ -139,6 +142,8 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Play the power sound by hand | `sudo systemctl start moonlightos-wake-sound.service` |
 | Turn the power sound off or change it | `power_sound_on_boot` / `_on_wake` / `_on_sleep` / `_on_poweroff`, `power_sound_mixer` (volume); regenerate the file with `scripts/make-power-sound.py`; re-run the playbook |
 | Turn Home-button sleep off | `power_guide_sleep_enabled: false`, re-run the playbook |
+| TV on and host awake with the client (Home Assistant) | `power_events_url` (webhook, a secret) and `power_events_tv_mac` in `host_vars`, re-run the playbook; see `docs/home-assistant.md` |
+| Power events sent and their result | `journalctl -b -t moonlightos-power-events` (sleep: `-b -1`) |
 | Switch renderer for an A/B test | `kiosk_prefer_drm_renderer: true/false`, re-run the playbook |
 | Switch to the cage fallback session | `kiosk_session: cage`, re-run the playbook |
 
@@ -166,5 +171,6 @@ gates and the skills are described in [`docs/ai-workflow.md`](docs/ai-workflow.m
 
 ## Out of scope for the MVP
 
-Wake-on-LAN (client and host) and LG power and input switching through Home Assistant are the rest
-of phase 3. A custom ISO, HDR, MQTT and LG remote control are separate extensions. See [`docs/implementation-plan.md`](docs/implementation-plan.md).
+Waking the client over the network is not done (the controller wakes it). The host's Wake-on-LAN
+and the LG TV's power and input are done by Home Assistant from the client's power events
+(`docs/home-assistant.md`); that automation lives outside this repository. A custom ISO, HDR, MQTT and LG remote control are separate extensions. See [`docs/implementation-plan.md`](docs/implementation-plan.md).

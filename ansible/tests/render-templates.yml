@@ -16,6 +16,9 @@
         power_pad_usb_vendor: "3537"
         power_pad_usb_product: "1040"
         power_udev_product: 3537/1040/*
+        # Power events: no URL, no TV MAC (role defaults), so no event units.
+        power_events_expect_start: []
+        power_events_expect_sleep: false
         # Power sound: all four on, default mixer (role defaults).
         # Boot screen: hidden menu, 2 s, splash, logo kept until Moonlight (role defaults).
       - name: kms-drm-dp1
@@ -30,6 +33,11 @@
         power_sound_mixer: []
         boot_grub_menu_hidden: false
         kiosk_tty_reset: true
+        power_events_url: https://ha.example.com/api/webhook/render-test-id
+        power_events_tv_mac: "02:00:00:00:00:01"
+        power_events_retry_sec: 45
+        power_events_expect_start: [tv, wake]
+        power_events_expect_sleep: true
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
@@ -43,6 +51,10 @@
         power_guide_hold_sec: 5
         boot_grub_timeout_sec: 5
         boot_splash_retain: false
+        # Only the TV MAC: magic packets, no webhook.
+        power_events_tv_mac: 02-00-00-00-00-02
+        power_events_expect_start: [tv]
+        power_events_expect_sleep: false
       - name: kms-silent
         kiosk_session: kms
         kiosk_prefer_drm_renderer: false
@@ -56,13 +68,46 @@
         power_sound_on_poweroff: false
         boot_splash_enabled: false
         boot_grub_quiet: false
+        # URL with sleep events off: no suspend unit, no ExecStop at power-off.
+        power_events_url: https://ha.example.com/api/webhook/render-test-id
+        power_events_on_sleep: false
+        power_events_expect_start: [wake]
+        power_events_expect_sleep: false
+      - name: kms-events-sleep-only
+        kiosk_session: kms
+        kiosk_prefer_drm_renderer: false
+        kiosk_eglfs_output_name: ""
+        power_pad_usb_vendor: "3537"
+        power_pad_usb_product: "1040"
+        power_udev_product: 3537/1040/*
+        # URL with wake events off: the boot unit only carries the power-off event.
+        power_events_url: https://ha.example.com/api/webhook/render-test-id
+        power_events_on_wake: false
+        power_events_expect_start: []
+        power_events_expect_sleep: true
     # Values the boot role must refuse while the menu is hidden.
     boot_bad_timeouts: [0, 11, "2s", -1]
+    # Values the power role must refuse (restore: the role default).
+    power_bad_settings:
+      - { var: power_events_url, value: "ha.example.com/api/webhook/x", restore: "" }
+      - { var: power_events_url, value: "ftp://ha.example.com/x", restore: "" }
+      - { var: power_events_url, value: "https://ha.example.com/a b", restore: "" }
+      - { var: power_events_tv_mac, value: "02:00:00:00:00", restore: "" }
+      - { var: power_events_tv_mac, value: "0200.0000.0001", restore: "" }
+      - { var: power_events_tv_mac, value: "zz:00:00:00:00:01", restore: "" }
+      - { var: power_events_retry_sec, value: 4, restore: 60 }
+      - { var: power_events_retry_sec, value: "1m", restore: 60 }
+      - { var: power_events_on_wake, value: "yes", restore: true }
   tasks:
     - name: Load role defaults
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../roles/{{ item }}/defaults/main.yml"
       loop: [base, hardware, boot, kiosk, power]
+
+    # Derived values (templated lazily, so they follow each case's set_fact).
+    - name: Load the power role's derived vars
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../roles/power/vars/main.yml"
 
     # Cases set power_sound_mixer with set_fact, which outlives the case; keep the role default.
     - name: Remember the default mixer list
@@ -90,6 +135,12 @@
       loop: "{{ boot_bad_timeouts }}"
       loop_control:
         loop_var: boot_bad_timeout
+
+    - name: Refuse bad power event settings
+      ansible.builtin.include_tasks: power-bad-setting.yml
+      loop: "{{ power_bad_settings }}"
+      loop_control:
+        loop_var: power_bad
 
     # The GRUB clear script's output is pasted into grub.cfg as GRUB commands.
     - name: Run the GRUB clear-screen script

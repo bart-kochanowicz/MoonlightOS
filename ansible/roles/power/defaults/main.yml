@@ -2,7 +2,8 @@
 # Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
 # power_pad_sleep_enabled, power_pad_usb_vendor, power_pad_usb_product, power_pad_sleep_grace_sec,
 # power_sound_on_*, power_sound_card, power_sound_device, power_sound_mixer,
-# power_guide_sleep_enabled, power_guide_hold_sec.
+# power_guide_sleep_enabled, power_guide_hold_sec, power_events_on_wake, power_events_on_sleep.
+# power_events_url and power_events_tv_mac are set per host in host_vars.
 # Change them there (or in host_vars), not here, or the change has no effect.
 
 # Suspend the client once the controller has been switched off for power_pad_sleep_grace_sec
@@ -42,3 +43,18 @@ power_sound_user: "{{ kiosk_user | default('moonlight') }}"
 # The pad-sleep guards still apply.
 power_guide_sleep_enabled: true
 power_guide_hold_sec: 3
+
+# --- Power events and TV wake ---------------------------------------------------------------
+# POST {"event": "wake"} after every resume and at boot, and {"event": "sleep"} before every suspend
+# and power-off (not on reboot), to a Home Assistant webhook. See docs/home-assistant.md.
+# The URL is a secret: set it in host_vars only. Empty: no events.
+#   power_events_url: "https://ha.example.com/api/webhook/<id>"
+power_events_url: ""
+power_events_on_wake: true
+power_events_on_sleep: true
+# How long the wake event is retried while the network comes back (seconds, at least 5).
+power_events_retry_sec: 60
+# MAC of the TV (host_vars): a Wake-on-LAN broadcast after every resume and at boot, so the TV
+# switches on with the client. Empty: no packet. Wi-Fi TVs want their Wi-Fi MAC.
+#   power_events_tv_mac: "02:00:00:00:00:00"
+power_events_tv_mac: ""

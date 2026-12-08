@@ -1,0 +1,39 @@
+# Managed by Ansible (MoonlightOS).
+# Power events, before every suspend: the sleep event (power-notify), one attempt. Power-off is the
+# ExecStop of moonlightos-power-events.service.
+# Wanted by sleep.target and ordered before it; DefaultDependencies=no as for the sleep sound. It stops
+# a wake event that is still being retried (Conflicts=, and the ordering puts that stop first), so a
+# late "wake" never arrives after this "sleep". TimeoutStartSec bounds the delay to the suspend.
+#   journalctl -b -1 -t moonlightos-power-events
+[Unit]
+Description=MoonlightOS: sleep event before suspend
+DefaultDependencies=no
+Before=sleep.target
+After=moonlightos-power-events-resume.service
+Conflicts=moonlightos-power-events-resume.service
+
+[Service]
+Type=oneshot
+ExecStart=-{{ power_events_helper }} sleep
+TimeoutStartSec=3
+SyslogIdentifier=moonlightos-power-events
+# The URL is a secret: a credential, not in the environment, the command line or systemctl show.
+LoadCredential=url:{{ power_events_url_file }}
+DynamicUser=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectHome=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=sleep.target

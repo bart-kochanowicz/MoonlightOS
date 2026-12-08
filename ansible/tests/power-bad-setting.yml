@@ -1,0 +1,26 @@
+---
+# The power role's asserts must refuse this value. A value that is accepted fails the test.
+- name: Try {{ power_bad.var ~ '=' ~ power_bad.value }}
+  block:
+    - name: Set the bad value ({{ power_bad.var ~ '=' ~ power_bad.value }})
+      ansible.builtin.set_fact:
+        "{{ power_bad.var }}": "{{ power_bad.value }}"
+
+    - name: Run the power role's asserts ({{ power_bad.var ~ '=' ~ power_bad.value }})
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/power/tasks/validate.yml"
+
+    - name: Fail, the value was accepted ({{ power_bad.var ~ '=' ~ power_bad.value }})
+      ansible.builtin.fail:
+        msg: "{{ power_bad.var }}={{ power_bad.value }} was accepted"
+      register: power_bad_accepted
+  rescue:
+    - name: Fail the test if the bad value was accepted ({{ power_bad.var ~ '=' ~ power_bad.value }})
+      ansible.builtin.assert:
+        that:
+          - power_bad_accepted is not defined
+        fail_msg: "{{ power_bad.var }}={{ power_bad.value }} was accepted"
+        quiet: true
+  always:
+    - name: Restore {{ power_bad.var }}
+      ansible.builtin.set_fact:
+        "{{ power_bad.var }}": "{{ power_bad.restore }}"

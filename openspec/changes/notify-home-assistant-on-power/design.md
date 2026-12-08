@@ -49,7 +49,8 @@ fire the automations that listen to it. Alternatives:
 - REST API with a long-lived token: the token grants full control of Home Assistant, which is far
   more than the client needs.
 
-**One Python helper, not `curl` in the unit.** `power-notify wake|sleep|tv` reads the URL from a
+**One Python helper, not `curl` in the unit.** `power-notify [options] EVENT...` (events `tv`,
+`wake`, `sleep`, run in the order given, so one `ExecStart=` does `tv wake`) reads the URL from a
 systemd credential and posts the event with `urllib.request` (the default context verifies TLS
 against the system store). It retries the wake event in its own loop and sends the magic packet with
 a `SO_BROADCAST` UDP socket. Using a Python helper also lets the log lines show the host but never
@@ -70,7 +71,7 @@ it does not show up in the process environment. `LoadCredential=` is in systemd 
 | --- | --- | --- |
 | `moonlightos-power-events-resume.service` | the four sleep targets, `After=` them (like the wake sound) | `tv` (if MAC) and `wake` (if URL and wake on) |
 | `moonlightos-power-events-suspend.service` | `sleep.target`, `Before=sleep.target`, `DefaultDependencies=no` | `sleep` (if URL and sleep on), `TimeoutStartSec=3` |
-| `moonlightos-power-events.service` | `multi-user.target`, `After=network-online.target`, `Type=oneshot`, `RemainAfterExit=yes` | `ExecStart`: `tv` and `wake`. `ExecStop`: `sleep` unless a reboot is queued |
+| `moonlightos-power-events.service` | `multi-user.target`, `After=network-online.target`, `Type=simple`, `RemainAfterExit=yes`, `DefaultDependencies=no` | `ExecStart`: `tv` and `wake`. `ExecStop`: `sleep` unless a reboot is queued |
 
 Power-off differs from the power sound. Take a unit that starts during shutdown and has an ordering
 dependency on the network. systemd orders the network's stop job before its start job, whether the
@@ -81,7 +82,13 @@ network. It detects a reboot with `systemctl list-jobs` (a queued `reboot.target
 then sends nothing. A wrong guess only costs a TV off/on.
 
 The boot unit's `Wants=network-online.target` delays only that unit. The kiosk does not wait for the
-network (`start-kiosk-without-network`), and nothing orders after this unit.
+network (`start-kiosk-without-network`). A target orders itself after the units it wants unless they
+set `DefaultDependencies=no`, so the boot unit sets it, and `multi-user.target` does not wait for the
+network through it. It then lists the shutdown dependencies itself (`After=basic.target`,
+`Conflicts=` and `Before=shutdown.target`), plus `After=dbus.service`, because the reboot check asks
+systemd over D-Bus as an unprivileged dynamic user. It is `Type=simple`, not `oneshot`: a oneshot
+unit is not active until `ExecStart=` ends, and `ExecStop=` only runs for an active unit, so a
+power-off during the wake retries would send nothing.
 
 **Retry window after resume.** The wake request waits for a default route and a carrier on its
 interface. It then tries every 2 s, with a 3 s timeout per attempt, until a 2xx answer comes back or
@@ -106,8 +113,9 @@ Assistant still has to see the event.
 | `power_events_retry_sec` | `60` | role default |
 | `power_events_tv_mac` | `""` (off) | `host_vars` |
 
-The role installs the resume and boot units when the URL with wake on, or the MAC, is set. It
-installs the suspend unit when the URL with sleep on is set. Otherwise it removes them, with the
+The role installs the resume unit when the URL with wake on, or the MAC, is set, and the boot unit
+in those cases and also when only sleep events are on (it carries the power-off event). It installs
+the suspend unit when the URL with sleep on is set. Otherwise it removes them, with the
 same "install or remove" include the sound units use, generalised to any optional power unit.
 Asserts: the URL matches `^https?://`, the MAC matches six hex pairs separated by `:` or `-`, the
 switches are booleans, and the window is at least 5.

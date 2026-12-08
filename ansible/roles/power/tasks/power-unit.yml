@@ -1,0 +1,38 @@
+---
+# One optional power unit (power_optional_units in vars/main.yml): installed while it is wanted
+# (main.yml enables it after the handlers ran), disabled and removed otherwise.
+# A unit file with an empty [Install] reads as "static", which systemd_service cannot disable
+# idempotently, hence removal instead of an always-installed, disabled unit.
+# Removing a unit does not stop it: a running power event unit stays until the next shutdown.
+- name: Install {{ power_unit }}
+  ansible.builtin.template:
+    src: "{{ power_unit }}.j2"
+    dest: "/etc/systemd/system/{{ power_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: power_unit_on | bool
+  notify:
+    - Reload systemd units for power
+    - Re-enable optional power units
+
+- name: Look for the unit to remove, {{ power_unit }}
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ power_unit }}"
+  register: power_unit_file
+  when: not (power_unit_on | bool)
+
+- name: Disable {{ power_unit }}
+  ansible.builtin.systemd_service:
+    name: "{{ power_unit }}"
+    enabled: false
+  when:
+    - not (power_unit_on | bool)
+    - power_unit_file.stat.exists
+
+- name: Remove {{ power_unit }}
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ power_unit }}"
+    state: absent
+  when: not (power_unit_on | bool)
+  notify: Reload systemd units for power

@@ -148,28 +148,38 @@
     path: /usr/local/share/moonlightos/sounds/wake.wav
     state: absent
 
-- name: Install or remove the power sound units
-  ansible.builtin.include_tasks: sound-unit.yml
-  loop:
-    - { unit: moonlightos-wake-sound.service, wanted: "{{ power_sound_on_boot or power_sound_on_wake }}" }
-    - { unit: moonlightos-sleep-sound.service, wanted: "{{ power_sound_on_sleep or power_sound_on_poweroff }}" }
+# --- Power events and TV wake (docs/home-assistant.md) -------------------------------------
+- name: Install the power event helper
+  ansible.builtin.copy:
+    src: power-notify
+    dest: "{{ power_events_helper }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write or remove the power event URL
+  ansible.builtin.include_tasks: events-url.yml
+
+# --- Optional units: power sound and power events --------------------------------------------
+- name: Install or remove the optional power units
+  ansible.builtin.include_tasks: power-unit.yml
+  loop: "{{ power_optional_units }}"
   loop_control:
     label: "{{ item.unit }}"
   vars:
-    sound_unit: "{{ item.unit }}"
-    sound_unit_on: "{{ item.wanted }}"
+    power_unit: "{{ item.unit }}"
+    power_unit_on: "{{ item.wanted }}"
 
 # The daemon reload and "reenable" handlers must run before enabling a new or changed unit file.
-- name: Run power handlers before enabling the sound units
+- name: Run power handlers before enabling the optional units
   ansible.builtin.meta: flush_handlers
 
-- name: Enable the power sound units that are on
+# Enabled only: starting a power event unit now would wake the TV or send events mid-run.
+- name: Enable the optional power units that are on
   ansible.builtin.systemd_service:
     name: "{{ item.unit }}"
     enabled: true
-  loop:
-    - { unit: moonlightos-wake-sound.service, wanted: "{{ power_sound_on_boot or power_sound_on_wake }}" }
-    - { unit: moonlightos-sleep-sound.service, wanted: "{{ power_sound_on_sleep or power_sound_on_poweroff }}" }
+  loop: "{{ power_optional_units }}"
   loop_control:
     label: "{{ item.unit }}"
   when: item.wanted | bool

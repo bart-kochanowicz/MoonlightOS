@@ -19,6 +19,11 @@
     boot_splash_retain: "{{ render_case.boot_splash_retain | default(true) }}"
     boot_grub_quiet: "{{ render_case.boot_grub_quiet | default(true) }}"
     kiosk_tty_reset: "{{ render_case.kiosk_tty_reset | default(false) }}"
+    power_events_url: "{{ render_case.power_events_url | default('') }}"
+    power_events_tv_mac: "{{ render_case.power_events_tv_mac | default('') }}"
+    power_events_on_wake: "{{ render_case.power_events_on_wake | default(true) }}"
+    power_events_on_sleep: "{{ render_case.power_events_on_sleep | default(true) }}"
+    power_events_retry_sec: "{{ render_case.power_events_retry_sec | default(60) }}"
 
 - name: Check power settings with the role's asserts ({{ render_case.name }})
   ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/power/tasks/validate.yml"
@@ -51,6 +56,9 @@
     - { role: power, src: moonlightos-sleep-sound.service.j2, dest: moonlightos-sleep-sound.service }
     - { role: power, src: moonlightos-pad-guide@.service.j2, dest: moonlightos-pad-guide@.service }
     - { role: power, src: 92-moonlightos-pad-guide.rules.j2, dest: pad-guide.rules }
+    - { role: power, src: moonlightos-power-events.service.j2, dest: moonlightos-power-events.service }
+    - { role: power, src: moonlightos-power-events-resume.service.j2, dest: moonlightos-power-events-resume.service }
+    - { role: power, src: moonlightos-power-events-suspend.service.j2, dest: moonlightos-power-events-suspend.service }
   loop_control:
     label: "{{ item.dest }}"
 
@@ -154,6 +162,71 @@
       - "'DeviceAllow=/dev/input/%I r' in rendered_guide_unit.splitlines()"
       - "'SyslogIdentifier=moonlightos-pad-guide' in rendered_guide_unit.splitlines()"
       - "'systemctl' not in rendered_guide_unit"
+    quiet: true
+
+- name: Check rendered power event units ({{ render_case.name }})
+  vars:
+    case_dir: "{{ render_root }}/{{ render_case.name }}"
+    ev_boot: "{{ lookup('file', case_dir ~ '/moonlightos-power-events.service') }}"
+    ev_resume: "{{ lookup('file', case_dir ~ '/moonlightos-power-events-resume.service') }}"
+    ev_suspend: "{{ lookup('file', case_dir ~ '/moonlightos-power-events-suspend.service') }}"
+    ev_all: "{{ ev_boot ~ ev_resume ~ ev_suspend }}"
+    wanted: "{{ power_optional_units | items2dict(key_name='unit', value_name='wanted') }}"
+    expect_start: "{{ render_case.power_events_expect_start }}"
+    expect_sleep: "{{ render_case.power_events_expect_sleep }}"
+    helper: /usr/local/libexec/moonlightos/power-notify
+    credential: LoadCredential=url:/etc/moonlightos/power-events.url
+    sleep_targets: suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+    start_re: "{{ '^ExecStart=-' ~ helper ~ ' .* ' ~ (expect_start | join(' ')) ~ '$' }}"
+  ansible.builtin.assert:
+    that:
+      # Which units the role installs; none with the URL and the MAC empty.
+      - (wanted['moonlightos-power-events-resume.service'] | bool) == (expect_start | length > 0)
+      - (wanted['moonlightos-power-events-suspend.service'] | bool) == expect_sleep
+      - (wanted['moonlightos-power-events.service'] | bool) == (expect_start | length > 0 or expect_sleep)
+      - power_events_on_start == expect_start
+      # What they run: tv only with a MAC, wake only with the URL.
+      - expect_start | length == 0 or ev_resume.splitlines() | select('match', start_re) | list | length == 1
+      - expect_start | length == 0 or ev_boot.splitlines() | select('match', start_re) | list | length == 1
+      - expect_start | length > 0 or 'ExecStart=/usr/bin/true' in ev_boot.splitlines()
+      - ('--tv-mac ' ~ power_events_tv_mac) in ev_resume or 'tv' not in expect_start
+      - ('--retry-sec' in ev_resume) == ('wake' in expect_start)
+      - (credential in ev_resume.splitlines()) == ('wake' in expect_start)
+      - (credential in ev_boot.splitlines()) == ('wake' in expect_start or expect_sleep)
+      - credential in ev_suspend.splitlines()
+      - (('ExecStop=-' ~ helper ~ ' --unless-reboot sleep') in ev_boot.splitlines()) == expect_sleep
+      - ev_suspend.splitlines() | select('match', '^ExecStart=-' ~ helper ~ ' sleep$') | list | length == 1
+      # The URL never ends up in a unit (it is a credential).
+      - power_events_url == '' or power_events_url not in ev_all
+      - "'render-test-id' not in ev_all"
+      - "'webhook' not in ev_all"
+      # Boot and power-off: stopped before the network, multi-user.target does not wait for it.
+      - "'After=basic.target network-online.target dbus.service' in ev_boot.splitlines()"
+      - "'Wants=network-online.target' in ev_boot.splitlines()"
+      - "'DefaultDependencies=no' in ev_boot.splitlines()"
+      - "'Conflicts=shutdown.target' in ev_boot.splitlines()"
+      - "'Before=shutdown.target' in ev_boot.splitlines()"
+      - "'Type=simple' in ev_boot.splitlines()"
+      - "'RemainAfterExit=yes' in ev_boot.splitlines()"
+      - "'WantedBy=multi-user.target' in ev_boot.splitlines()"
+      - "'reboot.target' not in ev_all"
+      # Resume: after the sleep targets, like the wake sound; the timeout covers the retry window.
+      - ('After=' ~ sleep_targets) in ev_resume.splitlines()
+      - ('WantedBy=' ~ sleep_targets) in ev_resume.splitlines()
+      - ('TimeoutStartSec=' ~ (power_events_retry_sec | int + 30)) in ev_resume.splitlines()
+      # Suspend: one bounded attempt, and a wake still being retried is stopped first.
+      - "'TimeoutStartSec=3' in ev_suspend.splitlines()"
+      - "'DefaultDependencies=no' in ev_suspend.splitlines()"
+      - "'Before=sleep.target' in ev_suspend.splitlines()"
+      - "'Conflicts=moonlightos-power-events-resume.service' in ev_suspend.splitlines()"
+      - "'After=moonlightos-power-events-resume.service' in ev_suspend.splitlines()"
+      - "'WantedBy=sleep.target' in ev_suspend.splitlines()"
+      # Sandboxing and logs, in all three.
+      - ev_all.splitlines() | select('equalto', 'DynamicUser=yes') | list | length == 3
+      - ev_all.splitlines() | select('equalto', 'SyslogIdentifier=moonlightos-power-events') | list | length == 3
+      - ev_all.splitlines() | select('equalto', 'RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6') | list | length == 3
+      - ev_all.splitlines() | select('equalto', 'CapabilityBoundingSet=') | list | length == 3
+      - ev_all | regex_search('(^|[^%])%([^%]|$)', multiline=True) is none
     quiet: true
 
 # update-grub sources /etc/default/grub, then /etc/default/grub.d/*.cfg in name order: the boot

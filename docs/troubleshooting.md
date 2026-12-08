@@ -234,6 +234,35 @@ udevadm info /dev/input/by-id/*event-joystick | grep -E "ID_VENDOR_ID|ID_MODEL_I
 - [ ] The pad does not switch itself off when Home is held: then nothing happens on purpose (a
       suspend with the pad on would be undone the moment it is switched off). Switch it off by hand.
 
+### TV or host does not wake with the client
+
+```sh
+journalctl -b -t moonlightos-power-events          # tv packets, wake attempts and their result
+journalctl -b -1 -t moonlightos-power-events       # the sleep event before the last suspend or power-off
+systemctl list-units 'moonlightos-power-events*' --all
+ls /etc/systemd/system/{sleep,suspend,multi-user}.target.wants/ | grep power-events
+sudo systemctl start moonlightos-power-events-resume.service   # tv and wake by hand
+```
+
+- [ ] No log lines at all: `power_events_url` and `power_events_tv_mac` are empty, so no unit is
+      installed. Set them in `host_vars` and re-run the playbook.
+- [ ] `wake: attempt N ... failed`: the line names the error (`HTTP 404`, `certificate verify
+      failed`, `Name or service not known`, `timed out`). A certificate error means Home Assistant's
+      certificate does not verify against the system store; a redirect counts as a failure, so use the
+      final `https://` URL.
+- [ ] `wake: event accepted` but nothing happens: Home Assistant accepts every webhook ID. Check the
+      automation's trace in Home Assistant, and that the ID in `host_vars` matches its trigger.
+- [ ] TV stays off although the log shows `tv: magic packet ... broadcast`: network wake is off on the
+      TV ("Turn on via Wi-Fi"), the MAC is the wrong one (a Wi-Fi TV wants its Wi-Fi MAC), or the TV
+      is not on the client's network. Test from a laptop on the same network with any WoL tool.
+- [ ] TV on but on the wrong input: the source name in the automation does not match the TV's
+      `source_list` in Home Assistant.
+- [ ] Host stays asleep: the host's adapter needs Wake on Magic Packet, and for a unicast packet
+      from another VLAN also ARP offload. A host that wakes after a short sleep but not after 30
+      minutes has lost its ARP entry on the gateway. See `docs/home-assistant.md`, "Prerequisites".
+- [ ] A reboot sent a `sleep` event: `systemctl list-jobs` did not show the reboot job in time.
+      Harmless (TV off and on again); note it in the report.
+
 ## 9. Boot screen, GRUB menu and rescue
 
 The GRUB menu is hidden (role `boot`). To get it, press **Esc** (or F4, or hold Shift) on a USB
