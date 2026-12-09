@@ -44,6 +44,15 @@ power_sound_user: "{{ kiosk_user | default('moonlight') }}"
 power_guide_sleep_enabled: true
 power_guide_hold_sec: 3
 
+# --- Sleep when the host goes away ----------------------------------------------------------
+# When a stream ends with a lost connection ("Sleep" or "Shut down" on the host, a PC restart, a long
+# network outage) and the Sunshine host (kiosk_sunshine_host) then does not answer on TCP 47989 for
+# power_host_sleep_wait_sec seconds (10 to 600), the client shows the menu and suspends. A stream
+# ended from the controller or by the app quitting does not count. The maintenance and SSH guards
+# apply. Without kiosk_sunshine_host the helper is not installed.
+power_host_sleep_enabled: true
+power_host_sleep_wait_sec: 30
+
 # --- Power events and TV wake ---------------------------------------------------------------
 # POST {"event": "wake"} after every resume and at boot, and {"event": "sleep"} before every suspend
 # and power-off (not on reboot), to a Home Assistant webhook. See docs/home-assistant.md.

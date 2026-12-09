@@ -15,6 +15,7 @@
   notify:
     - Reload systemd units for power
     - Re-enable optional power units
+    - Restart the host-away sleep watcher
 
 - name: Look for the unit to remove, {{ power_unit }}
   ansible.builtin.stat:

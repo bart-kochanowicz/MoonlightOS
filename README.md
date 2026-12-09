@@ -138,7 +138,8 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Stream statistics of the last session | `journalctl -b -t moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
 | Put the client to sleep | Hold Home on the controller until it switches off; the client suspends right away, and during a stream it ends the stream first. Or switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`), but not while a stream runs |
 | Wake the client | Switch the controller on, or press the power button |
-| Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep`; Home holds: `journalctl -b -t moonlightos-pad-guide` |
+| Put the client to sleep from the PC | Choose "Sleep" (or "Shut down") in Big Picture during a stream; when the host stays silent for 30 s (`power_host_sleep_wait_sec`) the client suspends and the TV goes off. A PC restart during a stream does the same. Off: `power_host_sleep_enabled: false` |
+| Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep`; Home holds: `journalctl -b -t moonlightos-pad-guide`; after the PC went away: `journalctl -b -t moonlightos-host-sleep` |
 | Play the power sound by hand | `sudo systemctl start moonlightos-wake-sound.service` |
 | Turn the power sound off or change it | `power_sound_on_boot` / `_on_wake` / `_on_sleep` / `_on_poweroff`, `power_sound_mixer` (volume); regenerate the file with `scripts/make-power-sound.py`; re-run the playbook |
 | Turn Home-button sleep off | `power_guide_sleep_enabled: false`, re-run the playbook |

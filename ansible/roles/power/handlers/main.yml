@@ -14,6 +14,14 @@
   when: item.wanted | bool
   changed_when: true
 
+# A new helper or unit (another wait) takes effect in a running watcher only after a restart. Runs
+# with the other handlers before main.yml starts the watcher, so it may also be the first start.
+- name: Restart the host-away sleep watcher
+  ansible.builtin.systemd_service:
+    name: moonlightos-host-sleep.service
+    state: restarted
+  when: power_host_sleep_wanted | bool
+
 - name: Reload udev rules
   ansible.builtin.command: udevadm control --reload
   changed_when: true

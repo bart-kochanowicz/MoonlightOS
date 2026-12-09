@@ -26,11 +26,16 @@
       - power_sound_mixer | rejectattr('value', 'defined') | list | length == 0
       - power_guide_sleep_enabled | type_debug == 'bool'
       - power_guide_hold_sec | float >= 1
+      - power_host_sleep_enabled | type_debug == 'bool'
+      - power_host_sleep_wait_sec | string is match('^[0-9]+$')
+      - power_host_sleep_wait_sec | int >= 10
+      - power_host_sleep_wait_sec | int <= 600
     fail_msg: >-
       power_sound_on_boot/_on_wake/_on_sleep/_on_poweroff must be true or false, power_sound_card an
       ALSA card name (aplay -l), power_sound_device a device number, and power_sound_mixer a list of
       {name, value} for amixer sset. power_guide_sleep_enabled must be true or false and power_guide_hold_sec
-      at least 1 (seconds).
+      at least 1 (seconds). power_host_sleep_enabled must be true or false and power_host_sleep_wait_sec
+      a whole number of seconds from 10 to 600.
     quiet: true
 
 # The message names the settings, never the URL's value (it is a secret).

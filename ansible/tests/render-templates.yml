@@ -42,6 +42,10 @@
         kiosk_start_host: 192.0.2.10
         kiosk_start_host_mac: "02:00:00:00:00:00"
         kiosk_start_expect_on: true
+        # Host-away sleep with a host and a longer wait.
+        kiosk_sunshine_host: 192.0.2.10
+        power_host_sleep_wait_sec: 45
+        power_host_sleep_expect_on: true
       - name: cage
         kiosk_session: cage
         kiosk_prefer_drm_renderer: false
@@ -63,6 +67,10 @@
         kiosk_start_host: sunshine.example.com
         kiosk_start_on_boot: false
         kiosk_start_expect_on: true
+        # A host, but host-away sleep turned off.
+        kiosk_sunshine_host: sunshine.example.com
+        power_host_sleep_enabled: false
+        power_host_sleep_expect_on: false
       - name: kms-silent
         kiosk_session: kms
         kiosk_prefer_drm_renderer: false
@@ -118,6 +126,10 @@
       - { var: power_events_url, value: "https://ha.example.com/a b", restore: "" }
       - { var: power_events_tv_mac, value: "02:00:00:00:00", restore: "" }
       - { var: power_events_tv_mac, value: "0200.0000.0001", restore: "" }
+      - { var: power_host_sleep_wait_sec, value: 5, restore: 30 }
+      - { var: power_host_sleep_wait_sec, value: 601, restore: 30 }
+      - { var: power_host_sleep_wait_sec, value: "abc", restore: 30 }
+      - { var: power_host_sleep_enabled, value: "yes", restore: true }
       - { var: power_events_tv_mac, value: "zz:00:00:00:00:01", restore: "" }
       - { var: power_events_retry_sec, value: 4, restore: 60 }
       - { var: power_events_retry_sec, value: "1m", restore: 60 }

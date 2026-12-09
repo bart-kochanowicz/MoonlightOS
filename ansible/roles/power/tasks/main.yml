@@ -160,7 +160,32 @@
 - name: Write or remove the power event URL
   ansible.builtin.include_tasks: events-url.yml
 
-# --- Optional units: power sound and power events --------------------------------------------
+# --- Sleep when the host goes away ---------------------------------------------------------
+- name: Install the host-away sleep helper
+  ansible.builtin.copy:
+    src: host-sleep
+    dest: /usr/local/libexec/moonlightos/host-sleep
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart the host-away sleep watcher
+
+# power-unit.yml removes the unit when it is not wanted, but removing a unit does not stop it.
+- name: Look for a host-away sleep watcher to stop
+  ansible.builtin.stat:
+    path: /etc/systemd/system/moonlightos-host-sleep.service
+  register: power_host_sleep_unit
+  when: not (power_host_sleep_wanted | bool)
+
+- name: Stop the host-away sleep watcher when it is off
+  ansible.builtin.systemd_service:
+    name: moonlightos-host-sleep.service
+    state: stopped
+  when:
+    - not (power_host_sleep_wanted | bool)
+    - power_host_sleep_unit.stat.exists
+
+# --- Optional units: power sound, power events, host-away sleep ------------------------------
 - name: Install or remove the optional power units
   ansible.builtin.include_tasks: power-unit.yml
   loop: "{{ power_optional_units }}"
@@ -183,3 +208,10 @@
   loop_control:
     label: "{{ item.unit }}"
   when: item.wanted | bool
+
+# The watcher is a long-running service, unlike the units above: it must run now, not at next boot.
+- name: Start the host-away sleep watcher
+  ansible.builtin.systemd_service:
+    name: moonlightos-host-sleep.service
+    state: started
+  when: power_host_sleep_wanted | bool
