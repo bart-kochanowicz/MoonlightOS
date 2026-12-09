@@ -2,7 +2,7 @@
 # Power events, after every resume: {{ power_events_on_start | join(' and ') }} (power-notify). Boot and power-off are
 # moonlightos-power-events.service, the sleep event before suspend moonlightos-power-events-suspend.service.
 # Wanted by the sleep targets and ordered after them, like the wake sound. If the client sleeps again
-# while the wake event is still retried, the suspend unit stops this one first (Conflicts=).
+# while the wake event is still retried, the retries go on after the next resume.
 #   journalctl -b -t moonlightos-power-events
 [Unit]
 Description=MoonlightOS: power events after resume ({{ power_events_on_start | join(', ') }})
