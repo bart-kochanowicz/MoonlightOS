@@ -172,6 +172,10 @@ systemctl status moonlightos-console moonlight-kiosk
 grep -E 'MOONLIGHTOS_(START|CONSOLE)' /etc/moonlightos/kiosk.env
 # App names exactly as Moonlight sees them; offscreen, so the running kiosk keeps the display:
 sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
+# Open the menu by hand (it stays until the next boot or wake):
+sudo systemctl stop moonlightos-console
+echo menu | sudo -u moonlight tee /run/moonlightos/kiosk/mode
+sudo systemctl start moonlight-kiosk
 ```
 
 - [ ] No `moonlightos-console` log at all: `kiosk_start_host` or `kiosk_start_app` is empty, or both
