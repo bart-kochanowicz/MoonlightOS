@@ -7,12 +7,14 @@ operated with an Xbox-compatible controller, streaming 4K 60 FPS HEVC from a Sun
 No Steam, no Gamescope, no desktop environment. The default session draws directly with DRM/KMS;
 a cage (Wayland kiosk) session is kept as a fallback.
 
-> Status (2026-12-08): the client runs on the M720q and the LG TV. The playbook provisions it, the
-> kiosk streams 4K60 HEVC with VA-API, the boot takes 21 s from the power button to the Moonlight
-> menu with only the MoonlightOS logo on screen, and the controller puts the client to sleep and
-> wakes it. Not every acceptance criterion has a recorded result yet (for example the 10-minute
-> AC-STREAM-* runs, network loss, an offline boot, pairing over SSH): see the [HW] register in
-> [`docs/implementation-plan.md`](docs/implementation-plan.md) and `openspec list`.
+> Status (2026-12-09): the client runs on the M720q and the LG TV in console mode. It boots or wakes
+> straight into Steam Big Picture on the PC (waking the PC), with only the MoonlightOS logo and a
+> loader on screen until the stream shows; the Moonlight menu opens only on request. The controller
+> puts the client, the TV and the PC to sleep and wakes them, and "Sleep" in Big Picture does the
+> same from the PC. The DRM renderer is on trial (`trial-drm-renderer`). Not every acceptance
+> criterion has a recorded result yet (for example the 10-minute AC-STREAM-* runs, network loss, an
+> offline boot): see the [HW] register in [`docs/implementation-plan.md`](docs/implementation-plan.md)
+> and `openspec list`.
 
 ## Hardware
 
@@ -36,6 +38,11 @@ prompt and SSH stays available for repair. Stream starts at 90 Mb/s and goes up 
 the acceptance runs pass. Switching the controller off puts the client to sleep after 15 minutes
 (or right away after a Home hold), switching it on wakes it.
 
+Console mode (set up on this client, `kiosk_start_host`) replaces the menu step: after the boot or a
+wake the TV keeps the logo with a loader, the client wakes the PC and streams one app (Steam Big
+Picture) straight away. Moonlight's menu opens only with Start+Select+LB+RB or when the app cannot
+be kept running.
+
 ## Repository layout
 
 ```
@@ -49,15 +56,18 @@ docs/
   ai-workflow.md              how changes flow through agents: OpenSpec loop, review gates, skills
   implementation-plan.md      phases, acceptance criteria, idempotency check, post-MVP plan, [HW] register
   moonlight-qt-on-debian.md   upstream check: version, install source, Qt version, embedded/gpuslow
-  first-test-m720q.md         step-by-step manual vertical test on the M720q (phase 1)
+  first-test-m720q.md         step-by-step manual vertical test on the M720q (phase 1, kept as a record)
   troubleshooting.md          diagnostic checklist (kiosk, display, VA-API, audio, controller, VLANs)
   home-assistant.md           power events to a Home Assistant webhook and the TV's wake: contract, example
   acceptance-test-report.md   template for recording measurements
+packaging/moonlight-qt/patches/  MoonlightOS quilt patches to Moonlight Qt (quiet start app launch, no cursor)
 scripts/
-  build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1_amd64.deb with upstream's packaging recipe
+  build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1moonlightos<N>_amd64.deb with upstream's
+                              packaging recipe and the MoonlightOS patches
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
   make-power-sound.py         regenerates the power sound (original 4 kHz beep, standard-library Python)
   make-boot-logo.py           regenerates the boot logo (original crescent and wordmark, standard-library Python)
+  make-loader-dot.py          regenerates the loading screen's dot (standard-library Python)
   make-tv-edid.py             makes a pinned TV EDID with a lower 4K60 pixel clock, for weak DP-to-HDMI links
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
@@ -69,9 +79,11 @@ ansible/
   roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
                               optional pinned TV EDID (scripts/make-tv-edid.py)
   roles/boot/                 hidden GRUB menu in text mode (Esc shows it), no GRUB text or cursor,
-                              quiet kernel line, Plymouth with the MoonlightOS logo handed over to
-                              Moonlight without a black screen
-  roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts
+                              quiet kernel line, Plymouth with the MoonlightOS logo and loader
+                              (also the console's loading screen), handed over to Moonlight
+                              without a black screen (moonlightos-splash)
+  roles/moonlight/            install the .deb (checksum verified), EGLFS plugin, fonts; clears Qt's
+                              QML cache when the package changes
   roles/kiosk/                kiosk user, PAM, systemd unit, session launcher, Moonlight settings,
                               moonlightos-maintenance / -pair / -diag helpers, login prompt in
                               maintenance mode, the console: loading screen, start app after boot
@@ -79,7 +91,8 @@ ansible/
   roles/power/                wake with the controller (USB root hub wakeup), suspend after the
                               controller has been off for a while or right away after a Home hold,
                               power sound on the internal speaker, power events to Home Assistant
-                              and the TV's magic packet (power-notify)
+                              and the TV's magic packet (power-notify), suspend when the PC goes to
+                              sleep during a stream (host-sleep)
   tests/                      offline tests: renders the templates and checks them (kiosk, boot, power);
                               power-notify, kiosk-session, kiosk-console, pad-sleep, host-sleep and
                               moonlightos-splash with stubs
@@ -103,7 +116,7 @@ show only the logo on black instead of Moonlight's own screens, with no mouse cu
 
    ```sh
    scripts/build-moonlight-deb.sh
-   # → artifacts/moonlight-qt_6.2.0-1_amd64.deb and its SHA-256
+   # → artifacts/moonlight-qt_6.2.0-1moonlightos5_amd64.deb and its SHA-256
    ```
 
 2. **Manual vertical test on the M720q** (before any automation):

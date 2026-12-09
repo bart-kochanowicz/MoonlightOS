@@ -18,11 +18,13 @@ recipe (`moonlight-packaging`, target `amd64`/`trixie`, no extra qmake options),
 installed by Ansible from `artifacts/`.**
 
 - Build: `scripts/build-moonlight-deb.sh` (Docker, pinned packaging commit, `COMMIT=v6.2.0`).
-- Package: `moonlight-qt_6.2.0-1_amd64.deb`, binary `/usr/bin/moonlight-qt`.
+- Package: `moonlight-qt_6.2.0-1moonlightos5_amd64.deb` (upstream's `6.2.0-1` plus the two
+  MoonlightOS patches below), binary `/usr/bin/moonlight-qt`.
 - Install: role `moonlight`, which checks the SHA-256 and installs the runtime pieces that the
   package does not pull in (`libqt6opengl6` for EGLFS, fonts).
 
-So yes, we need our own build, but it is upstream's recipe, not a fork or custom flags.
+So yes, we need our own build, but it is upstream's recipe, not a fork or custom flags. Two small
+quilt patches ride on top of it for the console ("MoonlightOS patches" below).
 
 ## Why a local build
 
