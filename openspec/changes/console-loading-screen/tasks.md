@@ -60,9 +60,9 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
 
 ## 7. On the client [HW]
 
-- [ ] 7.1 Run the playbook twice; verify the second run reports `changed=0`, `moonlightos-start-app.service` is gone, and the supervisor is active
+- [x] 7.1 Run the playbook twice; verify the second run reports `changed=0`, `moonlightos-start-app.service` is gone, and the supervisor is active (2026-12-09: changed=19, then changed=0; moonlightos-start-app.service is gone and the supervisor is active)
 - [ ] 7.2 Cold boot with the PC asleep. Verify logo with the loader, then Big Picture, and never the Moonlight menu; record the time from power-on (AC-KIOSK-CONSOLE-BOOT)
-- [ ] 7.3 Put everything to sleep (Home hold), wake with the pad. Verify the loading screen is the first picture, then Big Picture, no menu; record the time (AC-KIOSK-CONSOLE-WAKE)
+- [x] 7.3 Put everything to sleep (Home hold), wake with the pad. Verify the loading screen is the first picture, then Big Picture, no menu; record the time (AC-KIOSK-CONSOLE-WAKE) (2026-12-09: Home hold put the client, the TV (after homelab #268 fixed the input name) and the PC to sleep; the pad wake showed the loading screen, the host answered after 17.6 s and Big Picture streamed. No menu; Moonlight's own window and "Starting..." screen showed for about 2 s, as the proposal accepts (a follow-up change patches them))
 - [ ] 7.4 In a stream press Start+Select+LB+RB: the menu opens and stays. On the loading screen (PC unplugged) press it: the menu opens. With the PC unplugged, wait 90 s: the message shows (AC-KIOSK-CONSOLE-MENU)
 - [ ] 7.5 "Exit Big Picture" on the PC once: back to the loading screen, then Big Picture again. Twice within 2 minutes: the menu
 - [ ] 7.6 Set a wrong app name: Moonlight's error, then one retry, then the menu, and no loop
