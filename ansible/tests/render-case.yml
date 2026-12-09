@@ -58,6 +58,7 @@
     - { role: kiosk, src: moonlightos-console.service.j2, dest: moonlightos-console.service }
     - { role: kiosk, src: moonlightos-console-resume.service.j2, dest: moonlightos-console-resume.service }
     - { role: kiosk, src: moonlightos-console-sleep.service.j2, dest: moonlightos-console-sleep.service }
+    - { role: kiosk, src: moonlightos-getty-cursor.conf.j2, dest: getty-cursor.conf }
     - { role: kiosk, src: moonlightos-kiosk.tmpfiles.j2, dest: moonlightos-kiosk.tmpfiles }
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
     - { role: hardware, src: moonlightos-edid.cfg.j2, dest: edid-grub.cfg }
@@ -135,6 +136,7 @@
     console_unit: "{{ lookup('file', case_dir ~ '/moonlightos-console.service').splitlines() }}"
     resume_unit: "{{ lookup('file', case_dir ~ '/moonlightos-console-resume.service').splitlines() }}"
     sleep_unit: "{{ lookup('file', case_dir ~ '/moonlightos-console-sleep.service').splitlines() }}"
+    getty_cursor: "{{ lookup('file', case_dir ~ '/getty-cursor.conf').splitlines() }}"
     kiosk_unit_lines: "{{ rendered_unit.splitlines() }}"
     conf_lines: "{{ lookup('file', case_dir ~ '/moonlightos.conf').splitlines() }}"
     tmpfiles: "{{ lookup('file', case_dir ~ '/moonlightos-kiosk.tmpfiles').splitlines() }}"
@@ -165,7 +167,9 @@
       - "'WantedBy=multi-user.target' in kiosk_unit_lines"
       # The supervisor.
       - not expect_on or exec_start in console_unit
-      - "'After=plymouth-quit.service moonlight-kiosk.service systemd-user-sessions.service' in console_unit"
+      - "'After=plymouth-quit.service moonlight-kiosk.service systemd-user-sessions.service moonlightos-cursor.service' in console_unit"
+      # Login prompts get the text cursor back that the supervisor hides.
+      - getty_cursor | select('match', '^ExecStartPre=\\+/bin/sh -c .echo 1 > /sys/module/vt/parameters/global_cursor_default.$') | list | length == 1
       - "'ConditionPathExists=!/etc/moonlightos/maintenance' in console_unit"
       - "'Restart=on-failure' in console_unit"
       - "'SyslogIdentifier=moonlightos-console' in console_unit"

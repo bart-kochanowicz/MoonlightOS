@@ -8,7 +8,8 @@
 Description=MoonlightOS console: loading screen, start app and menu
 # After the boot splash has quit (it keeps its last frame), so the supervisor's own Plymouth does
 # not race the boot instance.
-After=plymouth-quit.service {{ kiosk_service_name }} systemd-user-sessions.service
+# After moonlightos-cursor.service too: the supervisor hides the text cursor that it gives back.
+After=plymouth-quit.service {{ kiosk_service_name }} systemd-user-sessions.service moonlightos-cursor.service
 ConditionPathExists=!/etc/moonlightos/maintenance
 
 [Service]

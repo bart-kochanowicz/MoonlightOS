@@ -131,6 +131,32 @@
     - Re-enable the console units
     - Restart kiosk
 
+- name: Create the getty drop-in directory for the cursor
+  ansible.builtin.file:
+    path: "/etc/systemd/system/getty@{{ kiosk_tty }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: kiosk_start_enabled | bool
+
+- name: Give login prompts their cursor back in console mode
+  ansible.builtin.template:
+    src: moonlightos-getty-cursor.conf.j2
+    dest: "/etc/systemd/system/getty@{{ kiosk_tty }}.service.d/moonlightos-cursor.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kiosk_start_enabled | bool
+  notify: Reload systemd
+
+- name: Remove the getty cursor drop-in outside console mode
+  ansible.builtin.file:
+    path: "/etc/systemd/system/getty@{{ kiosk_tty }}.service.d/moonlightos-cursor.conf"
+    state: absent
+  when: not (kiosk_start_enabled | bool)
+  notify: Reload systemd
+
 - name: Look for console units to remove
   ansible.builtin.stat:
     path: "/etc/systemd/system/{{ item }}"

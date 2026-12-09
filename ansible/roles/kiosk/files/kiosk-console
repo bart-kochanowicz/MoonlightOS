@@ -97,6 +97,16 @@ class Console:
         self.outcome = os.path.join(args.run_dir, "outcome")
         self.suspended = os.path.join(args.run_dir, "suspended")
 
+    def hide_cursor(self):
+        """No text cursor on tty1 while the console runs. The kiosk unit disallocates tty1 when it
+        stops, and a new allocation takes this default; moonlightos-cursor set it to 1 after the
+        boot for login prompts, which get it back from the getty drop-in (moonlightos-cursor.conf)."""
+        try:
+            with open(self.args.cursor_param, "w", encoding="ascii") as param:
+                param.write("0\n")
+        except OSError as err:
+            log(f"Cannot hide the text cursor: {err}")
+
     def splash(self, *command):
         """moonlightos-splash; without it (boot_splash_enabled: false) the screen stays black."""
         if os.access(self.args.splash, os.X_OK):
@@ -317,6 +327,7 @@ def run_console(args):
         log("Maintenance mode is on; leaving the screen to the login prompt.")
         console.splash("quit")
         return 0
+    console.hide_cursor()
     start_app = args.start_on_wake if resumed else args.start_on_boot
     current = "loading" if start_app else "menu"
     log(f"{'Resumed' if resumed else 'Started'}: " + ("loading screen and start app." if start_app else "menu."))
@@ -343,6 +354,7 @@ def prepare_sleep(args):
     if os.path.exists(args.maintenance_file):
         return 0
     write_file(console.suspended, str(int(time.time())))
+    console.hide_cursor()
     run([args.systemctl, "stop", args.console_unit], timeout=30)
     console.stop_kiosk()
     remove(console.mode)
@@ -388,6 +400,8 @@ def parse_args(argv):
     testing.add_argument("--probe-interval", type=float, default=PROBE_INTERVAL_SEC, help=argparse.SUPPRESS)
     testing.add_argument("--sys-input-dir", default="/sys/class/input", help=argparse.SUPPRESS)
     testing.add_argument("--dev-input-dir", default="/dev/input", help=argparse.SUPPRESS)
+    testing.add_argument("--cursor-param", default="/sys/module/vt/parameters/global_cursor_default",
+                         help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.command == "run" and not args.host:
         parser.error("run needs --host")

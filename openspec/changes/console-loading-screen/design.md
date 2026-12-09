@@ -142,6 +142,15 @@ everywhere.
 - `moonlightos-maintenance on` stops it. While maintenance mode is on, the supervisor keeps the kiosk
   stopped and quits Plymouth, so the getty prompt is visible.
 
+**9. Text cursor.** The kernel line hides the text cursor during boot
+(`vt.global_cursor_default=0`), and `moonlightos-cursor.service` sets the default back to 1 once
+Plymouth is gone, so login prompts get one. The kiosk unit disallocates tty1 when it stops
+(`TTYVTDisallocate=yes`), and a new allocation takes the default. In console mode the kiosk stops
+before every suspend, so a cursor blinked in the top-left corner at the wake (seen on the client on
+2026-12-09). The supervisor therefore sets the default to 0 when it starts and before a suspend. A
+drop-in for `getty@tty1` (`moonlightos-cursor.conf`, console mode only) sets it to 1 before every
+login prompt, for maintenance mode and the crash-loop fallback.
+
 ## Risks / Trade-offs
 
 - [Plymouth started after boot may not take the display, may not animate, or may not hand over to

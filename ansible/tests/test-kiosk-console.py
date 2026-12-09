@@ -116,7 +116,8 @@ exit 0""")
     def start(self, *extra, command="run", mac=None, wait="30"):
         argv = [sys.executable, HELPER, command, "--kiosk-unit", "moonlight-kiosk.service",
                 "--run-dir", self.path("run"), "--maintenance-file", self.path("maintenance"),
-                "--splash", self.path("splash"), "--systemctl", self.path("systemctl")]
+                "--splash", self.path("splash"), "--systemctl", self.path("systemctl"),
+                "--cursor-param", self.path("cursor")]
         if command == "run":
             argv += ["--host", "127.0.0.1", "--wait-sec", wait, "--port", str(self.port),
                      "--wol-ports", str(self.udp.getsockname()[1]), "--probe-interval", "0.25",
@@ -170,6 +171,24 @@ exit 0""")
         self.assertLess(calls.index("splash deactivate"), calls.index("systemctl start moonlight-kiosk.service"))
         self.assertIn("splash handoff moonlight-kiosk.service", calls)
         self.assertIn("answers after", output)
+
+    def cursor(self):
+        with open(self.path("cursor"), encoding="ascii") as param:
+            return param.read().strip()
+
+    def test_text_cursor_hidden_when_the_console_starts(self):
+        with open(self.path("cursor"), "w", encoding="ascii") as out:
+            out.write("1\n")
+        self.host_up()
+        proc = self.start()
+        self.assertTrue(self.wait_for(lambda: self.cursor() == "0"))
+        self.stop(proc)
+
+    def test_text_cursor_hidden_before_a_suspend(self):
+        with open(self.path("cursor"), "w", encoding="ascii") as out:
+            out.write("1\n")
+        self.assertEqual(self.start(command="sleep").wait(timeout=10), 0)
+        self.assertEqual(self.cursor(), "0")
 
     def test_message_after_the_wait_then_late_host(self):
         self.host_up(delay=2.5)
