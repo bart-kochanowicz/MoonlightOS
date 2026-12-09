@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Console supervisor: decide what the TV shows when a start app is configured. Managed by Ansible.
+
+    kiosk-console run --host HOST --wait-sec N --kiosk-unit UNIT [--mac MAC] [--pad VVVV:PPPP]
+                      [--restart-sec N] [--no-start-on-boot] [--no-start-on-wake]
+    kiosk-console sleep --kiosk-unit UNIT
+
+"run" is moonlightos-console.service. It starts in one of three states:
+  loading  The kiosk is stopped and Plymouth shows the logo with its loader (moonlightos-splash).
+           It waits for the host's Sunshine port (TCP 47989) and sends Wake-on-LAN every 5 s. After
+           --wait-sec it adds a message line and keeps waiting. Start+Select+LB+RB on the pad opens
+           the menu. Once the host answers: stream.
+  stream   Mode "stream" in /run/moonlightos/kiosk/mode; the kiosk is started, Plymouth hands the
+           screen to Moonlight, and kiosk-session streams the start app. A quit with the
+           controller makes kiosk-session switch to the menu itself (mode "menu"). Any other end
+           leaves an outcome file: "host-ended" (the app quit on the host) goes back to loading,
+           unless it is the second within 120 s, which opens the menu. "error" goes back to
+           loading, unless it is the second in a row, which opens the menu.
+  menu     Mode "menu"; the kiosk shows the Moonlight menu, and it is started again after "Exit"
+           or a crash, as without a start app, until the next boot or resume.
+After a resume (moonlightos-console-resume.service starts it again), or at boot, it starts in
+loading, or in menu when the start app is off for that case. In maintenance mode it quits Plymouth
+and exits. If the kiosk unit fails (its start limit), it leaves the TV to the login prompt.
+
+"sleep" is moonlightos-console-sleep.service, before every suspend. It stops this supervisor and
+the kiosk (which ends a stream), and shows the loading screen, so the TV shows it right after the
+wake.
+
+Logs: journalctl -t moonlightos-console
+Standard library only. The options after "testing" only exist for ansible/tests/test-kiosk-console.py.
+"""
+
+import argparse
+import errno
+import glob
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+SUNSHINE_HTTP_PORT = 47989
+WOL_PORTS = (9, 47998)
+WOL_INTERVAL_SEC = 5
+PROBE_INTERVAL_SEC = 1
+TICK_SEC = 0.25
+HOST_ENDS_WINDOW_SEC = 120
+MESSAGE = "The PC is not answering. Press Start+Select+LB+RB for the menu."
+MAC_RE = re.compile(r"^([0-9A-Fa-f]{2})([:-][0-9A-Fa-f]{2}){5}$")
+PAD_RE = re.compile(r"^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}$")
+# struct input_event on 64-bit Linux, and the four buttons of Moonlight's quit combo.
+EVENT = struct.Struct("@llHHi")
+EV_KEY = 0x01
+COMBO = {0x13A, 0x13B, 0x136, 0x137}  # BTN_SELECT, BTN_START, BTN_TL, BTN_TR
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def run(argv, timeout=30):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError) as err:
+        return subprocess.CompletedProcess(argv, 127, "", str(err))
+
+
+def write_file(path, text):
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="ascii") as out:
+        out.write(text + "\n")
+    os.replace(tmp, path)
+
+
+def read_file(path):
+    try:
+        with open(path, encoding="ascii") as source:
+            return source.read().strip()
+    except OSError:
+        return ""
+
+
+def remove(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
+# --- Screen and kiosk -----------------------------------------------------------------------------
+class Console:
+    def __init__(self, args):
+        self.args = args
+        self.mode = os.path.join(args.run_dir, "mode")
+        self.outcome = os.path.join(args.run_dir, "outcome")
+        self.suspended = os.path.join(args.run_dir, "suspended")
+
+    def hide_cursor(self):
+        """No text cursor on tty1 while the console runs. The kiosk unit disallocates tty1 when it
+        stops, and a new allocation takes this default; moonlightos-cursor set it to 1 after the
+        boot for login prompts, which get it back from the getty drop-in (moonlightos-cursor.conf)."""
+        try:
+            with open(self.args.cursor_param, "w", encoding="ascii") as param:
+                param.write("0\n")
+        except OSError as err:
+            log(f"Cannot hide the text cursor: {err}")
+
+    def splash(self, *command):
+        """moonlightos-splash; without it (boot_splash_enabled: false) the screen stays black."""
+        if os.access(self.args.splash, os.X_OK):
+            run([self.args.splash, *command], timeout=20)
+
+    def kiosk_state(self):
+        return run([self.args.systemctl, "is-active", self.args.kiosk_unit], timeout=10).stdout.strip()
+
+    def kiosk_gave_up(self):
+        """True once systemd refuses to start the kiosk again (its start limit). A crash or an
+        error exit also leaves the unit "failed" (Restart=no in console mode), and starting it
+        again is still allowed then."""
+        if self.kiosk_state() != "failed":
+            return False
+        result = run([self.args.systemctl, "show", "-p", "Result", "--value", self.args.kiosk_unit],
+                     timeout=10).stdout.strip()
+        return result == "start-limit-hit"
+
+    def kiosk_stopped(self):
+        """Inactive or failed twice, 0.5 s apart: a restart passes through "inactive" briefly."""
+        for attempt in range(2):
+            if self.kiosk_state() not in ("inactive", "failed"):
+                return False
+            if attempt == 0:
+                time.sleep(0.5)
+        return True
+
+    def start_kiosk(self, mode):
+        write_file(self.mode, mode)
+        self.splash("message")
+        self.splash("deactivate")
+        result = run([self.args.systemctl, "start", self.args.kiosk_unit], timeout=60)
+        if result.returncode != 0:
+            log(f"Starting {self.args.kiosk_unit} failed: {result.stderr.strip()}")
+        self.splash("handoff", self.args.kiosk_unit)
+
+    def stop_kiosk(self):
+        if self.kiosk_state() not in ("inactive", "failed", ""):
+            run([self.args.systemctl, "stop", self.args.kiosk_unit], timeout=60)
+
+
+# --- Host -----------------------------------------------------------------------------------------
+def resolve(host):
+    try:
+        infos = socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return None
+    return infos[0][4][0] if infos else None
+
+
+def answers(address, port):
+    try:
+        with socket.create_connection((address, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def send_wol(address, mac, ports):
+    packet = b"\xff" * 6 + bytes.fromhex(re.sub("[:-]", "", mac)) * 16
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for port in ports:
+            try:
+                sock.sendto(packet, (address, port))
+            except OSError:
+                pass
+
+
+# --- Pad ------------------------------------------------------------------------------------------
+class Pad:
+    """Watches every input device of the configured pad for the menu combo, without grabbing it."""
+
+    def __init__(self, args):
+        self.args = args
+        self.vendor, self.product = (args.pad.lower().split(":") if args.pad else ("", ""))
+        self.devices = {}  # path -> [fd, pending bytes, pressed codes]
+        self.next_scan = 0.0
+
+    def scan(self):
+        for sys_dir in glob.glob(os.path.join(self.args.sys_input_dir, "event*")):
+            name = os.path.basename(sys_dir)
+            path = os.path.join(self.args.dev_input_dir, name)
+            if path in self.devices:
+                continue
+            vendor = read_file(os.path.join(sys_dir, "device", "id", "vendor")).lower()
+            product = read_file(os.path.join(sys_dir, "device", "id", "product")).lower()
+            if (vendor, product) != (self.vendor, self.product):
+                continue
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                continue
+            self.devices[path] = [fd, b"", set()]
+
+    def combo(self):
+        """True once the four buttons are held at the same time."""
+        if not self.vendor:
+            return False
+        now = time.monotonic()
+        if now >= self.next_scan:
+            self.scan()
+            self.next_scan = now + 2
+        for path, device in list(self.devices.items()):
+            fd, pending, pressed = device
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except BlockingIOError:
+                continue
+            except OSError as err:
+                if err.errno in (errno.ENODEV, errno.EBADF, errno.EIO):
+                    os.close(fd)
+                    del self.devices[path]
+                continue
+            pending += data
+            while len(pending) >= EVENT.size:
+                _, _, kind, code, value = EVENT.unpack_from(pending)
+                pending = pending[EVENT.size:]
+                if kind == EV_KEY and code in COMBO:
+                    if value:
+                        pressed.add(code)
+                    else:
+                        pressed.discard(code)
+            device[1] = pending
+            if COMBO <= pressed:
+                pressed.clear()
+                return True
+        return False
+
+    def close(self):
+        for fd, _, _ in self.devices.values():
+            os.close(fd)
+        self.devices.clear()
+
+
+# --- States ---------------------------------------------------------------------------------------
+def loading(console, args):
+    """Loading screen until the host answers ("stream") or the combo is pressed ("menu")."""
+    remove(console.mode)
+    console.stop_kiosk()
+    console.splash("show")
+    console.splash("message")
+    log(f"Loading screen: waiting for {args.host}" + (f", waking it ({args.mac})." if args.mac else "."))
+    pad = Pad(args)
+    started = time.monotonic()
+    next_probe = next_wol = started
+    message_shown = False
+    try:
+        while True:
+            if os.path.exists(args.maintenance_file):
+                return "maintenance"
+            if pad.combo():
+                log("Menu combo pressed on the loading screen.")
+                return "menu"
+            now = time.monotonic()
+            if now >= next_probe:
+                next_probe = now + args.probe_interval
+                address = resolve(args.host)
+                if address and args.mac and now >= next_wol:
+                    send_wol(address, args.mac, args.wol_ports)
+                    next_wol = now + WOL_INTERVAL_SEC
+                if address and answers(address, args.port):
+                    log(f"{args.host} answers after {time.monotonic() - started:.1f} s.")
+                    return "stream"
+            if not message_shown and now - started >= args.wait_sec:
+                log(f"{args.host} did not answer within {args.wait_sec:g} s; showing the message "
+                    "and still waiting.")
+                console.splash("message", MESSAGE)
+                message_shown = True
+            time.sleep(TICK_SEC)
+    finally:
+        pad.close()
+
+
+def stream(console, state):
+    """Stream the start app; returns the next state."""
+    remove(console.outcome)
+    console.start_kiosk("stream")
+    while not console.kiosk_stopped():
+        if read_file(console.mode) == "menu":
+            log("The stream was quit from the controller; the menu is open.")
+            return "menu-running"
+        time.sleep(1)
+    if console.kiosk_gave_up():
+        return "failed"
+    outcome = read_file(console.outcome) or "error"
+    remove(console.outcome)
+    now = time.monotonic()
+    if outcome == "quit":
+        return "menu"
+    if outcome == "host-ended":
+        state["errors"] = 0
+        if state["host_end"] is not None and now - state["host_end"] < HOST_ENDS_WINDOW_SEC:
+            log("The app quit on the host again within 2 minutes; opening the menu.")
+            return "menu"
+        state["host_end"] = now
+        log("The app quit on the host; starting it again.")
+        return "loading"
+    state["errors"] += 1
+    if state["errors"] >= 2:
+        log("The start app failed twice in a row; opening the menu.")
+        return "menu"
+    log("The start app failed; trying once more.")
+    return "loading"
+
+
+def menu(console, args, running):
+    """Keep the Moonlight menu up until the next boot or resume."""
+    if not running:
+        console.start_kiosk("menu")
+    else:
+        write_file(console.mode, "menu")
+    while True:
+        while not console.kiosk_stopped():
+            time.sleep(1)
+        if console.kiosk_gave_up():
+            return "failed"
+        if os.path.exists(args.maintenance_file):
+            return "maintenance"
+        time.sleep(args.restart_sec)
+        console.start_kiosk("menu")
+
+
+def run_console(args):
+    console = Console(args)
+    resumed = os.path.exists(console.suspended)
+    remove(console.suspended)
+    if os.path.exists(args.maintenance_file):
+        log("Maintenance mode is on; leaving the screen to the login prompt.")
+        console.splash("quit")
+        return 0
+    console.hide_cursor()
+    # A kiosk left running (the supervisor restarted to apply new settings) is restarted too:
+    # "systemctl start" would not touch it.
+    console.stop_kiosk()
+    start_app = args.start_on_wake if resumed else args.start_on_boot
+    current = "loading" if start_app else "menu"
+    log(f"{'Resumed' if resumed else 'Started'}: " + ("loading screen and start app." if start_app else "menu."))
+    state = {"errors": 0, "host_end": None}
+    while True:
+        if current == "loading":
+            current = loading(console, args)
+        elif current == "stream":
+            current = stream(console, state)
+        elif current in ("menu", "menu-running"):
+            current = menu(console, args, running=current == "menu-running")
+        elif current == "maintenance":
+            log("Maintenance mode is on; stopping.")
+            console.splash("quit")
+            return 0
+        elif current == "failed":
+            log(f"{args.kiosk_unit} hit its start limit; leaving the screen to the login prompt.")
+            console.splash("quit")
+            return 0
+
+
+def prepare_sleep(args):
+    console = Console(args)
+    if os.path.exists(args.maintenance_file):
+        return 0
+    write_file(console.suspended, str(int(time.time())))
+    console.hide_cursor()
+    run([args.systemctl, "stop", args.console_unit], timeout=30)
+    console.stop_kiosk()
+    remove(console.mode)
+    console.splash("show")
+    console.splash("message")
+    log("Suspending: the loading screen is up.")
+    return 0
+
+
+def mac_address(value):
+    if value and not MAC_RE.match(value):
+        raise argparse.ArgumentTypeError("expected six hex byte pairs separated by ':' or '-'")
+    return value
+
+
+def pad_id(value):
+    if value and not PAD_RE.match(value):
+        raise argparse.ArgumentTypeError("expected VVVV:PPPP (USB vendor and product, hex)")
+    return value
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="Console supervisor for the MoonlightOS kiosk.")
+    parser.add_argument("command", choices=("run", "sleep"))
+    parser.add_argument("--host", default="")
+    parser.add_argument("--mac", type=mac_address, default="")
+    parser.add_argument("--wait-sec", type=float, default=90.0)
+    parser.add_argument("--kiosk-unit", default="moonlight-kiosk.service")
+    parser.add_argument("--console-unit", default="moonlightos-console.service")
+    parser.add_argument("--pad", type=pad_id, default="", help="USB vendor:product of the pad")
+    parser.add_argument("--restart-sec", type=float, default=2.0)
+    parser.add_argument("--no-start-on-boot", dest="start_on_boot", action="store_false")
+    parser.add_argument("--no-start-on-wake", dest="start_on_wake", action="store_false")
+    testing = parser.add_argument_group("testing")
+    testing.add_argument("--run-dir", default="/run/moonlightos/kiosk", help=argparse.SUPPRESS)
+    testing.add_argument("--maintenance-file", default="/etc/moonlightos/maintenance", help=argparse.SUPPRESS)
+    testing.add_argument("--splash", default="/usr/local/libexec/moonlightos/moonlightos-splash",
+                         help=argparse.SUPPRESS)
+    testing.add_argument("--systemctl", default="systemctl", help=argparse.SUPPRESS)
+    testing.add_argument("--port", type=int, default=SUNSHINE_HTTP_PORT, help=argparse.SUPPRESS)
+    testing.add_argument("--wol-ports", type=lambda v: tuple(int(p) for p in v.split(",")),
+                         default=WOL_PORTS, help=argparse.SUPPRESS)
+    testing.add_argument("--probe-interval", type=float, default=PROBE_INTERVAL_SEC, help=argparse.SUPPRESS)
+    testing.add_argument("--sys-input-dir", default="/sys/class/input", help=argparse.SUPPRESS)
+    testing.add_argument("--dev-input-dir", default="/dev/input", help=argparse.SUPPRESS)
+    testing.add_argument("--cursor-param", default="/sys/module/vt/parameters/global_cursor_default",
+                         help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if args.command == "run" and not args.host:
+        parser.error("run needs --host")
+    return args
+
+
+def main(argv):
+    args = parse_args(argv)
+    if args.command == "sleep":
+        return prepare_sleep(args)
+    return run_console(args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(0)

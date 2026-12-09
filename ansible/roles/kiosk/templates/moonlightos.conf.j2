@@ -5,3 +5,6 @@ MOONLIGHTOS_SERVICE={{ kiosk_service_name }}
 MOONLIGHTOS_LOG_ID={{ kiosk_log_id }}
 MOONLIGHTOS_DRM_DEVICE={{ kiosk_drm_device }}
 SUNSHINE_HOST={{ kiosk_sunshine_host }}
+# 1: a start app is configured and kiosk-console runs the screen (pad-sleep, host-sleep and the
+# maintenance and pairing helpers stop it rather than restart the kiosk).
+MOONLIGHTOS_CONSOLE={{ 1 if kiosk_start_enabled | bool else 0 }}

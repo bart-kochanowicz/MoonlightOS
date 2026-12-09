@@ -87,8 +87,18 @@ fi
 echo "Pairing with ${host}. Enter PIN ${pin} in the Sunshine web UI (PIN tab) when asked."
 echo "Waiting up to ${timeout} s. Ctrl+C gives up."
 
+# Console mode: stop the supervisor first, or it would start the kiosk again; afterwards it brings
+# back the loading screen and the start app.
+if [[ ${MOONLIGHTOS_CONSOLE:-0} == 1 ]]; then
+    systemctl stop moonlightos-console.service
+    # The loading screen holds the display; the pairing session needs it.
+    /usr/local/libexec/moonlightos/moonlightos-splash quit 2>/dev/null || true
+    after_pairing=moonlightos-console.service
+else
+    after_pairing=$MOONLIGHTOS_SERVICE
+fi
 systemctl stop "$MOONLIGHTOS_SERVICE"
-trap 'systemctl stop "$pair_unit" 2>/dev/null || true; systemctl start "$MOONLIGHTOS_SERVICE" || true' EXIT
+trap 'systemctl stop "$pair_unit" 2>/dev/null || true; systemctl start "$after_pairing" || true' EXIT
 started="$(date '+%Y-%m-%d %H:%M:%S')"
 
 systemd-run --collect --quiet --unit="$pair_unit" \

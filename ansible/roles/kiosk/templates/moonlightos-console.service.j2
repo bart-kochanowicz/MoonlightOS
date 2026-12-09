@@ -1,0 +1,23 @@
+# Managed by Ansible (MoonlightOS).
+# Console supervisor (kiosk-console): with a start app configured, the TV shows the boot logo with
+# its loader until {{ kiosk_start_host }} answers, then the stream of "{{ kiosk_start_app }}". The Moonlight menu
+# opens only from the pad (Start+Select+LB+RB) or after the app ends twice. It starts the kiosk
+# itself; moonlightos-console-resume.service starts it again after every resume.
+#   journalctl -b -t moonlightos-console
+[Unit]
+Description=MoonlightOS console: loading screen, start app and menu
+# After the boot splash has quit (it keeps its last frame), so the supervisor's own Plymouth does
+# not race the boot instance.
+# After moonlightos-cursor.service too: the supervisor hides the text cursor that it gives back.
+After=plymouth-quit.service {{ kiosk_service_name }} systemd-user-sessions.service moonlightos-cursor.service
+ConditionPathExists=!/etc/moonlightos/maintenance
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/moonlightos/kiosk-console run --host {{ kiosk_start_host }} --wait-sec {{ kiosk_start_host_wait_sec }} --kiosk-unit {{ kiosk_service_name }} --restart-sec {{ kiosk_restart_sec }}{{ (' --mac ' ~ kiosk_start_host_mac) if kiosk_start_host_mac | length > 0 else '' }}{{ (' --pad ' ~ power_pad_usb_vendor ~ ':' ~ power_pad_usb_product) if (power_pad_usb_vendor | default('') | length == 4 and power_pad_usb_product | default('') | length == 4) else '' }}{{ '' if kiosk_start_on_boot | bool else ' --no-start-on-boot' }}{{ '' if kiosk_start_on_wake | bool else ' --no-start-on-wake' }}
+Restart=on-failure
+RestartSec=5
+SyslogIdentifier=moonlightos-console
+
+[Install]
+WantedBy=multi-user.target

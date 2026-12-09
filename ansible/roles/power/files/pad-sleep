@@ -10,7 +10,8 @@
 # If Home was held just before the pad went off (pad-guide left a request at most
 # REQUEST_MAX_AGE seconds old), the first countdown has no grace period: the client suspends as
 # soon as neither maintenance mode nor an SSH session blocks it. A running stream does not block a
-# Home-button request: the kiosk is restarted to the Moonlight menu first, which ends the stream,
+# Home-button request: the kiosk is restarted to the Moonlight menu first (in console mode the
+# suspend's own moonlightos-console-sleep.service stops it instead), which ends the stream,
 # then the pad and the other guards are checked again before the suspend. If a stream is still
 # running END_STREAM_WAIT seconds after the restart (or a new one started), the client stays awake
 # and counts GRACE as usual. Later countdowns, after a resume, use GRACE again.
@@ -148,7 +149,9 @@ while true; do
         fi
         if (( idle >= wait_sec )); then
             suspend=true
-            if $request && stream_running; then
+            # Console mode: moonlightos-console-sleep.service ends the stream and shows the loading
+            # screen as part of the suspend, so nothing is restarted here.
+            if $request && [[ ${MOONLIGHTOS_CONSOLE:-0} != 1 ]] && stream_running; then
                 if ! $stream_ended && end_stream; then
                     # Ending the stream takes a few seconds: check the pad and the guards again
                     # before suspending.

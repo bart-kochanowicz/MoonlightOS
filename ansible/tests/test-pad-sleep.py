@@ -144,6 +144,19 @@ exit 1""")
         self.assertIn("A stream is still running after the restart; not suspending", output)
         self.assertIn("Not counting: a stream is running.", output)
 
+    def test_console_mode_suspends_without_touching_the_kiosk(self):
+        # The suspend's moonlightos-console-sleep.service ends the stream instead.
+        self.write("moonlightos.conf", "MOONLIGHTOS_USER=moonlight\n"
+                                       "MOONLIGHTOS_SERVICE=moonlight-kiosk.service\n"
+                                       "MOONLIGHTOS_CONSOLE=1\n")
+        self.flag("stream")
+        self.request()
+        output, elapsed, ended = self.run_helper(10)
+        self.assertTrue(ended, output)
+        self.assertEqual(self.systemctl_calls(), ["systemctl suspend"])
+        self.assertNotIn("Ending the stream", output)
+        self.assertLess(elapsed, 4)
+
     def test_pad_back_while_the_stream_ends(self):
         self.flag("stream")
         self.flag("pad-back-on-restart")
