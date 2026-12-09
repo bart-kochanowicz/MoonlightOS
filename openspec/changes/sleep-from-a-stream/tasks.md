@@ -22,7 +22,7 @@
 
 ## 3. On the client [HW]
 
-- [ ] 3.1 Run the playbook twice; verify the second run reports `changed=0`
+- [x] 3.1 Run the playbook twice; verify the second run reports `changed=0`
 - [ ] 3.2 During a start-app (Big Picture) stream, hold Home until the pad switches off. Verify that the menu shows, the power sound plays, and the client suspends within 10 s of the pad going off. Verify that `journalctl -b -t moonlightos-pad-sleep` names the Home request and the ended stream (AC-POWER-GUIDE-SLEEP)
 - [ ] 3.3 Wake with the pad after 3.2. Verify that the start app streams without a "Connection terminated" dialog, and that Big Picture continues where it was if the PC did not sleep
 - [ ] 3.4 Repeat 3.2 with a stream started from the menu, and verify that the menu is back after the resume
