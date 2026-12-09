@@ -13,4 +13,14 @@
     DEBIAN_FRONTEND: noninteractive
   when: moonlight_deb_install is not changed
   changed_when: true
-  notify: Restart kiosk
+  notify:
+    - Clear Moonlight QML cache
+    - Restart kiosk
+
+# Qt reuses compiled QML from this cache while the QML's timestamp is unchanged, and all MoonlightOS
+# revisions carry the same timestamp. Runs before the kiosk role's Restart kiosk (handlers run in
+# the order they are defined), so the restarted kiosk compiles the new QML.
+- name: Clear Moonlight QML cache
+  ansible.builtin.file:
+    path: "{{ moonlight_qml_cache_dir }}"
+    state: absent

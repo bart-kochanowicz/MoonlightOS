@@ -1,0 +1,124 @@
+Description: Quiet command-line stream launch for the MoonlightOS console
+ "moonlight-qt stream <host> <app>" (the console's start app, run by kiosk-session) draws only a
+ black window with the MoonlightOS logo (the boot theme's logo.png, scaled by width / 3840 like the
+ Plymouth theme) until the stream starts: no tool bar, no "Establishing connection to PC..." and no
+ "Starting <app>..." text or spinner. The window is black from its first frame, one logo above all launch screens shows once
+ the window has the screen's width, and the launch screens are pushed without a transition. Dialogs (errors, quitting another app) are unchanged, and the
+ menu and streams started from it look as upstream. Without the logo file the window is plain black.
+Author: MoonlightOS
+Forwarded: not-needed
+Applied-Upstream: no
+Last-Update: 2026-12-09
+---
+diff --git a/app/gui/CliStartStreamSegue.qml b/app/gui/CliStartStreamSegue.qml
+index cc1be12..3a91b65 100644
+--- a/app/gui/CliStartStreamSegue.qml
++++ b/app/gui/CliStartStreamSegue.qml
+@@ -19,7 +19,8 @@ Item {
+             "session": session,
+             "quitAfter": true
+         })
+-        stackView.push(segue)
++        // MoonlightOS (quiet-stream-launch): no slide between the two logo screens.
++        stackView.push(segue, {}, window.moonlightosQuietLaunch ? StackView.Immediate : StackView.Transition)
+     }
+ 
+     function onLaunchFailed(message) {
+@@ -49,6 +50,7 @@ Item {
+     Row {
+         anchors.centerIn: parent
+         spacing: 5
++        visible: !window.moonlightosQuietLaunch
+ 
+         BusyIndicator {
+             id: stageSpinner
+diff --git a/app/gui/StreamSegue.qml b/app/gui/StreamSegue.qml
+index d7c0c5d..f97b159 100644
+--- a/app/gui/StreamSegue.qml
++++ b/app/gui/StreamSegue.qml
+@@ -203,6 +203,7 @@ Item {
+     Row {
+         anchors.centerIn: parent
+         spacing: 5
++        visible: !quitAfter
+ 
+         BusyIndicator {
+             id: stageSpinner
+@@ -223,6 +224,7 @@ Item {
+ 
+     Label {
+         id: hintText
++        visible: !quitAfter
+         anchors.bottom: parent.bottom
+         anchors.bottomMargin: 50
+         anchors.horizontalCenter: parent.horizontalCenter
+diff --git a/app/gui/main.qml b/app/gui/main.qml
+index 84e7d9d..2ad5012 100644
+--- a/app/gui/main.qml
++++ b/app/gui/main.qml
+@@ -18,6 +18,16 @@ ApplicationWindow {
+     // a retranslate() because AppView breaks for some reason.
+     property bool clearOnBack: false
+ 
++    // MoonlightOS (quiet-stream-launch): a "moonlight-qt stream" launch (the console's start app)
++    // draws only black and the console's logo until the stream starts; dialogs still show.
++    readonly property bool moonlightosQuietLaunch: initialView === "qrc:/gui/CliStartStreamSegue.qml"
++
++    // Black from the very first frame of a quiet launch: Material's own background (#303030) would
++    // show until doEarlyInit() runs. Otherwise the same colour Material uses.
++    background: Rectangle {
++        color: window.moonlightosQuietLaunch ? "black" : window.Material.backgroundColor
++    }
++
+     id: window
+     width: 1280
+     height: 600
+@@ -27,7 +37,11 @@ ApplicationWindow {
+         // Override the background color to Material 2 colors for Qt 6.5+
+         // in order to improve contrast between GFE's placeholder box art
+         // and the background of the app grid.
+-        if (SystemProperties.usesMaterial3Theme) {
++        if (moonlightosQuietLaunch) {
++            window.color = "black"
++            Material.background = "black"
++        }
++        else if (SystemProperties.usesMaterial3Theme) {
+             Material.background = "#303030"
+         }
+ 
+@@ -115,7 +129,8 @@ ApplicationWindow {
+             // Perform our early initialization before constructing
+             // the initial view and pushing it to the StackView
+             doEarlyInit()
+-            push(initialView)
++            // MoonlightOS (quiet-stream-launch): no slide-in on a quiet launch.
++            push(initialView, {}, moonlightosQuietLaunch ? StackView.Immediate : StackView.Transition)
+         }
+ 
+         onCurrentItemChanged: {
+@@ -233,8 +248,25 @@ ApplicationWindow {
+         }
+     }
+ 
++    // MoonlightOS (quiet-stream-launch): one logo for the whole quiet launch, above the StackView
++    // (z) but below dialogs (they live in the overlay), so no screen change or transition moves
++    // it. Shown only once the window really has the screen's size (it starts at 1280x600), centred
++    // and scaled by width / 3840 like the boot theme's logo. Without the file: plain black.
++    Image {
++        z: 1
++        visible: window.moonlightosQuietLaunch && status === Image.Ready && window.width === Screen.width
++        source: "file:///usr/share/plymouth/themes/moonlightos/logo.png"
++        width: Math.round(implicitWidth * window.width / 3840)
++        height: Math.round(implicitHeight * window.width / 3840)
++        x: Math.round((window.width - width) / 2)
++        y: Math.round((window.height - height) / 2)
++        fillMode: Image.PreserveAspectFit
++        smooth: true
++    }
++
+     header: ToolBar {
+         id: toolBar
++        visible: !window.moonlightosQuietLaunch
+         height: 60
+         anchors.topMargin: 5
+         anchors.bottomMargin: 5

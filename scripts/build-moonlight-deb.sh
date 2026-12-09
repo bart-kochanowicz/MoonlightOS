@@ -8,6 +8,12 @@
 #
 #   scripts/build-moonlight-deb.sh
 #   MOONLIGHT_REF=v6.2.0 scripts/build-moonlight-deb.sh
+#   scripts/build-moonlight-deb.sh --overlay-only   # prepare debian/ with the patches, no build
+#
+# MoonlightOS patches: the recipe's debian/ directory is copied to an overlay that gets
+# packaging/moonlight-qt/patches/ as debian/patches/ (quilt, applied by debuild, which fails if a
+# patch does not apply) and a changelog entry for <recipe revision> -> MOONLIGHTOS_REVISION.
+# See docs/moonlight-qt-on-debian.md.
 #
 # Output: artifacts/moonlight-qt_<version>-<rev>_amd64.deb and its SHA-256.
 set -euo pipefail
@@ -17,7 +23,15 @@ PACKAGING_REPO="${PACKAGING_REPO:-https://github.com/cgutman/moonlight-packaging
 # Pinned packaging commit (2026-11-20) that carries debian/changelog 6.2.0-1.
 PACKAGING_COMMIT="${PACKAGING_COMMIT:-b41279f26a8537229071a098767572b4226708c4}"
 
+# Debian revision of the patched package; raise the number with every patch change.
+MOONLIGHTOS_REVISION="${MOONLIGHTOS_REVISION:-1moonlightos5}"
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+patch_dir="$repo_root/packaging/moonlight-qt/patches"
+overlay_only=false
+if [[ ${1:-} == --overlay-only ]]; then
+    overlay_only=true
+fi
 work_dir="${WORK_DIR:-$repo_root/.build/moonlight-packaging}"
 out_dir="${OUT_DIR:-$repo_root/artifacts}"
 image_tag="moonlightos/moonlight-packaging:amd64-trixie-${PACKAGING_COMMIT:0:12}"
@@ -35,17 +49,40 @@ git -C "$work_dir" checkout --quiet --detach "$PACKAGING_COMMIT"
 # Only the submodules that Dockerfile.amd64.trixie copies into the image.
 git -C "$work_dir" submodule update --init --recursive FFmpeg SDL2 SDL_ttf dav1d
 
+echo "==> Preparing debian/ with the MoonlightOS patches"
+overlay="$(mktemp -d)"
+cp -R "$work_dir/debian" "$overlay/debian"
+mkdir -p "$overlay/debian/patches"
+cp "$patch_dir"/* "$overlay/debian/patches/"
+# First line of the recipe's changelog: "moonlight-qt (6.2.0-1) UNRELEASED; urgency=low".
+upstream_version="$(head -n 1 "$overlay/debian/changelog" | sed -E 's/^moonlight-qt \(([^-)]+)-[^)]*\).*/\1/')"
+{
+    printf 'moonlight-qt (%s-%s) UNRELEASED; urgency=low\n\n' "$upstream_version" "$MOONLIGHTOS_REVISION"
+    while read -r patch; do
+        [[ -n $patch ]] && printf '  * MoonlightOS: %s\n' "$patch"
+    done < "$patch_dir/series"
+    # A fixed date keeps the package the same between builds of the same patches.
+    printf '\n -- MoonlightOS <moonlightos@localhost>  Wed, 09 Dec 2026 00:00:00 +0000\n\n'
+    cat "$work_dir/debian/changelog"
+} > "$overlay/debian/changelog"
+echo "Version: ${upstream_version}-${MOONLIGHTOS_REVISION}; patches: $(tr '\n' ' ' < "$patch_dir/series")"
+if $overlay_only; then
+    echo "Overlay left in ${overlay}/debian (not built)."
+    exit 0
+fi
+trap 'rm -rf "$overlay"' EXIT
+
 echo "==> Building build image ${image_tag}"
 docker buildx build --platform linux/amd64 --load \
     -f "$work_dir/Dockerfile.amd64.trixie" -t "$image_tag" "$work_dir"
 
 build_out="$(mktemp -d)"
-trap 'rm -rf "$build_out"' EXIT
+trap 'rm -rf "$build_out" "$overlay"' EXIT
 
 echo "==> Building Moonlight Qt ${MOONLIGHT_REF}"
 docker run --rm --platform linux/amd64 \
     --mount "type=bind,source=$build_out,target=/out" \
-    --mount "type=bind,source=$work_dir/debian,target=/opt/debian,readonly" \
+    --mount "type=bind,source=$overlay/debian,target=/opt/debian,readonly" \
     -e COMMIT="$MOONLIGHT_REF" \
     "$image_tag"
 

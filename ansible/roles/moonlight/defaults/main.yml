@@ -12,6 +12,11 @@ moonlight_deb_local_path: "{{ playbook_dir }}/../artifacts/{{ moonlight_deb_file
 # Required. SHA-256 of the .deb, printed by the build script.
 moonlight_deb_sha256: ""
 moonlight_remote_cache_dir: /var/cache/moonlightos
+# Qt's disk cache of compiled QML for the kiosk user. Removed whenever the package changes: Qt only
+# compares the QML's timestamp, and every MoonlightOS revision has the same one (the build's fixed
+# changelog date), so a new package would otherwise keep running the old QML.
+moonlight_qml_cache_dir: >-
+  {{ kiosk_user_home | default('/home/moonlight') }}/.cache/Moonlight Game Streaming Project/Moonlight/qmlcache
 
 # Runtime pieces the .deb does not pull in on its own:
 # - libqt6opengl6 ships the Qt 6 EGLFS platform plugin and its KMS integration.
