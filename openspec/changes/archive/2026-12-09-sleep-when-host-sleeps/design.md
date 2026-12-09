@@ -40,7 +40,7 @@ Several pieces already exist:
 - Rejected: watching the host only (no stream signal). The client would then sleep whenever the PC
   sleeps on its own power plan while the menu is shown, which the owner did not ask for.
 
-**Probe the host like `kiosk-start-app`.** The helper resolves `SUNSHINE_HOST` and tries a TCP connect
+**Probe the host like `kiosk-start-app`.** At each lost stream the helper reads `moonlightos.conf` again, so a host changed by the playbook applies without a restart. It resolves `SUNSHINE_HOST` and tries a TCP connect
 to 47989 every 2 s, with a 1 s timeout. A refused connection counts as an answer: the host is up
 and only Sunshine is not, which is also what a rebooting PC looks like for a while. The wait is counted on the monotonic clock from the
 `Connection terminated` line. Any successful connect ends the probe: "host is back, staying awake".
@@ -55,6 +55,8 @@ It sends no Wake-on-LAN, since waking the host would undo what the operator just
 
 A new stream needs no separate check. The followed log already carries its `Starting video stream`
 line, and that line ends the wait at once.
+
+Before the restart, it also takes any log lines that arrived during the last probe and the guards. A new stream among them ends the wait as well.
 
 If either guard holds, it logs why and gives up until the next lost stream. Otherwise it logs "host
 did not answer for N s; suspending", runs `systemctl try-restart <kiosk unit>` (to clear the dialog;

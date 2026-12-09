@@ -22,6 +22,7 @@ Standard library only. The options after "testing" only exist for ansible/tests/
 """
 
 import argparse
+import collections
 import os
 import queue
 import re
@@ -147,15 +148,24 @@ def main(argv):
 
     lost_at = None  # monotonic time of the lost connection while waiting, else None
     next_probe = 0.0
+    pending = collections.deque()  # lines taken from the queue but not handled yet
     while True:
-        try:
-            line = lines.get(timeout=0.5)
-        except queue.Empty:
-            line = None
+        if pending:
+            line = pending.popleft()
+        else:
+            try:
+                line = lines.get(timeout=0.5)
+            except queue.Empty:
+                line = None
         if line is not None:
             match = TERMINATED_RE.search(line)
             if match and int(match.group(1)) != 0:
                 if lost_at is None:
+                    # Read again: the playbook may have changed the host or the kiosk unit since the
+                    # watcher started (the log identifier only changes with the unit, which restarts it).
+                    conf = read_conf(args.conf)
+                    host = conf.get("SUNSHINE_HOST", "") or host
+                    kiosk_unit = conf.get("MOONLIGHTOS_SERVICE", "") or kiosk_unit
                     log(f"Stream lost (code {match.group(1)}); waiting up to {args.wait_sec:g} s for "
                         f"{host} to answer.")
                     lost_at = time.monotonic()
@@ -180,6 +190,19 @@ def main(argv):
             reason = blocked(args)
             if reason:
                 log(f"{host} did not answer for {args.wait_sec:g} s, but not suspending: {reason}.")
+                continue
+            # The last probe and the guards take a few seconds: a stream started meanwhile is only in
+            # the queue yet, and restarting the kiosk would cut it off.
+            while True:
+                try:
+                    pending.append(lines.get_nowait())
+                except queue.Empty:
+                    break
+            if any(STREAM_START in queued for queued in pending):
+                log("A new stream started; staying awake.")
+                while pending and STREAM_START not in pending[0]:
+                    pending.popleft()
+                pending.popleft()
                 continue
             log(f"{host} did not answer for {args.wait_sec:g} s; showing the menu and suspending.")
             suspend(args, kiosk_unit)

@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -41,7 +42,8 @@ exec sleep 600""")
         self.stub("systemctl", f"""echo "systemctl $*" >> '{self.calls}'
 exit 0""")
         self.stub("loginctl", f"""case "$1" in
-    list-sessions) [ -e '{self.path("ssh")}' ] && echo '7 1000 admin -'; exit 0 ;;
+    list-sessions) [ -e '{self.path("slow-guards")}' ] && sleep 4
+                   [ -e '{self.path("ssh")}' ] && echo '7 1000 admin -'; exit 0 ;;
     show-session) case "$3" in Remote) echo yes ;; State) echo active ;; esac; exit 0 ;;
 esac
 exit 1""")
@@ -71,11 +73,15 @@ exit 1""")
         sock.listen(8)
         self.addCleanup(sock.close)
 
-    def run_helper(self, host, seconds, wait="2", conf_host=True):
-        with open(self.path("moonlightos.conf"), "w", encoding="ascii") as out:
-            out.write(f"SUNSHINE_HOST={host if conf_host else ''}\n"
+    def write_conf(self, host):
+        with open(self.path("moonlightos.conf.tmp"), "w", encoding="ascii") as out:
+            out.write(f"SUNSHINE_HOST={host}\n"
                       "MOONLIGHTOS_SERVICE=moonlight-kiosk.service\n"
                       "MOONLIGHTOS_LOG_ID=moonlight-kiosk\n")
+        os.replace(self.path("moonlightos.conf.tmp"), self.path("moonlightos.conf"))
+
+    def run_helper(self, host, seconds, wait="2", conf_host=True):
+        self.write_conf(host if conf_host else "")
         argv = [sys.executable, HELPER, "--wait-sec", wait, "--conf", self.path("moonlightos.conf"),
                 "--maintenance-file", self.path("maintenance"), "--port", str(self.port),
                 "--probe-interval", "0.5", "--journalctl", self.path("journalctl"),
@@ -110,8 +116,9 @@ exit 1""")
             self.assertIn("journalctl -f -n 0 -o cat SYSLOG_IDENTIFIER=moonlight-kiosk", calls.read())
 
     def test_two_lost_streams_suspend_twice(self):
-        self.journal((0.2, LOST), (4, "Starting video stream"), (0.2, LOST))
-        output, _ = self.run_helper(GONE, 13)
+        # The second stream starts well after the first wait (2 s, plus 1 s probes) has run out.
+        self.journal((0.2, LOST), (7, "Starting video stream"), (0.2, LOST))
+        output, _ = self.run_helper(GONE, 17)
         self.assertEqual(self.systemctl_calls().count("systemctl suspend"), 2, output)
 
     # --- staying awake --------------------------------------------------------------------------
@@ -147,6 +154,29 @@ exit 1""")
         output, _ = self.run_helper(GONE, 5)
         self.assertEqual(self.systemctl_calls(), [])
         self.assertIn("A new stream started; staying awake.", output)
+
+    def test_new_stream_during_the_final_checks(self):
+        # The guards take 4 s; the new stream's line arrives while they run, after the wait ran out.
+        open(self.path("slow-guards"), "w", encoding="ascii").close()
+        self.journal((0.2, LOST), (4, "Starting video stream"))
+        output, _ = self.run_helper(GONE, 10)
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertIn("A new stream started; staying awake.", output)
+        self.assertNotIn("suspending.", output)
+
+    def test_host_is_read_again_for_each_lost_stream(self):
+        # The watcher starts with a host that is gone; the playbook then sets one that is up.
+        def change_host():
+            time.sleep(0.5)
+            self.write_conf(UP)
+        thread = threading.Thread(target=change_host)
+        thread.start()
+        self.journal((1.5, LOST))
+        output, _ = self.run_helper(GONE, 5)
+        thread.join()
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertIn(f"waiting up to 2 s for {UP} to answer", output)
+        self.assertIn("answers again", output)
 
     def test_maintenance_mode(self):
         open(self.path("maintenance"), "w", encoding="ascii").close()
