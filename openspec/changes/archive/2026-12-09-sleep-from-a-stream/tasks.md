@@ -23,13 +23,14 @@
 ## 3. On the client [HW]
 
 - [x] 3.1 Run the playbook twice; verify the second run reports `changed=0`
-- [ ] 3.2 During a start-app (Big Picture) stream, hold Home until the pad switches off. Verify that the menu shows, the power sound plays, and the client suspends within 10 s of the pad going off. Verify that `journalctl -b -t moonlightos-pad-sleep` names the Home request and the ended stream (AC-POWER-GUIDE-SLEEP) (2026-12-09: the owner saw the hold during a Big Picture stream put the client to sleep; journal not read yet)
-- [ ] 3.3 Wake with the pad after 3.2. Verify that the start app streams without a "Connection terminated" dialog, and that Big Picture continues where it was if the PC did not sleep
-- [ ] 3.4 Repeat 3.2 with a stream started from the menu, and verify that the menu is back after the resume
-- [ ] 3.5 During a stream, let the pad switch off without a Home hold (or take its battery out). Verify the client stays awake and the stream continues. With an SSH session open, hold Home during a stream until the pad switches off, and verify the client stays awake, the stream continues, and the journal names the SSH session
-- [ ] 3.6 Press Home briefly during a stream. Verify Big Picture opens its guide as before and nothing is requested
+- [x] 3.2 During a start-app (Big Picture) stream, hold Home until the pad switches off. Verify that the menu shows, the power sound plays, and the client suspends within 10 s of the pad going off. Verify that `journalctl -b -t moonlightos-pad-sleep` names the Home request and the ended stream (AC-POWER-GUIDE-SLEEP) (2026-12-09: three holds at 12:20:55, 12:21:43 and 12:46:26; each time "Ending the stream for the Home-button request", the menu back within 1-2 s, then "Suspending on the Home-button request")
+- [x] 3.3 Wake with the pad after 3.2. Verify that the start app streams without a "Connection terminated" dialog, and that Big Picture continues where it was if the PC did not sleep (2026-12-09, owner)
+- [x] 3.4 Repeat 3.2 with a stream started from the menu, and verify that the menu is back after the resume (2026-12-09, owner)
+- [x] 3.5 During a stream, let the pad switch off without a Home hold (or take its battery out). Verify the client stays awake and the stream continues (2026-12-09: owner, and the journal at 12:05:18 says "Not counting: a stream is running"). The SSH half of this check was skipped by the owner's decision on 2026-12-09; see the follow-up below
+- [x] 3.6 Press Home briefly during a stream. Verify Big Picture opens its guide as before and nothing is requested (2026-12-09, owner)
 - [x] 3.7 With the homelab PC sleep option on, after 3.2 and without touching the PC, verify the Home Assistant trace shows the PC as `idle` and the PC sleeps about 2 minutes later (2026-12-09: trace at 12:21:44 CET, pc_state idle after the 2 min wait, sleep button pressed, PC slept; a wake 28 s after an earlier sleep cancelled that run as designed)
 
 ## Workflow follow-up
 
+- Not checked on hardware: a Home hold during a stream with an SSH session open (the client should stay awake and the stream continue). The owner skipped it on 2026-12-09; the SSH guard code is unchanged and `test_request_with_an_ssh_session` covers it locally.
 - Archive the change after the [HW] group passes.
