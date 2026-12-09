@@ -73,15 +73,16 @@ exit 1""")
         sock.listen(8)
         self.addCleanup(sock.close)
 
-    def write_conf(self, host):
+    def write_conf(self, host, console=False):
         with open(self.path("moonlightos.conf.tmp"), "w", encoding="ascii") as out:
             out.write(f"SUNSHINE_HOST={host}\n"
                       "MOONLIGHTOS_SERVICE=moonlight-kiosk.service\n"
-                      "MOONLIGHTOS_LOG_ID=moonlight-kiosk\n")
+                      "MOONLIGHTOS_LOG_ID=moonlight-kiosk\n"
+                      f"MOONLIGHTOS_CONSOLE={1 if console else 0}\n")
         os.replace(self.path("moonlightos.conf.tmp"), self.path("moonlightos.conf"))
 
-    def run_helper(self, host, seconds, wait="2", conf_host=True):
-        self.write_conf(host if conf_host else "")
+    def run_helper(self, host, seconds, wait="2", conf_host=True, console=False):
+        self.write_conf(host if conf_host else "", console)
         argv = [sys.executable, HELPER, "--wait-sec", wait, "--conf", self.path("moonlightos.conf"),
                 "--maintenance-file", self.path("maintenance"), "--port", str(self.port),
                 "--probe-interval", "0.5", "--journalctl", self.path("journalctl"),
@@ -114,6 +115,11 @@ exit 1""")
         self.assertGreaterEqual(time.monotonic() - started, 2.5)
         with open(self.calls, encoding="ascii") as calls:
             self.assertIn("journalctl -f -n 0 -o cat SYSLOG_IDENTIFIER=moonlight-kiosk", calls.read())
+
+    def test_console_mode_suspends_without_restarting_the_kiosk(self):
+        self.journal((0.2, LOST))
+        output, _ = self.run_helper(GONE, 8, console=True)
+        self.assertEqual(self.systemctl_calls(), ["systemctl suspend"], output)
 
     def test_two_lost_streams_suspend_twice(self):
         # The second stream starts well after the first wait (2 s, plus 1 s probes) has run out.

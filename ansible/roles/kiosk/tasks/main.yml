@@ -72,8 +72,8 @@
     mode: "0755"
   notify: Restart kiosk
 
-# /run/moonlightos/kiosk belongs to the kiosk user, so kiosk-session can delete the start marker
-# that kiosk-start-app (root) leaves there.
+# /run/moonlightos/kiosk belongs to the kiosk user, so kiosk-session can replace the mode file and
+# leave the outcome that kiosk-console (root) reads.
 - name: Create the kiosk's runtime directory at every boot
   ansible.builtin.template:
     src: moonlightos-kiosk.tmpfiles.j2
@@ -83,46 +83,104 @@
     mode: "0644"
   notify: Create the kiosk's runtime directory now
 
-- name: Install the start app helper
+# --- Console: loading screen, start app, menu on request ---------------------------------------
+# Replaced by kiosk-console (console-loading-screen).
+- name: Look for the old start app unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/moonlightos-start-app.service
+  register: kiosk_old_start_unit
+
+- name: Stop and disable the old start app unit
+  ansible.builtin.systemd_service:
+    name: moonlightos-start-app.service
+    state: stopped
+    enabled: false
+  when: kiosk_old_start_unit.stat.exists
+
+- name: Remove the old start app unit and helper
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/moonlightos-start-app.service
+    - /usr/local/libexec/moonlightos/kiosk-start-app
+  notify: Reload systemd
+
+- name: Install the console supervisor
   ansible.builtin.copy:
-    src: kiosk-start-app
-    dest: /usr/local/libexec/moonlightos/kiosk-start-app
+    src: kiosk-console
+    dest: /usr/local/libexec/moonlightos/kiosk-console
     owner: root
     group: root
     mode: "0755"
+  notify: Restart kiosk
 
-# Installed while a start app is configured; disabled and removed otherwise (an empty [Install]
-# reads as "static", which systemd_service cannot disable idempotently).
-- name: Install the start app unit
+# Installed while a start app is configured; disabled, stopped and removed otherwise (an empty
+# [Install] reads as "static", which systemd_service cannot disable idempotently).
+- name: Install the console units
   ansible.builtin.template:
-    src: moonlightos-start-app.service.j2
-    dest: /etc/systemd/system/moonlightos-start-app.service
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ kiosk_console_units }}"
+  when: kiosk_start_enabled | bool
+  notify:
+    - Reload systemd
+    - Re-enable the console units
+    - Restart kiosk
+
+- name: Create the getty drop-in directory for the cursor
+  ansible.builtin.file:
+    path: "/etc/systemd/system/getty@{{ kiosk_tty }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: kiosk_start_enabled | bool
+
+- name: Give login prompts their cursor back in console mode
+  ansible.builtin.template:
+    src: moonlightos-getty-cursor.conf.j2
+    dest: "/etc/systemd/system/getty@{{ kiosk_tty }}.service.d/moonlightos-cursor.conf"
     owner: root
     group: root
     mode: "0644"
   when: kiosk_start_enabled | bool
-  notify:
-    - Reload systemd
-    - Re-enable the start app unit
+  notify: Reload systemd
 
-- name: Look for the start app unit to remove
+- name: Remove the getty cursor drop-in outside console mode
+  ansible.builtin.file:
+    path: "/etc/systemd/system/getty@{{ kiosk_tty }}.service.d/moonlightos-cursor.conf"
+    state: absent
+  when: not (kiosk_start_enabled | bool)
+  notify: Reload systemd
+
+- name: Look for console units to remove
   ansible.builtin.stat:
-    path: /etc/systemd/system/moonlightos-start-app.service
-  register: kiosk_start_unit_file
+    path: "/etc/systemd/system/{{ item }}"
+  loop: "{{ kiosk_console_units }}"
+  register: kiosk_console_unit_files
   when: not (kiosk_start_enabled | bool)
 
-- name: Disable the start app unit
+- name: Stop and disable the console units
   ansible.builtin.systemd_service:
-    name: moonlightos-start-app.service
+    name: "{{ item.item }}"
+    state: stopped
     enabled: false
+  loop: "{{ kiosk_console_unit_files.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
   when:
     - not (kiosk_start_enabled | bool)
-    - kiosk_start_unit_file.stat.exists
+    - item.stat.exists | default(false)
 
-- name: Remove the start app unit
+- name: Remove the console units
   ansible.builtin.file:
-    path: /etc/systemd/system/moonlightos-start-app.service
+    path: "/etc/systemd/system/{{ item }}"
     state: absent
+  loop: "{{ kiosk_console_units }}"
   when: not (kiosk_start_enabled | bool)
   notify: Reload systemd
 
@@ -237,16 +295,17 @@
     name: moonlightos-maintenance-getty.service
     enabled: true
 
-# Enabled only: starting it now would switch the kiosk to the app in the middle of the run.
-- name: Enable the start app unit
+- name: Enable the console units
   ansible.builtin.systemd_service:
-    name: moonlightos-start-app.service
+    name: "{{ item }}"
     enabled: true
+  loop: "{{ kiosk_console_units }}"
   when: kiosk_start_enabled | bool
 
+# In console mode the supervisor starts the kiosk when it is time to.
 - name: Start the kiosk service
   ansible.builtin.systemd_service:
-    name: "{{ kiosk_service_name }}"
+    name: "{{ kiosk_console_service if kiosk_start_enabled | bool else kiosk_service_name }}"
     state: started
   when: not kiosk_maintenance_flag.stat.exists
 

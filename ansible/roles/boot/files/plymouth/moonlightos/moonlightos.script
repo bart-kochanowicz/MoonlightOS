@@ -1,15 +1,63 @@
-# MoonlightOS boot logo (Plymouth script plugin). Managed by Ansible (MoonlightOS), role boot.
-# logo.png comes from scripts/make-boot-logo.py and is drawn for 3840x2160: shown 1:1 there and
-# scaled by screen width / 3840 elsewhere. No message, progress or password callbacks are set, so
-# nothing but the logo is ever drawn.
+# MoonlightOS boot logo and loading screen (Plymouth script plugin). Managed by Ansible (MoonlightOS),
+# role boot. logo.png comes from scripts/make-boot-logo.py and dot.png from scripts/make-loader-dot.py;
+# both are drawn for 3840x2160: shown 1:1 there and scaled by screen width / 3840 elsewhere.
+# Under the logo three dots pulse in turn. Below them one line of text shows what
+# "plymouth display-message" sends (the console's loading screen uses it when the PC does not
+# answer) and goes away with "plymouth hide-message". The text needs the plymouth-label plugin.
+# Sprites that must outlive a callback are kept in global variables: a callback's locals are freed
+# when it returns, and their sprites vanish with them.
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-logo.image = Image("logo.png");
 scale = Window.GetWidth() / 3840;
+
+logo.image = Image("logo.png");
 if (scale != 1)
     logo.image = logo.image.Scale(Math.Int(logo.image.GetWidth() * scale), Math.Int(logo.image.GetHeight() * scale));
-
 logo.sprite = Sprite(logo.image);
-logo.sprite.SetX(Window.GetX() + Math.Int((Window.GetWidth() - logo.image.GetWidth()) / 2));
-logo.sprite.SetY(Window.GetY() + Math.Int((Window.GetHeight() - logo.image.GetHeight()) / 2));
+logo.x = Window.GetX() + Math.Int((Window.GetWidth() - logo.image.GetWidth()) / 2);
+logo.y = Window.GetY() + Math.Int((Window.GetHeight() - logo.image.GetHeight()) / 2);
+logo.sprite.SetX(logo.x);
+logo.sprite.SetY(logo.y);
+
+# --- Loader: three dots, each brightening in turn (one cycle every 50 frames, about 1 s) --------
+dot_size = Math.Int(28 * scale + 0.5);
+if (dot_size < 6)
+    dot_size = 6;
+dot_image = Image("dot.png").Scale(dot_size, dot_size);
+dot_gap = dot_size * 2;
+dots_y = logo.y + logo.image.GetHeight() + Math.Int(80 * scale);
+dots_x = Window.GetX() + Math.Int((Window.GetWidth() - (3 * dot_size + 2 * dot_gap)) / 2);
+for (i = 0; i < 3; i++) {
+    dot[i] = Sprite(dot_image);
+    dot[i].SetX(dots_x + i * (dot_size + dot_gap));
+    dot[i].SetY(dots_y);
+    dot[i].SetOpacity(0.25);
+}
+
+frame = 0;
+fun refresh_callback () {
+    global.frame++;
+    for (i = 0; i < 3; i++) {
+        level = Math.Sin((global.frame / 50 - i / 3) * 2 * Math.Pi);
+        if (level < 0)
+            level = 0;
+        dot[i].SetOpacity(0.25 + 0.75 * level);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# --- Message line -------------------------------------------------------------------------------
+message_y = dots_y + dot_size + Math.Int(80 * scale);
+fun message_callback (text) {
+    global.message_image = Image.Text(text, 0.6, 0.6, 0.6, 1, "Sans " + Math.Int(40 * scale + 0.5));
+    global.message_sprite = Sprite(global.message_image);
+    global.message_sprite.SetX(Window.GetX() + Math.Int((Window.GetWidth() - global.message_image.GetWidth()) / 2));
+    global.message_sprite.SetY(message_y);
+}
+Plymouth.SetDisplayMessageFunction(message_callback);
+
+fun hide_message_callback (text) {
+    global.message_sprite = NULL;
+}
+Plymouth.SetHideMessageFunction(hide_message_callback);

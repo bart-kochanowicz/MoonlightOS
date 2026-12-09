@@ -1,0 +1,6 @@
+# Managed by Ansible (MoonlightOS).
+# Console mode: kiosk-console keeps the text cursor off (vt.global_cursor_default=0) so that none
+# blinks on {{ kiosk_tty }} while the kiosk is stopped for a suspend or between states. A login prompt
+# (maintenance mode, or the kiosk's crash-loop fallback) turns it back on before agetty starts.
+[Service]
+ExecStartPre=+/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'
