@@ -10,6 +10,9 @@ power_events_on_start: "{{ (['tv'] if power_events_tv | bool else []) + (['wake'
 power_events_url_file: /etc/moonlightos/power-events.url
 power_events_helper: /usr/local/libexec/moonlightos/power-notify
 
+# Host-away sleep needs the Sunshine host (kiosk role setting, also in moonlightos.conf).
+power_host_sleep_wanted: "{{ power_host_sleep_enabled | bool and (kiosk_sunshine_host | default('')) | length > 0 }}"
+
 # Units installed while "wanted" is true, disabled and removed otherwise (tasks/power-unit.yml).
 # The boot unit also carries the sleep event at power-off, from its ExecStop.
 power_optional_units:
@@ -23,6 +26,8 @@ power_optional_units:
     wanted: "{{ power_events_on_start | length > 0 }}"
   - unit: moonlightos-power-events-suspend.service
     wanted: "{{ power_events_sleep | bool }}"
+  - unit: moonlightos-host-sleep.service
+    wanted: "{{ power_host_sleep_wanted | bool }}"
 
 # power-notify arguments for boot and resume, for example "--tv-mac 02:00:00:00:00:00 --retry-sec 60 tv wake".
 power_events_start_args: >-

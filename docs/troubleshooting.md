@@ -264,6 +264,25 @@ udevadm info /dev/input/by-id/*event-joystick | grep -E "ID_VENDOR_ID|ID_MODEL_I
 - [ ] The pad does not switch itself off when Home is held: then nothing happens on purpose (a
       suspend with the pad on would be undone the moment it is switched off). Switch it off by hand.
 
+### Client does not sleep (or sleeps) when the PC goes away
+
+```sh
+systemctl status moonlightos-host-sleep.service    # active while kiosk_sunshine_host is set
+journalctl -b -t moonlightos-host-sleep             # one line per lost stream and what came of it
+journalctl -b -t moonlight-kiosk | grep 'Connection terminated'
+```
+
+- [ ] No "Stream lost" line after the PC went to sleep: Moonlight did not log
+      `Connection terminated: <code>` with a code other than 0. A code of 0 ("The host ended the
+      stream") is a graceful end, and a quit from the controller logs nothing; neither suspends.
+- [ ] "answers again after N s; staying awake": the PC was still up (it accepted or refused TCP
+      47989) within `power_host_sleep_wait_sec`. A refused port counts as up, so a PC whose Sunshine
+      crashed keeps the client awake.
+- [ ] "but not suspending: ...": maintenance mode or an SSH session blocked it, as for pad sleep.
+- [ ] The client slept after a PC restart or a network outage during a stream: expected when the
+      host stays silent for the whole wait. Raise `power_host_sleep_wait_sec` or set
+      `power_host_sleep_enabled: false`.
+
 ### TV or host does not wake with the client
 
 ```sh

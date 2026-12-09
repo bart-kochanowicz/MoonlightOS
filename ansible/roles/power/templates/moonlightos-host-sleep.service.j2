@@ -1,0 +1,19 @@
+# Managed by Ansible (MoonlightOS).
+# Suspend the client when a stream is lost and the Sunshine host then stays silent for
+# {{ power_host_sleep_wait_sec }} s, for example after "Sleep" in Big Picture on the host.
+# Host, kiosk unit and log identifier come from /etc/moonlightos/moonlightos.conf.
+#   journalctl -b -t moonlightos-host-sleep
+[Unit]
+Description=MoonlightOS: suspend when the Sunshine host goes away during a stream
+After=moonlight-kiosk.service
+ConditionPathExists=/etc/moonlightos/moonlightos.conf
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/moonlightos/host-sleep --wait-sec {{ power_host_sleep_wait_sec }}
+Restart=on-failure
+RestartSec=5
+SyslogIdentifier=moonlightos-host-sleep
+
+[Install]
+WantedBy=multi-user.target

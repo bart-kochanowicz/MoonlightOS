@@ -85,6 +85,10 @@ power_sound_mixer:
 # 5 s of holding), the client suspends right away instead of after the grace period.
 power_guide_sleep_enabled: true
 power_guide_hold_sec: 3
+# Choosing "Sleep" in Big Picture on the PC puts the client to sleep too: a stream lost with the
+# host silent for this many seconds suspends the client (also after a PC restart during a stream).
+power_host_sleep_enabled: true
+power_host_sleep_wait_sec: 30
 
 # --- Power events to Home Assistant (phase 3) -------------------------------------------------
 # With power_events_url set in host_vars (a secret), the client tells a Home Assistant webhook when

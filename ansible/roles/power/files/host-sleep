@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Suspend the client when the Sunshine host goes away during a stream. Managed by Ansible.
+
+    host-sleep [--wait-sec N]
+
+Run as moonlightos-host-sleep.service. It follows the kiosk's Moonlight log (journalctl -f). When a
+stream ends with a lost connection, Moonlight logs "Connection terminated: <code>" with a code other
+than 0 (0 is a graceful end: the app on the host quit; a quit from the controller logs nothing).
+The helper then tries the host's Sunshine HTTP port (TCP 47989) every few seconds. If the host
+does not answer for --wait-sec seconds in a row, for example because "Sleep" was chosen on the host,
+it restarts the kiosk to the Moonlight menu, which clears Moonlight's error dialog, and suspends.
+The suspend is the usual one: the sleep sound plays and the sleep event goes out.
+
+A host that refuses the connection is up (Sunshine itself is down) and counts as an answer.
+It does not suspend if the host answers once during the wait, if a new stream starts, if
+maintenance mode is on, or if someone is logged in over SSH. It sends no Wake-on-LAN: waking the host
+would undo what was just done to it. Settings (host, kiosk unit, log identifier) come from
+/etc/moonlightos/moonlightos.conf.
+
+Logs: journalctl -t moonlightos-host-sleep
+Standard library only. The options after "testing" only exist for ansible/tests/test-host-sleep.py.
+"""
+
+import argparse
+import collections
+import os
+import queue
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+SUNSHINE_HTTP_PORT = 47989
+CONNECT_TIMEOUT_SEC = 1
+PROBE_INTERVAL_SEC = 2
+TERMINATED_RE = re.compile(r"Connection terminated: (-?[0-9]+)")
+STREAM_START = "Starting video stream"
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def run(argv, timeout=30):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError) as err:
+        return subprocess.CompletedProcess(argv, 127, "", str(err))
+
+
+def read_conf(path):
+    """KEY=VALUE lines of moonlightos.conf (written by Ansible, no quoting)."""
+    values = {}
+    with open(path, encoding="utf-8") as conf:
+        for line in conf:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    return values
+
+
+# --- Moonlight's log ------------------------------------------------------------------------------
+def follow(argv, lines):
+    """Feed the lines of `argv` (journalctl -f) into `lines`; start it again if it ends."""
+    while True:
+        try:
+            with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                  errors="replace") as proc:
+                for line in proc.stdout:
+                    lines.put(line.rstrip("\n"))
+        except OSError as err:
+            log(f"Cannot follow the Moonlight log: {err}")
+        time.sleep(2)
+
+
+# --- Host -----------------------------------------------------------------------------------------
+def answers(host, port):
+    """True if the host is up: it accepts the connection, or refuses it (Sunshine down, host up)."""
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    if not infos:
+        return False
+    try:
+        with socket.create_connection(infos[0][4], timeout=CONNECT_TIMEOUT_SEC):
+            return True
+    except ConnectionRefusedError:
+        return True
+    except OSError:
+        return False
+
+
+# --- Guards ---------------------------------------------------------------------------------------
+def remote_session(args):
+    """Same test as pad-sleep: a logind session with Remote=yes that is not closing."""
+    sessions = run([args.loginctl, "list-sessions", "--no-legend"], timeout=10)
+    for line in sessions.stdout.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        remote = run([args.loginctl, "show-session", "-p", "Remote", "--value", fields[0]], timeout=10)
+        state = run([args.loginctl, "show-session", "-p", "State", "--value", fields[0]], timeout=10)
+        if remote.stdout.strip() == "yes" and state.stdout.strip() != "closing":
+            return True
+    return False
+
+
+def blocked(args):
+    if os.path.exists(args.maintenance_file):
+        return "maintenance mode is on"
+    if remote_session(args):
+        return "someone is logged in over SSH"
+    return None
+
+
+# --- Main loop ------------------------------------------------------------------------------------
+def suspend(args, kiosk_unit):
+    restart = run([args.systemctl, "try-restart", kiosk_unit], timeout=60)
+    if restart.returncode != 0:
+        log(f"Restarting {kiosk_unit} failed: {restart.stderr.strip()}")
+    result = run([args.systemctl, "suspend"])
+    if result.returncode != 0:
+        log(f"Suspend failed: {result.stderr.strip()}")
+
+
+def main(argv):
+    args = parse_args(argv)
+    conf = read_conf(args.conf)
+    host = conf.get("SUNSHINE_HOST", "")
+    kiosk_unit = conf.get("MOONLIGHTOS_SERVICE", "moonlight-kiosk.service")
+    log_id = conf.get("MOONLIGHTOS_LOG_ID", "moonlight-kiosk")
+    if not host:
+        log("No Sunshine host is set; nothing to watch.")
+        return 0
+
+    lines = queue.Queue()
+    reader = threading.Thread(
+        target=follow,
+        args=([args.journalctl, "-f", "-n", "0", "-o", "cat", f"SYSLOG_IDENTIFIER={log_id}"], lines),
+        daemon=True)
+    reader.start()
+    log(f"Watching streams from {host}: a lost stream and {args.wait_sec:g} s without an answer "
+        "suspend the client.")
+
+    lost_at = None  # monotonic time of the lost connection while waiting, else None
+    next_probe = 0.0
+    pending = collections.deque()  # lines taken from the queue but not handled yet
+    while True:
+        if pending:
+            line = pending.popleft()
+        else:
+            try:
+                line = lines.get(timeout=0.5)
+            except queue.Empty:
+                line = None
+        if line is not None:
+            match = TERMINATED_RE.search(line)
+            if match and int(match.group(1)) != 0:
+                if lost_at is None:
+                    # Read again: the playbook may have changed the host or the kiosk unit since the
+                    # watcher started (the log identifier only changes with the unit, which restarts it).
+                    conf = read_conf(args.conf)
+                    host = conf.get("SUNSHINE_HOST", "") or host
+                    kiosk_unit = conf.get("MOONLIGHTOS_SERVICE", "") or kiosk_unit
+                    log(f"Stream lost (code {match.group(1)}); waiting up to {args.wait_sec:g} s for "
+                        f"{host} to answer.")
+                    lost_at = time.monotonic()
+                    next_probe = lost_at
+            elif match:
+                log("The host ended the stream (code 0); staying awake.")
+            elif STREAM_START in line and lost_at is not None:
+                log("A new stream started; staying awake.")
+                lost_at = None
+
+        if lost_at is None:
+            continue
+        now = time.monotonic()
+        if now >= next_probe:
+            if answers(host, args.port):
+                log(f"{host} answers again after {now - lost_at:.0f} s; staying awake.")
+                lost_at = None
+                continue
+            next_probe = now + args.probe_interval
+        if now - lost_at >= args.wait_sec:
+            lost_at = None
+            reason = blocked(args)
+            if reason:
+                log(f"{host} did not answer for {args.wait_sec:g} s, but not suspending: {reason}.")
+                continue
+            # The last probe and the guards take a few seconds: a stream started meanwhile is only in
+            # the queue yet, and restarting the kiosk would cut it off.
+            while True:
+                try:
+                    pending.append(lines.get_nowait())
+                except queue.Empty:
+                    break
+            if any(STREAM_START in queued for queued in pending):
+                log("A new stream started; staying awake.")
+                while pending and STREAM_START not in pending[0]:
+                    pending.popleft()
+                pending.popleft()
+                continue
+            log(f"{host} did not answer for {args.wait_sec:g} s; showing the menu and suspending.")
+            suspend(args, kiosk_unit)
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="Suspend the client when the host goes away during a stream.")
+    parser.add_argument("--wait-sec", type=float, default=30.0,
+                        help="how long the host must stay silent after a lost stream")
+    testing = parser.add_argument_group("testing")
+    testing.add_argument("--conf", default="/etc/moonlightos/moonlightos.conf", help=argparse.SUPPRESS)
+    testing.add_argument("--maintenance-file", default="/etc/moonlightos/maintenance", help=argparse.SUPPRESS)
+    testing.add_argument("--port", type=int, default=SUNSHINE_HTTP_PORT, help=argparse.SUPPRESS)
+    testing.add_argument("--probe-interval", type=float, default=PROBE_INTERVAL_SEC, help=argparse.SUPPRESS)
+    testing.add_argument("--journalctl", default="journalctl", help=argparse.SUPPRESS)
+    testing.add_argument("--systemctl", default="systemctl", help=argparse.SUPPRESS)
+    testing.add_argument("--loginctl", default="loginctl", help=argparse.SUPPRESS)
+    return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(0)

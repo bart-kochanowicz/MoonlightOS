@@ -30,6 +30,9 @@
     kiosk_start_app: "{{ render_case.kiosk_start_app | default('Steam Big Picture') }}"
     kiosk_start_on_boot: "{{ render_case.kiosk_start_on_boot | default(true) }}"
     kiosk_start_on_wake: "{{ render_case.kiosk_start_on_wake | default(true) }}"
+    kiosk_sunshine_host: "{{ render_case.kiosk_sunshine_host | default('') }}"
+    power_host_sleep_enabled: "{{ render_case.power_host_sleep_enabled | default(true) }}"
+    power_host_sleep_wait_sec: "{{ render_case.power_host_sleep_wait_sec | default(30) }}"
 
 - name: Check kiosk settings with the role's asserts ({{ render_case.name }})
   ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/kiosk/tasks/validate.yml"
@@ -70,6 +73,7 @@
     - { role: power, src: moonlightos-power-events.service.j2, dest: moonlightos-power-events.service }
     - { role: power, src: moonlightos-power-events-resume.service.j2, dest: moonlightos-power-events-resume.service }
     - { role: power, src: moonlightos-power-events-suspend.service.j2, dest: moonlightos-power-events-suspend.service }
+    - { role: power, src: moonlightos-host-sleep.service.j2, dest: moonlightos-host-sleep.service }
   loop_control:
     label: "{{ item.dest }}"
 
@@ -204,6 +208,24 @@
       - "'DeviceAllow=/dev/input/%I r' in rendered_guide_unit.splitlines()"
       - "'SyslogIdentifier=moonlightos-pad-guide' in rendered_guide_unit.splitlines()"
       - "'systemctl' not in rendered_guide_unit"
+    quiet: true
+
+- name: Check the rendered host-away sleep unit ({{ render_case.name }})
+  vars:
+    host_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-host-sleep.service').splitlines() }}"
+    wanted: "{{ power_optional_units | items2dict(key_name='unit', value_name='wanted') }}"
+  ansible.builtin.assert:
+    that:
+      # Wanted only with a host and the switch on (no host in the kms case).
+      - (wanted['moonlightos-host-sleep.service'] | bool) == (render_case.power_host_sleep_expect_on | default(false))
+      - ('ExecStart=/usr/local/libexec/moonlightos/host-sleep --wait-sec ' ~ power_host_sleep_wait_sec) in host_unit
+      - "'Type=simple' in host_unit"
+      - "'Restart=on-failure' in host_unit"
+      - "'After=moonlight-kiosk.service' in host_unit"
+      - "'SyslogIdentifier=moonlightos-host-sleep' in host_unit"
+      - "'WantedBy=multi-user.target' in host_unit"
+      # Root, like pad-sleep: it suspends, restarts the kiosk and reads the whole journal.
+      - host_unit | select('match', '^(User|DynamicUser)=') | list | length == 0
     quiet: true
 
 - name: Check rendered power event units ({{ render_case.name }})
