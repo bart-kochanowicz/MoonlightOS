@@ -66,13 +66,13 @@ class PatchSeriesTest(unittest.TestCase):
     def test_logo_path_and_quiet_switches(self):
         text = read("0001-quiet-cli-stream.patch")
         added = "\n".join(line[1:] for line in text.splitlines() if line.startswith("+") and not line.startswith("+++"))
-        self.assertEqual(added.count(LOGO), 2)
+        self.assertEqual(added.count(LOGO), 1)  # one logo in main.qml, above every launch screen
         self.assertIn('initialView === "qrc:/gui/CliStartStreamSegue.qml"', added)
         self.assertIn("visible: !window.moonlightosQuietLaunch", added)
         self.assertIn("visible: !quitAfter", added)
         # Black from the first frame, and the logo only once the window is full screen.
         self.assertIn('color: window.moonlightosQuietLaunch ? "black" : window.Material.backgroundColor', added)
-        self.assertEqual(added.count("window.visibility === Window.FullScreen"), 2)
+        self.assertIn("window.width === Screen.width", added)
         # No slide between the launch screens (the initial view and the stream segue).
         self.assertEqual(added.count("StackView.Immediate : StackView.Transition"), 2)
 

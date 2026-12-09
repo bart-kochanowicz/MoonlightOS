@@ -91,7 +91,7 @@ pinned commit), against Debian's Qt 6.8.2. Upstream publishes no amd64 Debian pa
 AppImage is built without DRM/EGLFS support, so a local build of the upstream recipe is the only official
 path to direct DRM/KMS on Debian 13 x86-64. The qmake options `embedded` and `gpuslow` are not used; their
 effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Two MoonlightOS patches
-(`packaging/moonlight-qt/patches/`, version `6.2.0-1moonlightos4`) make the console's start app launch
+(`packaging/moonlight-qt/patches/`, version `6.2.0-1moonlightos5`) make the console's start app launch
 show only the logo on black instead of Moonlight's own screens, with no mouse cursor. Details and code references:
 [`docs/moonlight-qt-on-debian.md`](docs/moonlight-qt-on-debian.md).
 
