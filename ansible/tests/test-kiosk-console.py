@@ -6,7 +6,8 @@
 The supervisor runs as a subprocess against:
 - stub systemctl and moonlightos-splash that log their calls; the systemctl stub plays the kiosk
   unit: each "start" takes the next line of a behaviour file ("host-ended 0.3" ends the stream with
-  that outcome after 0.3 s, "quit-to-menu", "error", "crash", "fail", "stay");
+  that outcome after 0.3 s, "quit-to-menu", "error", "crash" (the unit ends up failed, as a crash
+  does with Restart=no), "fail" (refused: start limit hit), "stay");
 - a TCP listener on 127.0.0.1 as the host and a UDP socket for its Wake-on-LAN ports;
 - a fake input device: a sysfs-like directory with the pad's ids and a regular file that the test
   appends struct input_event records to.
@@ -44,7 +45,9 @@ class ConsoleTest(unittest.TestCase):
         run = self.path("run")
         self.stub("systemctl", f"""echo "systemctl $*" >> '{self.calls}'
 state='{self.state}'
+result='{self.state}.result'
 case "$1" in
+    show) cat "$result" 2>/dev/null || echo success; exit 0 ;;
     is-active) s="$(cat "$state")"; echo "$s"; [ "$s" = active ]; exit ;;
     stop) [ "$2" = moonlight-kiosk.service ] && echo inactive > "$state"; exit 0 ;;
     start)
@@ -53,11 +56,12 @@ case "$1" in
         [ -n "$line" ] && sed -i.bak 1d '{self.behaviours}'
         set -- $line
         case "${{1:-stay}}" in
-            fail) echo failed > "$state"; exit 1 ;;
+            fail) echo failed > "$state"; echo start-limit-hit > "$result"; exit 1 ;;
             stay) echo active > "$state" ;;
             quit-to-menu) echo active > "$state"
                 (sleep "$2"; echo menu > '{run}/mode.tmp'; mv '{run}/mode.tmp' '{run}/mode') & ;;
-            crash) echo active > "$state"; (sleep "$2"; echo inactive > "$state") & ;;
+            crash) echo active > "$state"
+                (sleep "$2"; echo exit-code > "$result"; echo failed > "$state") & ;;
             *) echo active > "$state"
                (sleep "$2"; echo "$1" > '{run}/outcome'; echo inactive > "$state") & ;;
         esac
@@ -290,7 +294,18 @@ exit 0""")
         proc = self.start()
         self.assertEqual(proc.wait(timeout=15), 0)
         self.assertIn("splash quit", self.calls_list())
-        self.assertIn("failed; leaving the screen to the login prompt", proc.communicate()[0])
+        self.assertIn("hit its start limit; leaving the screen to the login prompt", proc.communicate()[0])
+
+    def test_restart_with_the_menu_restarts_a_running_kiosk(self):
+        with open(self.state, "w", encoding="ascii") as out:
+            out.write("active\n")
+        self.behave("stay")
+        proc = self.start("--no-start-on-boot")
+        self.assertTrue(self.wait_for(lambda: self.starts()), self.calls_list())
+        self.stop(proc)
+        calls = self.calls_list()
+        self.assertLess(calls.index("systemctl stop moonlight-kiosk.service"),
+                        calls.index("systemctl start moonlight-kiosk.service"))
 
     # --- before a suspend -----------------------------------------------------------------------
     def test_sleep_stops_everything_and_shows_the_loading_screen(self):

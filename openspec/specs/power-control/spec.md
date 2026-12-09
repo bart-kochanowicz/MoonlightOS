@@ -76,9 +76,9 @@ leave them working as well. [HW] (AC-POWER-RESUME)
 ### Requirement: Sleep right away after a Home-button hold
 When the Home button of the configured controller has been held for at least `power_guide_hold_sec`
 seconds (default 3) and the controller is gone within 15 s after that, the client SHALL suspend
-without waiting for the grace period, as soon as neither maintenance mode nor an SSH session blocks
-it. A running stream SHALL NOT block it: the client SHALL first end the stream and bring back the
-Moonlight menu, then suspend. [HW] (AC-POWER-GUIDE-SLEEP)
+without the grace period, unless maintenance mode or an SSH session blocks it. A running stream
+SHALL NOT block it: the client SHALL end the stream first (back to the menu, or to the loading
+screen with a start app). [HW] (AC-POWER-GUIDE-SLEEP)
 
 #### Scenario: Hold until the pad switches off
 - **WHEN** the operator holds Home in the menu until the controller switches itself off
@@ -94,11 +94,11 @@ Moonlight menu, then suspend. [HW] (AC-POWER-GUIDE-SLEEP)
 
 #### Scenario: Hold during a stream
 - **WHEN** the operator holds Home during a stream until the controller switches off
-- **THEN** the client ends the stream, shows the Moonlight menu, plays the power sound and suspends within 10 s of the controller going off, and the journal says it ended a stream for a Home-button request
+- **THEN** the client ends the stream, shows the Moonlight menu (or the loading screen with a start app), plays the power sound and suspends within 10 s of the controller going off, and the journal says it ended a stream for a Home-button request
 
 #### Scenario: Next resume after a hold during a stream
 - **WHEN** the client resumes after suspending for a Home hold during a stream, with a start app configured
-- **THEN** the start app streams as after any other resume, and no "Connection terminated" dialog is shown
+- **THEN** the loading screen shows and the start app streams as after any other resume, and no "Connection terminated" dialog is shown
 
 #### Scenario: Hold with a guard on
 - **WHEN** the operator holds Home until the controller switches off while maintenance mode is on or someone is logged in over SSH
@@ -115,17 +115,17 @@ while pad sleep with the grace period and waking with the controller stay as the
 ### Requirement: Sleep when the host goes away during a stream
 When a stream ends with a lost connection (Moonlight logs `Connection terminated` with a non-zero
 code) and the Sunshine host then does not answer on its HTTP port for `power_host_sleep_wait_sec`
-seconds without a break (default 30), the client SHALL bring back the Moonlight menu and suspend,
-unless maintenance mode is on, someone is logged in over SSH, or a new stream has started.
-[HW] (AC-POWER-HOST-SLEEP)
+seconds without a break (default 30), the client SHALL end the stream (the Moonlight menu, or the
+loading screen when a start app is configured) and suspend, unless maintenance mode is on, someone
+is logged in over SSH, or a new stream has started. [HW] (AC-POWER-HOST-SLEEP)
 
 #### Scenario: Host put to sleep from the stream
 - **WHEN** the operator chooses "Sleep" in Steam Big Picture on the host during a stream
-- **THEN** about `power_host_sleep_wait_sec` seconds after Moonlight reports the lost connection, the client shows the menu, plays the power sound, sends the sleep event and suspends, and `journalctl -t moonlightos-host-sleep` says the host stopped answering
+- **THEN** about `power_host_sleep_wait_sec` seconds after Moonlight reports the lost connection, the client shows the menu (or the loading screen with a start app), plays the power sound, sends the sleep event and suspends, and `journalctl -t moonlightos-host-sleep` says the host stopped answering
 
 #### Scenario: Stream ended on purpose
 - **WHEN** the operator quits the stream with the controller, or the app on the host closes
-- **THEN** the client stays awake and shows the menu as before
+- **THEN** the client stays awake and does not suspend
 
 #### Scenario: Host answers again in time
 - **WHEN** a stream is lost and the host answers on its HTTP port before `power_host_sleep_wait_sec` seconds have passed

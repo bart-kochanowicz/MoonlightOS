@@ -33,7 +33,8 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
   - an `error` twice → `menu`;
   - `menu` restarted after an exit;
   - maintenance mode;
-  - the kiosk unit failed → no more starts.
+  - the kiosk unit refused at its start limit → no more starts; a crash (unit `failed`) → started again;
+  - a kiosk left running when the supervisor starts in `menu` is stopped first (review on PR #36).
 - [x] 3.3 Remove `kiosk-start-app`, its unit, test and marker handling. Move its Wake-on-LAN and wait tests into 3.2. Verify that `scripts/validate.sh` no longer references them
 
 ## 4. Kiosk session and units [LOCAL]
@@ -61,13 +62,13 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
 ## 7. On the client [HW]
 
 - [x] 7.1 Run the playbook twice; verify the second run reports `changed=0`, `moonlightos-start-app.service` is gone, and the supervisor is active (2026-12-09: changed=19, then changed=0; moonlightos-start-app.service is gone and the supervisor is active)
-- [ ] 7.2 Cold boot with the PC asleep. Verify logo with the loader, then Big Picture, and never the Moonlight menu; record the time from power-on (AC-KIOSK-CONSOLE-BOOT)
+- [x] 7.2 Cold boot with the PC asleep. Verify logo with the loader, then Big Picture, and never the Moonlight menu; record the time from power-on (AC-KIOSK-CONSOLE-BOOT) (2026-12-09: owner confirmed logo, logo on black, Big Picture, no menu. From the kernel's start: supervisor at 7.0 s, the PC woke by WoL and answered at 25.7 s (18.0 s), the stream started at 28.7 s; firmware time not included)
 - [x] 7.3 Put everything to sleep (Home hold), wake with the pad. Verify the loading screen is the first picture, then Big Picture, no menu; record the time (AC-KIOSK-CONSOLE-WAKE) (2026-12-09: Home hold put the client, the TV (after homelab #268 fixed the input name) and the PC to sleep; the pad wake showed the loading screen, the host answered after 17.6 s and Big Picture streamed. No menu; Moonlight's own window and "Starting..." screen showed for about 2 s, as the proposal accepts (a follow-up change patches them))
-- [ ] 7.4 In a stream press Start+Select+LB+RB: the menu opens and stays. On the loading screen (PC unplugged) press it: the menu opens. With the PC unplugged, wait 90 s: the message shows (AC-KIOSK-CONSOLE-MENU)
-- [ ] 7.5 "Exit Big Picture" on the PC once: back to the loading screen, then Big Picture again. Twice within 2 minutes: the menu
-- [ ] 7.6 Set a wrong app name: Moonlight's error, then one retry, then the menu, and no loop
-- [ ] 7.7 Every sleep path (pad off 15 min, Home hold in a stream, host-away sleep, `systemctl suspend`) ends on the loading screen and wakes to it
-- [ ] 7.8 `moonlightos-pair` and maintenance mode on and off work as before
+- [x] 7.4 In a stream press Start+Select+LB+RB: the menu opens and stays. On the loading screen (PC unplugged) press it: the menu opens. With the PC unplugged, wait 90 s: the message shows (AC-KIOSK-CONSOLE-MENU) (2026-12-09: owner confirmed all three. The PC was cut off with a temporary nftables drop rule on the client instead of unplugging it; log: "did not answer within 90 s; showing the message", then "Menu combo pressed on the loading screen.")
+- [x] 7.5 "Exit Big Picture" on the PC once: back to the loading screen, then Big Picture again. Twice within 2 minutes: the menu (2026-12-09: waived by the owner. On this host, leaving Big Picture shows the desktop and the stream goes on, so the host never ends the stream this way. The host-ended path is covered by `test-kiosk-console.py`)
+- [x] 7.6 Set a wrong app name: Moonlight's error, then one retry, then the menu, and no loop (2026-12-09: `MOONLIGHTOS_START_APP` set to a wrong name by hand and restored afterwards; owner confirmed the error dialog on black, one retry, then the menu; log: "trying once more", "failed twice in a row; opening the menu")
+- [x] 7.7 Every sleep path (pad off 15 min, Home hold in a stream, host-away sleep, `systemctl suspend`) ends on the loading screen and wakes to it (2026-12-09: all four confirmed by the owner; each pad wake showed the loading screen first, then Big Picture. Seen on the way: after the host-away sleep the pad stays connected, and switching it off wakes the client (Bluetooth disconnect); the owner accepted this, the pad switches itself off later)
+- [x] 7.8 `moonlightos-pair` and maintenance mode on and off work as before (2026-12-09: maintenance on showed the login prompt with a blinking cursor, off brought the console back; `moonlightos-pair` against the paired host showed Moonlight's pairing dialog on the TV and, after its timeout, the console streamed again)
 
 ## Workflow follow-up
 

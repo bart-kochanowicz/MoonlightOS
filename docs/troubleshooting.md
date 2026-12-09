@@ -187,7 +187,7 @@ sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
       app quits on the host) or `error` twice in a row. For errors, the app name does not match the
       `list` output exactly, or `kiosk_start_host` is not how Moonlight knows the host (pair it under
       that address with `moonlightos-pair`).
-- [ ] `failed; leaving the screen to the login prompt`: the kiosk unit hit its start limit; fix the
+- [ ] `hit its start limit; leaving the screen to the login prompt`: the kiosk unit hit its start limit; fix the
       cause, then `sudo systemctl reset-failed moonlight-kiosk` and `sudo systemctl restart
       moonlightos-console`.
 - [ ] Moonlight asks whether to quit another app: something else runs on the host. Quit it to stream

@@ -86,8 +86,11 @@ Plymouth and idles.
 **2. Kiosk unit in console mode.** With a start app, the role renders the kiosk unit with
 `Restart=no`, and nothing pulls it in at boot (no `WantedBy=`): the supervisor starts it.
 `StartLimitBurst=`, `StartLimitIntervalSec=` and `OnFailure=getty@tty1` stay, so a kiosk that fails
-over and over still ends at a login prompt. The supervisor stops starting it when the unit is in the
-`failed` state. Without a start app, the unit is rendered as today.
+over and over still ends at a login prompt. With `Restart=no`, a single crash or error exit also
+leaves the unit `failed`, and it may still be started again. So the supervisor stops only when
+systemd refuses the start (the unit's `Result` is `start-limit-hit`). The supervisor also stops a
+kiosk left running when it starts, so restarting it applies new settings in the menu too. Without
+a start app, the unit is rendered as today.
 
 **3. `kiosk-session` modes and outcome.** In console mode, `kiosk-session` reads
 `/run/moonlightos/kiosk/mode`:

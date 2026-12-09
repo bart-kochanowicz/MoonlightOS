@@ -115,6 +115,16 @@ class Console:
     def kiosk_state(self):
         return run([self.args.systemctl, "is-active", self.args.kiosk_unit], timeout=10).stdout.strip()
 
+    def kiosk_gave_up(self):
+        """True once systemd refuses to start the kiosk again (its start limit). A crash or an
+        error exit also leaves the unit "failed" (Restart=no in console mode), and starting it
+        again is still allowed then."""
+        if self.kiosk_state() != "failed":
+            return False
+        result = run([self.args.systemctl, "show", "-p", "Result", "--value", self.args.kiosk_unit],
+                     timeout=10).stdout.strip()
+        return result == "start-limit-hit"
+
     def kiosk_stopped(self):
         """Inactive or failed twice, 0.5 s apart: a restart passes through "inactive" briefly."""
         for attempt in range(2):
@@ -279,7 +289,7 @@ def stream(console, state):
             log("The stream was quit from the controller; the menu is open.")
             return "menu-running"
         time.sleep(1)
-    if console.kiosk_state() == "failed":
+    if console.kiosk_gave_up():
         return "failed"
     outcome = read_file(console.outcome) or "error"
     remove(console.outcome)
@@ -311,7 +321,7 @@ def menu(console, args, running):
     while True:
         while not console.kiosk_stopped():
             time.sleep(1)
-        if console.kiosk_state() == "failed":
+        if console.kiosk_gave_up():
             return "failed"
         if os.path.exists(args.maintenance_file):
             return "maintenance"
@@ -328,6 +338,9 @@ def run_console(args):
         console.splash("quit")
         return 0
     console.hide_cursor()
+    # A kiosk left running (the supervisor restarted to apply new settings) is restarted too:
+    # "systemctl start" would not touch it.
+    console.stop_kiosk()
     start_app = args.start_on_wake if resumed else args.start_on_boot
     current = "loading" if start_app else "menu"
     log(f"{'Resumed' if resumed else 'Started'}: " + ("loading screen and start app." if start_app else "menu."))
@@ -344,7 +357,7 @@ def run_console(args):
             console.splash("quit")
             return 0
         elif current == "failed":
-            log(f"{args.kiosk_unit} failed; leaving the screen to the login prompt.")
+            log(f"{args.kiosk_unit} hit its start limit; leaving the screen to the login prompt.")
             console.splash("quit")
             return 0
 
