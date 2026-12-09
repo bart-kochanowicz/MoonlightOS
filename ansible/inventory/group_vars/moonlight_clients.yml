@@ -87,8 +87,9 @@ power_guide_sleep_enabled: true
 power_guide_hold_sec: 3
 # Choosing "Sleep" in Big Picture on the PC puts the client to sleep too: a stream lost with the
 # host silent for this many seconds suspends the client (also after a PC restart during a stream).
+# 10 s, the shortest allowed: the client and the PC share a stable local network (role default 30).
 power_host_sleep_enabled: true
-power_host_sleep_wait_sec: 30
+power_host_sleep_wait_sec: 10
 
 # --- Power events to Home Assistant (phase 3) -------------------------------------------------
 # With power_events_url set in host_vars (a secret), the client tells a Home Assistant webhook when
