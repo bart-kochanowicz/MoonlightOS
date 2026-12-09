@@ -23,12 +23,12 @@
 ## 3. On the client [HW]
 
 - [x] 3.1 Run the playbook twice; verify the second run reports `changed=0`
-- [ ] 3.2 During a start-app (Big Picture) stream, hold Home until the pad switches off. Verify that the menu shows, the power sound plays, and the client suspends within 10 s of the pad going off. Verify that `journalctl -b -t moonlightos-pad-sleep` names the Home request and the ended stream (AC-POWER-GUIDE-SLEEP)
+- [ ] 3.2 During a start-app (Big Picture) stream, hold Home until the pad switches off. Verify that the menu shows, the power sound plays, and the client suspends within 10 s of the pad going off. Verify that `journalctl -b -t moonlightos-pad-sleep` names the Home request and the ended stream (AC-POWER-GUIDE-SLEEP) (2026-12-09: the owner saw the hold during a Big Picture stream put the client to sleep; journal not read yet)
 - [ ] 3.3 Wake with the pad after 3.2. Verify that the start app streams without a "Connection terminated" dialog, and that Big Picture continues where it was if the PC did not sleep
 - [ ] 3.4 Repeat 3.2 with a stream started from the menu, and verify that the menu is back after the resume
 - [ ] 3.5 During a stream, let the pad switch off without a Home hold (or take its battery out). Verify the client stays awake and the stream continues. With an SSH session open, hold Home during a stream until the pad switches off, and verify the client stays awake, the stream continues, and the journal names the SSH session
 - [ ] 3.6 Press Home briefly during a stream. Verify Big Picture opens its guide as before and nothing is requested
-- [ ] 3.7 With the homelab PC sleep option on, after 3.2 and without touching the PC, verify the Home Assistant trace shows the PC as `idle` and the PC sleeps about 2 minutes later
+- [x] 3.7 With the homelab PC sleep option on, after 3.2 and without touching the PC, verify the Home Assistant trace shows the PC as `idle` and the PC sleeps about 2 minutes later (2026-12-09: trace at 12:21:44 CET, pc_state idle after the 2 min wait, sleep button pressed, PC slept; a wake 28 s after an earlier sleep cancelled that run as designed)
 
 ## Workflow follow-up
 
