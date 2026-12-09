@@ -14,17 +14,19 @@
 
   Verify that `scripts/validate.sh` runs it
 
+- [x] 1.3 Add `packaging/moonlight-qt/patches/0002-hide-kmsdrm-cursor.patch` (design.md decision 1b): `SDL_ShowCursor(SDL_DISABLE)` after the stream window is created on KMSDRM. Verify with `patch -p1 --dry-run` after 0001 on a fresh `v6.2.0` checkout and with `test-moonlight-patch.py` (each patch touches only its files; the hunk is limited to KMSDRM)
+
 ## 2. Build [LOCAL]
 
 - [x] 2.1 `scripts/build-moonlight-deb.sh`:
   - build an overlay of the recipe's `debian/` with `packaging/moonlight-qt/patches/` as `debian/patches/`;
   - add a `6.2.0-1moonlightos1` changelog entry;
   - mount the overlay as `/opt/debian`;
-  - add a `MOONLIGHTOS_REVISION` variable (default `1moonlightos1`).
+  - add a `MOONLIGHTOS_REVISION` variable (default `1moonlightos2`).
 
   Verify with bash -n and shellcheck, and by reading the generated overlay with a `--overlay-only` dry run that stops before Docker
-- [x] 2.2 Run the package build (Docker) and verify that it produces `artifacts/moonlight-qt_6.2.0-1moonlightos1_amd64.deb`. Verify in the build log that quilt applied `0001-quiet-cli-stream.patch`, and with `dpkg-deb -I` that the version is `6.2.0-1moonlightos1`
-- [x] 2.3 Set `moonlight_package_revision: "1moonlightos1"` and the printed `moonlight_deb_sha256` in `ansible/inventory/group_vars/moonlight_clients.yml`. Verify that `scripts/validate.sh` passes
+- [x] 2.2 Run the package build (Docker) and verify that it produces `artifacts/moonlight-qt_6.2.0-1moonlightos2_amd64.deb`. Verify in the build log that quilt applied both patches, and with `dpkg-deb -I` that the version is `6.2.0-1moonlightos2`
+- [x] 2.3 Set `moonlight_package_revision: "1moonlightos2"` and the printed `moonlight_deb_sha256` in `ansible/inventory/group_vars/moonlight_clients.yml`. Verify that `scripts/validate.sh` passes
 
 ## 3. Documentation [LOCAL]
 

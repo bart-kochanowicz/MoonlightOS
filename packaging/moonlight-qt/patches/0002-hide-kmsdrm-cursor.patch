@@ -1,0 +1,29 @@
+Description: Hide SDL's KMSDRM cursor when the stream window is created
+ SDL's KMSDRM backend shows its default cursor at (0,0) as soon as the stream window exists, and it
+ stays until Moonlight captures input, so a mouse pointer blinks in the top-left corner of the TV
+ while the stream starts (also before this patch, but invisible on the grey UI). The cursor is
+ hidden right after the window is created on KMSDRM; the input handler shows it again whenever the
+ mouse needs it, as upstream's own FIXME in app/streaming/input/input.cpp suggests.
+Author: MoonlightOS
+Forwarded: not-needed
+Applied-Upstream: no
+Last-Update: 2026-12-09
+---
+diff --git a/app/streaming/session.cpp b/app/streaming/session.cpp
+index 40c1e59..1635d57 100644
+--- a/app/streaming/session.cpp
++++ b/app/streaming/session.cpp
+@@ -1878,6 +1878,13 @@ void Session::exec()
+ 
+     m_InputHandler->setWindow(m_Window);
+ 
++    // MoonlightOS (quiet-stream-launch): SDL's KMSDRM backend shows its default cursor at (0,0) as
++    // soon as the window exists, until input capture hides it, so it blinks on the TV while the
++    // stream starts. Hide it now; the input handler shows it again whenever the mouse needs it.
++    if (QString(SDL_GetCurrentVideoDriver()) == "KMSDRM") {
++        SDL_ShowCursor(SDL_DISABLE);
++    }
++
+     QSvgRenderer svgIconRenderer(QString(":/res/moonlight.svg"));
+     QImage svgImage(ICON_SIZE, ICON_SIZE, QImage::Format_RGBA8888);
+     svgImage.fill(0);

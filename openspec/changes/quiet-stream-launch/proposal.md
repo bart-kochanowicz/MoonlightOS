@@ -20,10 +20,14 @@ settings hides these screens. Moonlight 6.2.0 draws them for every launch from t
   - the connection and "Starting ..." stages show the MoonlightOS logo centred on black, scaled
     like on the loading screen, instead of text and a spinner;
   - error dialogs, and the dialog that asks to quit another app on the host, stay as they are.
+- A second patch hides SDL's mouse cursor, which its KMSDRM backend shows in the top-left corner when
+  the stream window is created, until Moonlight captures input. The owner saw it on the black screen
+  on 2026-12-09, after the first patch removed the grey UI that had hidden it. This adds one C++
+  hunk to `app/streaming/session.cpp`.
 - The menu, and streams started from the menu, look as before.
 - The patch is a Debian quilt patch (`debian/patches/`). The build script copies the pinned
   packaging recipe's `debian/` directory, adds the patch and a changelog entry, and builds as before.
-  The package version becomes `6.2.0-1moonlightos1`; `moonlight_package_revision` and the checksum in
+  The package version becomes `6.2.0-1moonlightos2` (`1moonlightos1` was the first patch alone); `moonlight_package_revision` and the checksum in
   `group_vars` follow.
 - `docs/moonlight-qt-on-debian.md` documents the patch, and what to check when Moonlight is upgraded.
 

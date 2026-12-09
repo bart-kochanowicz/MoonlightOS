@@ -10,7 +10,7 @@ suffix whenever patches are applied, and the build SHALL fail if a patch does no
 
 #### Scenario: Successful build
 - **WHEN** `scripts/build-moonlight-deb.sh` runs on a machine with git and Docker buildx
-- **THEN** `artifacts/` contains one `moonlight-qt_6.2.0-1moonlightos1_amd64.deb` and the script prints a `moonlight_deb_sha256` line with its checksum
+- **THEN** `artifacts/` contains one `moonlight-qt_6.2.0-1moonlightos2_amd64.deb` and the script prints a `moonlight_deb_sha256` line with its checksum
 
 #### Scenario: Missing tool
 - **WHEN** git or Docker is not installed
@@ -25,12 +25,12 @@ suffix whenever patches are applied, and the build SHALL fail if a patch does no
 ### Requirement: Quiet command-line stream launch
 When Moonlight is started with the `stream` command, it SHALL draw only the MoonlightOS logo from
 the boot theme centred on black (plain black without the file) until the stream starts, and no tool
-bar, stage text or spinner. Its dialogs SHALL still show, and the menu SHALL look as upstream.
+bar, stage text, spinner or mouse cursor. Its dialogs SHALL still show, and the menu SHALL look as upstream.
 [HW] (AC-KIOSK-CONSOLE-WAKE)
 
 #### Scenario: Start app after a wake
 - **WHEN** the console's start app runs `moonlight-qt stream <host> "Steam Big Picture"` after a wake
-- **THEN** the TV goes from the loading screen to the logo on black, and then to Big Picture, with no Moonlight tool bar or text in between
+- **THEN** the TV goes from the loading screen to the logo on black, and then to Big Picture, with no Moonlight tool bar, text or mouse cursor in between
 
 #### Scenario: Launch error
 - **WHEN** the `stream` command fails, for example because the app name is wrong

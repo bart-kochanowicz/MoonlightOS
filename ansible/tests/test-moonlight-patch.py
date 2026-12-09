@@ -18,7 +18,11 @@ import unittest
 
 PATCHES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "packaging",
                        "moonlight-qt", "patches")
-ALLOWED_FILES = {"app/gui/main.qml", "app/gui/CliStartStreamSegue.qml", "app/gui/StreamSegue.qml"}
+ALLOWED_FILES = {
+    "0001-quiet-cli-stream.patch": {"app/gui/main.qml", "app/gui/CliStartStreamSegue.qml",
+                                    "app/gui/StreamSegue.qml"},
+    "0002-hide-kmsdrm-cursor.patch": {"app/streaming/session.cpp"},
+}
 LOGO = "file:///usr/share/plymouth/themes/moonlightos/logo.png"
 
 
@@ -35,21 +39,28 @@ def read(name):
 class PatchSeriesTest(unittest.TestCase):
     def test_series_lists_existing_patches(self):
         names = series()
-        self.assertEqual(names, ["0001-quiet-cli-stream.patch"])
+        self.assertEqual(names, list(ALLOWED_FILES))
         for name in names:
             self.assertTrue(os.path.isfile(os.path.join(PATCHES, name)), name)
 
-    def test_patch_has_a_dep3_header(self):
-        text = read("0001-quiet-cli-stream.patch")
-        header = text.split("\n---\n", 1)[0]
-        for field in ("Description:", "Author:", "Forwarded:", "Last-Update:"):
-            self.assertIn(field, header)
+    def test_patches_have_a_dep3_header(self):
+        for name in series():
+            header = read(name).split("\n---\n", 1)[0]
+            for field in ("Description:", "Author:", "Forwarded:", "Last-Update:"):
+                self.assertIn(field, header, name)
 
-    def test_only_the_three_qml_files_are_touched(self):
-        text = read("0001-quiet-cli-stream.patch")
-        touched = set(re.findall(r"^\+\+\+ b/(\S+)$", text, re.M))
-        self.assertEqual(touched, ALLOWED_FILES)
-        self.assertEqual(set(re.findall(r"^--- a/(\S+)$", text, re.M)), ALLOWED_FILES)
+    def test_each_patch_touches_only_its_files(self):
+        for name in series():
+            text = read(name)
+            self.assertEqual(set(re.findall(r"^\+\+\+ b/(\S+)$", text, re.M)), ALLOWED_FILES[name], name)
+            self.assertEqual(set(re.findall(r"^--- a/(\S+)$", text, re.M)), ALLOWED_FILES[name], name)
+
+    def test_cursor_is_hidden_only_on_kmsdrm(self):
+        added = [line[1:] for line in read("0002-hide-kmsdrm-cursor.patch").splitlines()
+                 if line.startswith("+") and not line.startswith("+++")]
+        code = [line.strip() for line in added if not line.strip().startswith("//")]
+        self.assertEqual(code, ['if (QString(SDL_GetCurrentVideoDriver()) == "KMSDRM") {',
+                                "SDL_ShowCursor(SDL_DISABLE);", "}", ""])
 
     def test_logo_path_and_quiet_switches(self):
         text = read("0001-quiet-cli-stream.patch")

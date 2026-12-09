@@ -124,12 +124,13 @@ dropped for jitter than the DRM renderer; numbers in `group_vars/moonlight_clien
 
 ## MoonlightOS patches
 
-The package carries one patch on top of the pinned recipe and tag, kept in
+The package carries two patches on top of the pinned recipe and tag, kept in
 `packaging/moonlight-qt/patches/` (a quilt `series` and DEP-3 headers):
 
 | Patch | What it changes |
 | --- | --- |
 | `0001-quiet-cli-stream.patch` | `moonlight-qt stream` (the console's start app) draws only black and the MoonlightOS logo (`/usr/share/plymouth/themes/moonlightos/logo.png`, scaled by width / 3840) until the stream starts: no tool bar, no "Establishing connection" or "Starting ..." text and spinner. Dialogs, the menu and streams started from it are unchanged. Touches `app/gui/main.qml`, `CliStartStreamSegue.qml` and `StreamSegue.qml` (OpenSpec change `quiet-stream-launch`). |
+| `0002-hide-kmsdrm-cursor.patch` | SDL's KMSDRM backend shows its default mouse cursor in the top-left corner as soon as the stream window exists, until Moonlight captures input. The cursor is hidden right after the window is created on KMSDRM; Moonlight's input handler shows it again when a mouse needs it (upstream's FIXME in `app/streaming/input/input.cpp`). Touches `app/streaming/session.cpp`. |
 
 How it gets into the package: `scripts/build-moonlight-deb.sh` copies the recipe's `debian/` to a
 temporary overlay, adds the patches as `debian/patches/`, prepends a changelog entry

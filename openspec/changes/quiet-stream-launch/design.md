@@ -50,15 +50,27 @@ of size 0, so the screen is black. The hint text at the bottom of `StreamSegue` 
   runs `stream` this way.
 - Rejected: Moonlight's own `--no-...` options. None of them hides these screens in 6.2.0.
 
+**1b. Hide SDL's cursor on KMSDRM** (added after the first hardware test). In SDL 2 (the recipe's
+`SDL2`, `src/video/kmsdrm/SDL_kmsdrmmouse.c`), `KMSDRM_CreateWindow` calls `KMSDRM_InitMouse`, which
+sets and shows a default cursor on the CRTC's cursor plane at (0,0). It stays until Moonlight
+captures input for the stream. `0002-hide-kmsdrm-cursor.patch` calls `SDL_ShowCursor(SDL_DISABLE)`
+right after `m_InputHandler->setWindow(m_Window)` in `Session::exec` when the video driver is
+`KMSDRM`. That is what upstream's FIXME in `SdlInputHandler::~SdlInputHandler` asks for. The input
+handler keeps calling `SDL_ShowCursor` for mouse capture as before, so a mouse still works in a
+stream. The patch is not limited to `stream` launches: the cursor blinks on any KMSDRM stream start.
+- Rejected: an SDL hint or an environment variable. SDL 2's KMSDRM backend has none for the
+  default cursor.
+
 **2. Logo path hard-coded, not passed in.** QML has no access to the environment without C++
 changes. The path belongs to the boot role's theme, which is installed whenever the loading screen
 exists; without the splash the console shows black anyway, and black is what the patch then draws.
 
-**3. Quilt patch in an overlay of `debian/`.** The patch is kept in the repository as
-`packaging/moonlight-qt/patches/0001-quiet-cli-stream.patch`, with a `series` file next to it. Its
+**3. Quilt patches in an overlay of `debian/`.** The patches are kept in the repository as
+`packaging/moonlight-qt/patches/0001-quiet-cli-stream.patch` and `0002-hide-kmsdrm-cursor.patch`,
+with a `series` file next to them. Its
 paths are relative to the source tree (`a/app/gui/...`, applied with `-p1`). The build script:
 1. copies `$work_dir/debian` to a temporary `debian/` overlay and adds `patches/` from the repository;
-2. prepends a changelog entry `6.2.0-1moonlightos1` ("MoonlightOS: quiet command-line stream
+2. prepends a changelog entry `6.2.0-1moonlightos2` ("MoonlightOS: quiet command-line stream
    launch");
 3. mounts the overlay as `/opt/debian`.
 

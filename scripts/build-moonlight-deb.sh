@@ -24,7 +24,7 @@ PACKAGING_REPO="${PACKAGING_REPO:-https://github.com/cgutman/moonlight-packaging
 PACKAGING_COMMIT="${PACKAGING_COMMIT:-b41279f26a8537229071a098767572b4226708c4}"
 
 # Debian revision of the patched package; raise the number with every patch change.
-MOONLIGHTOS_REVISION="${MOONLIGHTOS_REVISION:-1moonlightos1}"
+MOONLIGHTOS_REVISION="${MOONLIGHTOS_REVISION:-1moonlightos2}"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 patch_dir="$repo_root/packaging/moonlight-qt/patches"
