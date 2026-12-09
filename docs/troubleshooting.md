@@ -256,9 +256,11 @@ udevadm info /dev/input/by-id/*event-joystick | grep -E "ID_VENDOR_ID|ID_MODEL_I
 
 - [ ] No watcher instance with the pad on: the udev properties do not match
       `power_pad_usb_vendor` / `power_pad_usb_product`, or `power_guide_sleep_enabled` is false.
-- [ ] The watcher logs the hold but the client stays awake: `pad-sleep` says why (stream running,
-      maintenance mode, SSH session). The request is only honoured if the pad goes off within 15 s of
-      the hold.
+- [ ] The watcher logs the hold but the client stays awake: `pad-sleep` says why (maintenance mode,
+      SSH session). The request is only honoured if the pad goes off within 15 s of the hold. During
+      a stream it first logs "Ending the stream for the Home-button request" and restarts the kiosk;
+      "A stream is still running ... not suspending" means the stream did not end within 20 s, and
+      the client then waits as for a pad that switched off by itself (a stream blocks that wait).
 - [ ] The pad does not switch itself off when Home is held: then nothing happens on purpose (a
       suspend with the pad on would be undone the moment it is switched off). Switch it off by hand.
 

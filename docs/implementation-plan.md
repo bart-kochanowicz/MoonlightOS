@@ -190,7 +190,8 @@ hardware.
      `systemd-sleep` hook that restarts `moonlight-kiosk.service` after resume.
    - Idle policy: suspend after N minutes in the menu (no stream). Moonlight has no idle hook, so this
      needs a small watcher (for example a systemd timer checking for active stream sockets/UDP traffic
-     to Sunshine). Never suspend during a stream.
+     to Sunshine). Never suspend during a stream on a timer; only the Home hold ends a stream and
+     suspends (OpenSpec change `sleep-from-a-stream`).
    - **Measured 2026-12-07 (monitor, not the TV):** `mem_sleep` is `s2idle [deep]`; S3 entry and resume
      work; resume takes about 1 s, the kiosk keeps running (no restart), the display comes back at
      4K60, audio and the controller work, and the Sunshine host is online again about 9 s later. A
@@ -270,7 +271,7 @@ Acceptance for the parts implemented so far (role `power`):
 | AC-POWER-RESUME | After resume, a stream started from the controller plays at the configured mode with sound and controller input. |
 | AC-POWER-SOUND-WAKE | The power sound plays from the internal speaker within 1 s of every wake (controller, power button) and once during boot (`power_sound_on_boot`). |
 | AC-POWER-SOUND-SLEEP | The same sound plays before every suspend (pad sleep, Home hold, `systemctl suspend`) and before power-off, delaying them by no more than 2 s; a reboot is silent; a broken sound device never blocks a power transition. |
-| AC-POWER-GUIDE-SLEEP | Home held in the menu until the pad switches itself off → the client suspends within 5 s of the pad going off and `journalctl -t moonlightos-pad-sleep` names the Home request; a short press, a pad that times out on its own, and a hold during a stream do not suspend right away. |
+| AC-POWER-GUIDE-SLEEP | Home held in the menu until the pad switches itself off → the client suspends within 5 s of the pad going off and `journalctl -t moonlightos-pad-sleep` names the Home request. During a stream the same hold ends the stream (the kiosk restarts to the menu) and the client suspends within 10 s of the pad going off; after the next resume the start app streams without an error dialog. A short press, a pad that times out on its own (also during a stream), maintenance mode and an open SSH session do not suspend right away. |
 | AC-POWER-NOTIFY | With `power_events_url` set: one `wake` event reaches the receiver within 15 s of every wake (controller, power button) and once after a cold boot; one `sleep` event before every suspend (pad sleep, Home hold, `systemctl suspend`) and before power-off, none on reboot; a receiver that is down or a missing cable delays a suspend by no more than 3 s and leaves resume and the kiosk alone; the journal (`-t moonlightos-power-events`) shows failures without the URL path. |
 | AC-POWER-TV-WAKE | With `power_events_tv_mac` set and the TV in standby with network wake on: the TV switches on within 10 s of a pad wake (record the time). |
 | AC-POWER-CHAIN | Client, TV (standby, other input) and Sunshine host (asleep at least 30 minutes) all off; controller switched on → Moonlight menu on the TV with the host online, with no other input (record the time). |
