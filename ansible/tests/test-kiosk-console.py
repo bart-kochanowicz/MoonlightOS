@@ -33,7 +33,8 @@ MESSAGE = "The PC is not answering. Press Start+Select+LB+RB for the menu."
 
 class ConsoleTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        # The systemctl stub's background jobs may still write a file while the directory goes.
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         for name in ("run", "sys/event3/device/id", "dev"):
             os.makedirs(self.path(name))
@@ -167,7 +168,8 @@ exit 0""")
     def test_boot_streams_once_the_host_answers(self):
         self.host_up()
         proc = self.start()
-        self.assertTrue(self.wait_for(lambda: self.starts()), self.calls_list())
+        handoff = "splash handoff moonlight-kiosk.service"
+        self.assertTrue(self.wait_for(lambda: handoff in self.calls_list()), self.calls_list())
         output = self.stop(proc)
         calls = self.calls_list()
         self.assertEqual(self.mode(), "stream")
