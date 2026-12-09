@@ -11,8 +11,9 @@
 # REQUEST_MAX_AGE seconds old), the first countdown has no grace period: the client suspends as
 # soon as neither maintenance mode nor an SSH session blocks it. A running stream does not block a
 # Home-button request: the kiosk is restarted to the Moonlight menu first, which ends the stream,
-# and if a stream is still running END_STREAM_WAIT seconds later the client stays awake and counts
-# GRACE as usual. Later countdowns, after a resume, use GRACE again.
+# then the pad and the other guards are checked again before the suspend. If a stream is still
+# running END_STREAM_WAIT seconds after the restart (or a new one started), the client stays awake
+# and counts GRACE as usual. Later countdowns, after a resume, use GRACE again.
 #
 # The MOONLIGHTOS_* path variables below exist only for ansible/tests/test-pad-sleep.py; the unit
 # sets none of them.
@@ -123,6 +124,7 @@ fi
 echo "Controller ${PAD_USB_VENDOR}:${PAD_USB_PRODUCT} is gone; suspending after ${wait_sec} s without it."
 idle=0
 reported=""
+stream_ended=false
 while true; do
     if pad_present; then
         echo "Controller is back; not suspending."
@@ -146,8 +148,14 @@ while true; do
         fi
         if (( idle >= wait_sec )); then
             suspend=true
-            if $request && stream_running && ! end_stream; then
-                echo "A stream is still running ${END_STREAM_WAIT} s after the restart; not suspending. Counting ${GRACE} s as usual."
+            if $request && stream_running; then
+                if ! $stream_ended && end_stream; then
+                    # Ending the stream takes a few seconds: check the pad and the guards again
+                    # before suspending.
+                    stream_ended=true
+                    continue
+                fi
+                echo "A stream is still running after the restart; not suspending. Counting ${GRACE} s as usual."
                 suspend=false
             fi
             if $suspend; then
@@ -160,6 +168,7 @@ while true; do
                 echo "Resumed; counting again (${GRACE} s) while the controller stays off."
             fi
             request=false
+            stream_ended=false
             wait_sec=$GRACE
             idle=0
         fi

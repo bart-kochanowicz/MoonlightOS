@@ -35,13 +35,18 @@ class PadSleepTest(unittest.TestCase):
         self.write("power.conf", f"PAD_USB_VENDOR={VENDOR}\nPAD_USB_PRODUCT={PRODUCT}\n"
                                  "GRACE=2\nPOLL=1\n")
         flag = self.path
-        self.stub("systemctl", f"""echo "systemctl $*" >> '{self.calls}'
+        self.stub("systemctl", f"""plug_in() {{
+    mkdir -p '{flag("usb", "1-1")}'
+    echo {VENDOR} > '{flag("usb", "1-1", "idVendor")}'
+    echo {PRODUCT} > '{flag("usb", "1-1", "idProduct")}'
+}}
+echo "systemctl $*" >> '{self.calls}'
 case "$1" in
-    try-restart) [ -e '{flag("stuck")}' ] || rm -f '{flag("stream")}'; exit 0 ;;
-    suspend) mkdir -p '{flag("usb", "1-1")}'
-             echo {VENDOR} > '{flag("usb", "1-1", "idVendor")}'
-             echo {PRODUCT} > '{flag("usb", "1-1", "idProduct")}'
-             exit 0 ;;
+    try-restart) [ -e '{flag("stuck")}' ] || rm -f '{flag("stream")}'
+                 [ -e '{flag("pad-back-on-restart")}' ] && plug_in
+                 [ -e '{flag("ssh-on-restart")}' ] && : > '{flag("ssh")}'
+                 exit 0 ;;
+    suspend) plug_in; exit 0 ;;
 esac
 exit 1""")
         self.stub("pgrep", f"""[ -e '{flag("moonlight")}' ] || exit 1
@@ -136,8 +141,26 @@ exit 1""")
         output, _, ended = self.run_helper(7)
         self.assertFalse(ended, output)
         self.assertEqual(self.systemctl_calls(), ["systemctl try-restart moonlight-kiosk.service"])
-        self.assertIn("A stream is still running 2 s after the restart; not suspending", output)
+        self.assertIn("A stream is still running after the restart; not suspending", output)
         self.assertIn("Not counting: a stream is running.", output)
+
+    def test_pad_back_while_the_stream_ends(self):
+        self.flag("stream")
+        self.flag("pad-back-on-restart")
+        self.request()
+        output, _, ended = self.run_helper(10)
+        self.assertTrue(ended, output)
+        self.assertEqual(self.systemctl_calls(), ["systemctl try-restart moonlight-kiosk.service"])
+        self.assertIn("Controller is back; not suspending.", output)
+
+    def test_ssh_login_while_the_stream_ends(self):
+        self.flag("stream")
+        self.flag("ssh-on-restart")
+        self.request()
+        output, _, ended = self.run_helper(5)
+        self.assertFalse(ended, output)
+        self.assertEqual(self.systemctl_calls(), ["systemctl try-restart moonlight-kiosk.service"])
+        self.assertIn("Not counting: someone is logged in over SSH.", output)
 
     def test_request_in_maintenance_mode(self):
         self.flag("stream")
