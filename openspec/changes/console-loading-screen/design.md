@@ -20,6 +20,33 @@ What the client does today with a start app:
   (`plymouthd --mode=shutdown`, then `plymouth show-splash`). The script plugin supports a refresh
   callback for animation and a message callback for text.
 
+## Spike results (2026-12-09, on the client, owner at the TV)
+
+- **1.1.** With the kiosk stopped, the console ran `plymouthd --mode=boot --attach-to-session
+  --pid-file=/run/plymouth/pid` and `plymouth show-splash`, and the logo appeared on the TV
+  (Plymouth's framebuffer on the plane in debugfs). Then it ran `plymouth deactivate`, started the
+  kiosk, ran `plymouth-handoff-wait` and `plymouth quit --retain-splash`. The logo went straight to
+  the Moonlight menu: no gap, no text.
+- **1.2.** With the splash shown, the console ran `systemctl suspend`, and the owner woke it with the
+  pad. The logo was the first picture after the wake and stayed. `plymouth --ping` still answered,
+  and Plymouth's framebuffer was still on the plane.
+- **1.3.**
+  - **Loader:** a test theme with three pulsing dots (`Plymouth.SetRefreshFunction`) showed them
+    under the logo, and the owner liked them. Plymouth's script plugin cannot draw shapes, so the
+    dot is a 64 px white disc, `dot.png`, scaled with the screen; decision 6 changes accordingly.
+  - **Message:** the message line needs `plymouth-label` (label-pango plugin) and a font. Neither
+    is installed by default, so the boot role installs `plymouth-label` and `fonts-dejavu-core`.
+    The script must keep the text image and its sprite in `global.` variables: a function's
+    locals are freed when it returns, and the text vanishes. Afterwards `plymouth display-message
+    --text=...` drew the line, readable from the sofa, and `plymouth hide-message` removed it.
+  - **After a resume:** the dots were there and the message was hidden.
+  - **At boot:** with `update-initramfs -u`, the theme, `dot.png` and the label plugin are in the
+    initramfs. The boot went from the logo to the menu with no black gap. Today the kiosk
+    deactivates Plymouth 1.2 s after Plymouth starts, so at boot the dots stop when the kiosk
+    starts; in console mode the kiosk starts only when the host answers.
+  - **Left on the client until the playbook replaces them:** the spike theme (backup of the old
+    script in `/root/spike-moonlightos.script.orig`), `plymouth-label` and `fonts-dejavu-core`.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -98,8 +125,11 @@ its units; the supervisor and the sleep unit use the helper.
 **6. Theme.** `moonlightos.script` gets three dots under the logo that pulse in turn
 (`Plymouth.SetRefreshFunction`, about 50 frames a second). It gets a message callback
 (`Plymouth.SetDisplayMessageFunction`) that draws one line of `Image.Text` in grey under the dots,
-and `Plymouth.SetHideMessageFunction` to clear it. The dots are drawn shapes, so no image files are
-needed and they scale with the screen like the logo. The boot splash shows the same loader.
+and `Plymouth.SetHideMessageFunction` to clear it. Plymouth cannot draw shapes, so the dot is an
+image, `dot.png`: a white disc with an anti-aliased edge, made by `scripts/make-boot-logo.py`. It
+scales with the screen like the logo. The text needs `plymouth-label` and `fonts-dejavu-core`,
+which the boot role installs. The text sprite is kept in `global.` variables (see the spike). The
+boot splash shows the same loader.
 
 **7. The menu combo on the loading screen.** The supervisor opens the pad's event device (the same
 udev match as `pad-guide`: `ID_VENDOR_ID`/`ID_MODEL_ID`) and watches for `BTN_START`, `BTN_SELECT`,
