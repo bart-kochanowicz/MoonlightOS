@@ -57,6 +57,13 @@ showed for a frame or two at the hand-off:
   from the first frame on a quiet launch, and keeps `Material.backgroundColor` otherwise.
 - The logo out of place: the window starts at 1280x600 and only then goes full screen. The logo
   images are visible only once `window.visibility === Window.FullScreen`.
+- A third test video (`1moonlightos3`) still showed two logos for a frame. It came after the
+  centred logo, so it was StackView's push transition, which slides `StreamSegue` in over
+  `CliStartStreamSegue`. On a quiet launch both pushes (the initial view in `main.qml` and the
+  segue) now use `StackView.Immediate`.
+- One light, uniform frame before Moonlight's first frame stayed in that video too, so it is not
+  the window's colour. The next test sets `QT_QPA_EGLFS_ALWAYS_SET_MODE=0` by hand, to see whether
+  it is the TV reacting to Qt's mode set; the result goes here.
 
 **1b. Hide SDL's cursor on KMSDRM** (added after the first hardware test). In SDL 2 (the recipe's
 `SDL2`, `src/video/kmsdrm/SDL_kmsdrmmouse.c`), `KMSDRM_CreateWindow` calls `KMSDRM_InitMouse`, which
@@ -81,7 +88,7 @@ exists; without the splash the console shows black anyway, and black is what the
 with a `series` file next to them. Its
 paths are relative to the source tree (`a/app/gui/...`, applied with `-p1`). The build script:
 1. copies `$work_dir/debian` to a temporary `debian/` overlay and adds `patches/` from the repository;
-2. prepends a changelog entry `6.2.0-1moonlightos3` ("MoonlightOS: quiet command-line stream
+2. prepends a changelog entry `6.2.0-1moonlightos4` ("MoonlightOS: quiet command-line stream
    launch");
 3. mounts the overlay as `/opt/debian`.
 

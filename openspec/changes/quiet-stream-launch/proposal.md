@@ -27,7 +27,7 @@ settings hides these screens. Moonlight 6.2.0 draws them for every launch from t
 - The menu, and streams started from the menu, look as before.
 - The patch is a Debian quilt patch (`debian/patches/`). The build script copies the pinned
   packaging recipe's `debian/` directory, adds the patch and a changelog entry, and builds as before.
-  The package version becomes `6.2.0-1moonlightos3` (`1moonlightos1` and `2` were earlier rounds tested on the client); `moonlight_package_revision` and the checksum in
+  The package version becomes `6.2.0-1moonlightos4` (`1moonlightos1` to `3` were earlier rounds tested on the client); `moonlight_package_revision` and the checksum in
   `group_vars` follow.
 - `docs/moonlight-qt-on-debian.md` documents the patch, and what to check when Moonlight is upgraded.
 

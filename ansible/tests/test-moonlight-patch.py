@@ -73,6 +73,8 @@ class PatchSeriesTest(unittest.TestCase):
         # Black from the first frame, and the logo only once the window is full screen.
         self.assertIn('color: window.moonlightosQuietLaunch ? "black" : window.Material.backgroundColor', added)
         self.assertEqual(added.count("window.visibility === Window.FullScreen"), 2)
+        # No slide between the launch screens (the initial view and the stream segue).
+        self.assertEqual(added.count("StackView.Immediate : StackView.Transition"), 2)
 
     def test_dialogs_are_not_changed(self):
         text = read("0001-quiet-cli-stream.patch")

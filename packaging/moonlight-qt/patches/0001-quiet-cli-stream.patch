@@ -2,7 +2,8 @@ Description: Quiet command-line stream launch for the MoonlightOS console
  "moonlight-qt stream <host> <app>" (the console's start app, run by kiosk-session) draws only a
  black window with the MoonlightOS logo (the boot theme's logo.png, scaled by width / 3840 like the
  Plymouth theme) until the stream starts: no tool bar, no "Establishing connection to PC..." and no
- "Starting <app>..." text or spinner. Dialogs (errors, quitting another app) are unchanged, and the
+ "Starting <app>..." text or spinner. The window is black from its first frame, the logo shows once
+ it is full screen, and the launch screens are pushed without StackView's slide transition. Dialogs (errors, quitting another app) are unchanged, and the
  menu and streams started from it look as upstream. Without the logo file the window is plain black.
 Author: MoonlightOS
 Forwarded: not-needed
@@ -10,7 +11,7 @@ Applied-Upstream: no
 Last-Update: 2026-12-09
 ---
 diff --git a/app/gui/CliStartStreamSegue.qml b/app/gui/CliStartStreamSegue.qml
-index cc1be12..25274fa 100644
+index cc1be12..aeb137c 100644
 --- a/app/gui/CliStartStreamSegue.qml
 +++ b/app/gui/CliStartStreamSegue.qml
 @@ -1,5 +1,6 @@
@@ -20,7 +21,17 @@ index cc1be12..25274fa 100644
  
  import ComputerManager 1.0
  
-@@ -49,6 +50,7 @@ Item {
+@@ -19,7 +20,8 @@ Item {
+             "session": session,
+             "quitAfter": true
+         })
+-        stackView.push(segue)
++        // MoonlightOS (quiet-stream-launch): no slide between the two logo screens.
++        stackView.push(segue, {}, window.moonlightosQuietLaunch ? StackView.Immediate : StackView.Transition)
+     }
+ 
+     function onLaunchFailed(message) {
+@@ -49,6 +51,7 @@ Item {
      Row {
          anchors.centerIn: parent
          spacing: 5
@@ -28,7 +39,7 @@ index cc1be12..25274fa 100644
  
          BusyIndicator {
              id: stageSpinner
-@@ -65,6 +67,19 @@ Item {
+@@ -65,6 +68,19 @@ Item {
          }
      }
  
@@ -84,7 +95,7 @@ index d7c0c5d..a1e9b01 100644
          anchors.bottomMargin: 50
          anchors.horizontalCenter: parent.horizontalCenter
 diff --git a/app/gui/main.qml b/app/gui/main.qml
-index 84e7d9d..61d7f40 100644
+index 84e7d9d..93fc8c4 100644
 --- a/app/gui/main.qml
 +++ b/app/gui/main.qml
 @@ -18,6 +18,16 @@ ApplicationWindow {
@@ -117,7 +128,17 @@ index 84e7d9d..61d7f40 100644
              Material.background = "#303030"
          }
  
-@@ -235,6 +249,7 @@ ApplicationWindow {
+@@ -115,7 +129,8 @@ ApplicationWindow {
+             // Perform our early initialization before constructing
+             // the initial view and pushing it to the StackView
+             doEarlyInit()
+-            push(initialView)
++            // MoonlightOS (quiet-stream-launch): no slide-in on a quiet launch.
++            push(initialView, {}, moonlightosQuietLaunch ? StackView.Immediate : StackView.Transition)
+         }
+ 
+         onCurrentItemChanged: {
+@@ -235,6 +250,7 @@ ApplicationWindow {
  
      header: ToolBar {
          id: toolBar
