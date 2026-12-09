@@ -30,20 +30,31 @@
 ## 5. Hardware: client side [HW]
 
 - [ ] 5.1 Run the playbook twice with the URL and the MAC set in `host_vars`; verify the second run reports `changed=0`, the kiosk was not restarted, `/etc/moonlightos/power-events.url` is root 0600, and neither the playbook output nor `systemctl show` of the three units contains the URL
+  - Partly seen on 2026-12-09: with the URL and the MAC in host_vars, every second run reported changed=0 and left the kiosk alone; the local check keeps the URL out of the playbook output. The file mode and `systemctl show` were not rechecked on the client
 - [ ] 5.2 Point the URL at a test receiver on the LAN (for example `python3 -m http.server`-style logger, or a Home Assistant webhook that only logs). Verify one wake after a pad wake, a power-button wake and a cold boot, and record the time from wake to the accepted request (AC-POWER-NOTIFY)
+  - Partly seen on 2026-12-09, against the Home Assistant webhook: a wake event after each pad wake, in the HA traces; the resume unit took about 22 s including the link wait and the TV packets. A power-button wake and the exact time were not recorded
 - [ ] 5.3 Verify one sleep before pad sleep, before a Home-hold sleep, before `systemctl suspend` and before `systemctl poweroff`, and nothing on `systemctl reboot` (AC-POWER-NOTIFY)
+  - Partly seen on 2026-12-09, in the HA traces: a sleep event before pad sleep and before each Home-hold sleep. `systemctl suspend`, `poweroff` and `reboot` were not tried separately
 - [ ] 5.4 Stop the receiver, and separately unplug the network cable. Verify suspend is delayed by no more than 3 s, resume and the kiosk are unaffected, and the journal shows the failures without the URL path
 - [ ] 5.5 With the TV in standby and "Turn on via Wi-Fi/LAN" on, wake the client with the controller; verify the TV switches on within 10 s of the wake, and record the time (AC-POWER-TV-WAKE)
+  - Partly seen on 2026-12-09: the TV switched on from standby on every pad wake (owner); the time was not measured
   - 2026-12-08, TV MAC only (no URL): the TV switched on from standby after a cold boot and after a pad wake (user saw it 3 times); the second playbook run reported `changed=0`. Journal: resume 20:05:27.07, carrier +3.5 s, first packet about +8.6 s (dhcpcd drops the address on carrier loss and the helper waits for the default route). TV switch-on time not measured yet, so not ticked
 
 ## 6. Hardware: end to end [HW]
 
 - [ ] 6.1 With the Home Assistant automation in place, switch the pad on with the client asleep, the TV in standby on another input, and the host asleep. Verify the Moonlight menu shows on the TV with the host online, and record the time (AC-POWER-CHAIN)
+  - Partly seen on 2026-12-09: pad on with everything asleep; the TV came on and HA switched it to HDMI 3, the PC woke and the start app streamed Big Picture (owner, HA trace). Time not recorded
 - [ ] 6.2 Hold Home to put the client to sleep; verify the TV switches off only when it was on the client's input
+  - Partly seen on 2026-12-09: a Home hold turned the TV off with `moonlight_console_tv_off_on_sleep` on (owner); the case of the TV on another input was not tried
 - [ ] 6.3 Verify the reboot check: `systemctl reboot` sends no sleep event, and the wake after the boot is sent
 
 ## Workflow follow-up
 
 - The Home Assistant side is prepared in the homelab repository (a separate PR). Merge order does not
   matter, because the client sends nothing until `power_events_url` is set.
+- Archived on 2026-12-09 at the owner's request, after daily use. The tasks left open above were only
+  partly seen on hardware (the notes say what is missing: timings, power-button wake, `systemctl
+  suspend`/`poweroff`, the TV on another input, file mode checks). Not run at all: 5.4 (receiver
+  down, cable unplugged: suspend delay and logs) and 6.3 (no sleep event on reboot).
+  The local tests in `ansible/tests/test-power-notify.py` cover both paths.
 - Archive after the [HW] tasks are done.
