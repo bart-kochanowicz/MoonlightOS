@@ -90,8 +90,11 @@ answers. A host that is up is 127.0.0.1, with a listener or with a refused port.
   should stay under 30 s, or accept the suspend.
 - [Moonlight changes the log line] → the helper does nothing, so no false suspend. The version is
   pinned (6.2.0), and the line is quoted in the design and the test.
-- [The pad stays on after the client suspends] → it switches itself off after its own inactivity
-  time. If that turns out to be long, this becomes a separate change.
+- [The pad stays on after the client suspends] → confirmed on 2026-12-09 with the GameSir pad. Its
+  receiver (3537:1040) speaks the wired Xbox 360 protocol, which has no power-off command. The
+  kernel's `xpad` `auto_poweroff` only covers pads on Microsoft's Xbox 360 wireless receiver, and
+  unplugging the GameSir receiver only drops the link. The pad switches itself off after its own
+  idle time. Switching it off with the client needs a pad that supports it, which is out of scope.
 - [Home Assistant's PC step sees the PC already asleep] → it logs "HASS.Agent is not reporting" and
   does nothing, which is correct.
 
