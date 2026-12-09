@@ -28,6 +28,8 @@
 - [x] 2.2 Run the package build (Docker) and verify that it produces `artifacts/moonlight-qt_6.2.0-1moonlightos5_amd64.deb`. Verify in the build log that quilt applied both patches, and with `dpkg-deb -I` that the version is `6.2.0-1moonlightos5`
 - [x] 2.3 Set `moonlight_package_revision: "1moonlightos5"` and the printed `moonlight_deb_sha256` in `ansible/inventory/group_vars/moonlight_clients.yml`. Verify that `scripts/validate.sh` passes
 
+- [x] 2.4 Moonlight role (design.md decision 5): a `Clear Moonlight QML cache` handler removes `moonlight_qml_cache_dir`, and it is notified by the package install and reinstall before `Restart kiosk`. Verify with `scripts/validate.sh` (ansible-lint, syntax check)
+
 ## 3. Documentation [LOCAL]
 
 - [x] 3.1 `docs/moonlight-qt-on-debian.md`: what the patch changes, how the overlay works, how to refresh the patch on an upgrade (apply with quilt on the new tag, `quilt refresh`, bump the revision), and how to roll back (`apt install --allow-downgrades` of the old package). `README.md`: the package now carries one MoonlightOS patch. Verify by reading

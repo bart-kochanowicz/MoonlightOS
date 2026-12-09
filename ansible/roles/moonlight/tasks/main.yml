@@ -56,8 +56,10 @@
     deb: "{{ moonlight_remote_cache_dir }}/{{ moonlight_deb_filename }}"
     state: present
   register: moonlight_deb_install
-  # Handler of the kiosk role: the running kiosk must pick up the new binary.
-  notify: Restart kiosk
+  # Restart kiosk is the kiosk role's handler: the running kiosk must pick up the new binary.
+  notify:
+    - Clear Moonlight QML cache
+    - Restart kiosk
 
 - name: Check the Qt EGLFS KMS plugins
   ansible.builtin.stat:

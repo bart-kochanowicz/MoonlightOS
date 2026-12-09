@@ -66,9 +66,13 @@ showed for a frame or two at the hand-off:
   dialogs live, so no screen change can move or duplicate it. It shows only once
   `window.width === Screen.width`. The video of the second test had put the stray logo exactly at
   the centre of a 1280-wide window, so `visibility` alone was not enough.
-- One light, uniform frame before Moonlight's first frame stayed in that video too, so it is not
-  the window's colour. The next test sets `QT_QPA_EGLFS_ALWAYS_SET_MODE=0` by hand, to see whether
-  it is the TV reacting to Qt's mode set; the result goes here.
+- With `1moonlightos5` the TV still showed a light frame and two sliding logos. Changing
+  `QT_QPA_EGLFS_ALWAYS_SET_MODE` and `GL_IS_SLOW` by hand did not help. Then every frame Moonlight
+  put on the primary plane was grabbed from its framebuffer (GETFB2, PRIME export, mmap, X-tile
+  layout). They showed `1moonlightos1`'s QML: a dark Material 3 frame (`#1C1B1F`, the light frame
+  on the TV) and two pushes with Material's half-width slide. The reason is decision 5.
+  After the QML cache was cleared, the frames were as designed: the logo in the same place as on the
+  loading screen, on black from the first frame, and no movement until the stream.
 
 **1b. Hide SDL's cursor on KMSDRM** (added after the first hardware test). In SDL 2 (the recipe's
 `SDL2`, `src/video/kmsdrm/SDL_kmsdrmmouse.c`), `KMSDRM_CreateWindow` calls `KMSDRM_InitMouse`, which
@@ -111,6 +115,21 @@ patch's own structure:
 - only the three QML files are touched;
 - the logo path is right;
 - there are no changes to dialogs.
+
+**5. Clear Qt's QML disk cache when the package changes.** Qt 6 caches compiled QML per user
+(`~/.cache/Moonlight Game Streaming Project/Moonlight/qmlcache`). It reuses an entry while the
+source's timestamp is the same. The build's changelog entry has a fixed date (for a reproducible
+checksum). That date becomes `SOURCE_DATE_EPOCH` and so the timestamp of the QML in the package's
+resources, the same for every `1moonlightos<N>`. On the client, the kiosk user's cache was last
+written by `1moonlightos1`, so revisions 2 to 5 ran only their C++ changes.
+
+The moonlight role now notifies a `Clear Moonlight QML cache` handler (remove
+`moonlight_qml_cache_dir`) when it installs or reinstalls the package. The handler is defined before
+the kiosk role's `Restart kiosk`, so it runs first. The next start compiles the QML again, which
+takes a moment once.
+- Rejected: a changelog date per build. It would make the checksum depend on the build time, and a
+  rollback between two MoonlightOS revisions would still hit the stale cache.
+- Rejected: `QML_DISABLE_DISK_CACHE=1`. Every launch would compile all of Moonlight's QML.
 
 ## Risks / Trade-offs
 

@@ -140,10 +140,19 @@ patch does not apply. `--overlay-only` prepares the overlay and prints its path 
 `ansible/tests/test-moonlight-patch.py` checks the series; with `MOONLIGHT_SRC` set to a
 moonlight-qt checkout of the pinned tag it also dry-runs it there.
 
+Qt keeps compiled QML in a disk cache
+(`~moonlight/.cache/Moonlight Game Streaming Project/Moonlight/qmlcache`) and reuses an entry as
+long as the QML's timestamp is unchanged. The changelog entry has a fixed date, which becomes
+`SOURCE_DATE_EPOCH` and so the timestamp of every file in the package, the same for all
+`1moonlightos<N>` revisions. So a new revision with changed QML would keep running the old QML. The
+moonlight role therefore removes that cache whenever it installs the package (handler
+`Clear Moonlight QML cache`, before the kiosk restarts). After installing a package by hand, remove
+the cache yourself. C++ changes are not affected.
+
 Rolling back to the unpatched package: set `moonlight_package_revision: "1"` and the old checksum,
 run the playbook, then on the client `sudo apt install --allow-downgrades
-/var/cache/moonlightos/moonlight-qt_6.2.0-1_amd64.deb` (apt does not downgrade by itself) and restart
-the kiosk.
+/var/cache/moonlightos/moonlight-qt_6.2.0-1_amd64.deb` (apt does not downgrade by itself), remove
+the QML cache above and restart the kiosk.
 
 ## Updating Moonlight later
 

@@ -56,8 +56,9 @@ None.
 - Code and docs:
   - `scripts/build-moonlight-deb.sh`: overlay `debian/` directory, patch series, changelog entry;
   - new `packaging/moonlight-qt/patches/` holding the patch and its series file;
-  - `ansible/inventory/group_vars/moonlight_clients.yml` (revision and checksum),
-    `ansible/roles/moonlight/defaults/main.yml` (comment);
+  - `ansible/inventory/group_vars/moonlight_clients.yml` (revision and checksum);
+  - `ansible/roles/moonlight/`: a handler that clears Qt's QML disk cache when the package
+    changes, since every MoonlightOS revision carries the same QML timestamp;
   - docs.
 - Builds: the package build has to run once (Docker, slow), and again for every Moonlight upgrade.
   An upgrade has to check that the patch still applies.
