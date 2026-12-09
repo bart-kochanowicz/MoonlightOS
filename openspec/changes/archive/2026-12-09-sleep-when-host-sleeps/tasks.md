@@ -36,9 +36,9 @@
 
 - [x] 4.1 Run the playbook twice; verify the second run reports `changed=0` and `moonlightos-host-sleep.service` is active (2026-12-09: changed=4, then changed=0; the watcher is active and enabled)
 - [x] 4.2 During a Big Picture stream choose "Sleep" in Big Picture. Verify that about 30 s after "Connection terminated" the menu shows, the power sound plays and the client suspends. Verify that the TV goes off (Home Assistant trace) and that the journal says the host stopped answering. Record when the pad switches itself off (AC-POWER-HOST-SLEEP) (2026-12-09: "Sleep" in Big Picture put the client and the TV to sleep. The GameSir pad stayed on; its receiver has no power-off command, and unplugging it only drops the link (owner). Journal not read: the client was asleep)
-- [ ] 4.3 Wake with the pad after 4.2. Verify that the TV, the PC and Big Picture come back as after any wake
-- [ ] 4.4 Quit a stream with Start+Select+LB+RB, and separately close Big Picture on the host. Verify that the client stays awake and the journal shows no probe, or a graceful end
-- [ ] 4.5 Pull the client's network cable for about 15 s during a stream. Verify that the client stays awake ("host is back" in the journal) and a new stream can be started
+- [x] 4.3 Wake with the pad after 4.2. Verify that the TV, the PC and Big Picture come back as after any wake (2026-12-09: passed in the owner's repeated tests)
+- [x] 4.4 Quit a stream with Start+Select+LB+RB, and separately close Big Picture on the host. Verify that the client stays awake and the journal shows no probe, or a graceful end (2026-12-09: passed in the owner's repeated tests)
+- [x] 4.5 Pull the client's network cable for about 15 s during a stream. Verify that the client stays awake ("host is back" in the journal) and a new stream can be started (2026-12-09: passed in the owner's repeated tests)
 
 ## Workflow follow-up
 
