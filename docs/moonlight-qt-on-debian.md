@@ -122,10 +122,38 @@ dropped for jitter than the DRM renderer; numbers in `group_vars/moonlight_clien
 | Linux kernel (`linux-signed-amd64`) | 6.12.x |
 | systemd | 257 |
 
+## MoonlightOS patches
+
+The package carries one patch on top of the pinned recipe and tag, kept in
+`packaging/moonlight-qt/patches/` (a quilt `series` and DEP-3 headers):
+
+| Patch | What it changes |
+| --- | --- |
+| `0001-quiet-cli-stream.patch` | `moonlight-qt stream` (the console's start app) draws only black and the MoonlightOS logo (`/usr/share/plymouth/themes/moonlightos/logo.png`, scaled by width / 3840) until the stream starts: no tool bar, no "Establishing connection" or "Starting ..." text and spinner. Dialogs, the menu and streams started from it are unchanged. Touches `app/gui/main.qml`, `CliStartStreamSegue.qml` and `StreamSegue.qml` (OpenSpec change `quiet-stream-launch`). |
+
+How it gets into the package: `scripts/build-moonlight-deb.sh` copies the recipe's `debian/` to a
+temporary overlay, adds the patches as `debian/patches/`, prepends a changelog entry
+`<upstream>-1moonlightos<N>` (`MOONLIGHTOS_REVISION`) and mounts the overlay as `/opt/debian`. The
+recipe's `debian/source/format` is `3.0 (quilt)`, so `debuild` applies the series and stops if a
+patch does not apply. `--overlay-only` prepares the overlay and prints its path without building.
+`ansible/tests/test-moonlight-patch.py` checks the series; with `MOONLIGHT_SRC` set to a
+moonlight-qt checkout of the pinned tag it also dry-runs it there.
+
+Rolling back to the unpatched package: set `moonlight_package_revision: "1"` and the old checksum,
+run the playbook, then on the client `sudo apt install --allow-downgrades
+/var/cache/moonlightos/moonlight-qt_6.2.0-1_amd64.deb` (apt does not downgrade by itself) and restart
+the kiosk.
+
 ## Updating Moonlight later
 
 1. Read the new release notes and check that `moonlight-packaging` has a matching `debian/changelog` entry.
 2. Update `PACKAGING_COMMIT` and `MOONLIGHT_REF` in `scripts/build-moonlight-deb.sh`, and
    `moonlight_version` / `moonlight_package_revision` / `moonlight_deb_sha256` in
    `ansible/inventory/group_vars/moonlight_clients.yml`.
-3. Re-run the phase 1 checks (renderer line, decode time) before keeping the new version.
+3. Refresh the MoonlightOS patches on the new tag: in a moonlight-qt checkout run
+   `MOONLIGHT_SRC=<checkout> python3 ansible/tests/test-moonlight-patch.py`; if a patch no longer
+   applies, apply it by hand (`quilt push`, fix the rejects, `quilt refresh`), copy it back to
+   `packaging/moonlight-qt/patches/`, and check the QML change still does what its header says.
+   Start the revision at `1moonlightos1` again for a new upstream version, and raise the number for
+   every patch change on the same version.
+4. Re-run the phase 1 checks (renderer line, decode time) before keeping the new version.
