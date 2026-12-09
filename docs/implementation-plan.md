@@ -293,6 +293,9 @@ to the host's address if `kiosk_start_host_mac` is set. Moonlight's own `stream`
 | --- | --- |
 | AC-KIOSK-START-APP | With `kiosk_start_host` set and the host awake and paired: cold boot → logo, menu, then Big Picture streams with sound and controller within 60 s of power-on; quitting the stream (Start+Select+LB+RB, or Big Picture closed on the host) shows the menu, and the app does not start again until the next boot or resume. |
 | AC-KIOSK-START-APP-WAKE | Client and host asleep for at least 30 minutes, `kiosk_start_host_mac` set; pad switched on → menu, the host wakes from the client's packets, and Big Picture streams once it answers (record pad on → menu → host answering → stream). A stream started by hand during the wait is not cut off; host off for longer than `kiosk_start_host_wait_sec` → the menu stays. |
+| AC-KIOSK-CONSOLE-BOOT | Console mode (start app set), host asleep: cold boot → the logo with the pulsing loader until Moonlight connects, then Big Picture; the Moonlight menu never appears (record power-on → stream). |
+| AC-KIOSK-CONSOLE-WAKE | Console mode: every sleep (pad off, Home hold, host-away sleep, `systemctl suspend`) ends on the loading screen, and the pad wake shows it as the first picture, then Big Picture, with no menu in between (record pad on → stream). |
+| AC-KIOSK-CONSOLE-MENU | Console mode: Start+Select+LB+RB in a stream or on the loading screen opens the menu, which stays until the next boot or wake; with the host off the loading screen shows "The PC is not answering. Press Start+Select+LB+RB for the menu." after `kiosk_start_host_wait_sec`; the app quitting on the host restarts it once, twice within 2 minutes opens the menu; two errors in a row open the menu. |
 
 ## Separate extensions (not part of the MVP)
 

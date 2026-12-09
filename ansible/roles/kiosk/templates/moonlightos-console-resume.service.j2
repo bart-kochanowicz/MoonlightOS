@@ -1,0 +1,14 @@
+# Managed by Ansible (MoonlightOS).
+# After every resume, start the console supervisor again (moonlightos-console-sleep.service
+# stopped it before the suspend). It finds the loading screen still up and waits for the host.
+#   journalctl -b -t moonlightos-console
+[Unit]
+Description=MoonlightOS console: start the supervisor after resume
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl start --no-block moonlightos-console.service
+
+[Install]
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

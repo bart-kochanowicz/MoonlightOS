@@ -55,7 +55,10 @@
     - { role: kiosk, src: moonlightos.conf.j2, dest: moonlightos.conf }
     - { role: kiosk, src: drm-device-wait.conf.j2, dest: drm-device-wait.conf }
     - { role: kiosk, src: moonlightos-maintenance-getty.service.j2, dest: moonlightos-maintenance-getty.service }
-    - { role: kiosk, src: moonlightos-start-app.service.j2, dest: moonlightos-start-app.service }
+    - { role: kiosk, src: moonlightos-console.service.j2, dest: moonlightos-console.service }
+    - { role: kiosk, src: moonlightos-console-resume.service.j2, dest: moonlightos-console-resume.service }
+    - { role: kiosk, src: moonlightos-console-sleep.service.j2, dest: moonlightos-console-sleep.service }
+    - { role: kiosk, src: moonlightos-getty-cursor.conf.j2, dest: getty-cursor.conf }
     - { role: kiosk, src: moonlightos-kiosk.tmpfiles.j2, dest: moonlightos-kiosk.tmpfiles }
     - { role: hardware, src: asound.conf.j2, dest: asound.conf }
     - { role: hardware, src: moonlightos-edid.cfg.j2, dest: edid-grub.cfg }
@@ -103,7 +106,7 @@
       - rendered_kms.device == '/dev/dri/by-path/pci-0000:00:02.0-card'
       - ('outputs' in rendered_kms) == (render_case.kiosk_eglfs_output_name | length > 0)
       - "'User=moonlight' in rendered_unit"
-      - "'Restart=always' in rendered_unit"
+      # Restart= depends on console mode; see the console unit checks below.
       - "'Conflicts=getty@tty1.service' in rendered_unit"
       - "'PAMName=moonlightos-kiosk' in rendered_unit"
       - "'SyslogIdentifier=moonlight-kiosk' in rendered_unit"
@@ -127,35 +130,62 @@
       - "'SyslogIdentifier=moonlightos-pad-sleep' in rendered_pad_unit"
     quiet: true
 
-- name: Check the rendered start app ({{ render_case.name }})
+- name: Check the rendered console units ({{ render_case.name }})
   vars:
-    start_unit: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-start-app.service').splitlines() }}"
-    tmpfiles: "{{ lookup('file', render_root ~ '/' ~ render_case.name ~ '/moonlightos-kiosk.tmpfiles').splitlines() }}"
+    case_dir: "{{ render_root ~ '/' ~ render_case.name }}"
+    console_unit: "{{ lookup('file', case_dir ~ '/moonlightos-console.service').splitlines() }}"
+    resume_unit: "{{ lookup('file', case_dir ~ '/moonlightos-console-resume.service').splitlines() }}"
+    sleep_unit: "{{ lookup('file', case_dir ~ '/moonlightos-console-sleep.service').splitlines() }}"
+    getty_cursor: "{{ lookup('file', case_dir ~ '/getty-cursor.conf').splitlines() }}"
+    kiosk_unit_lines: "{{ rendered_unit.splitlines() }}"
+    conf_lines: "{{ lookup('file', case_dir ~ '/moonlightos.conf').splitlines() }}"
+    tmpfiles: "{{ lookup('file', case_dir ~ '/moonlightos-kiosk.tmpfiles').splitlines() }}"
     env_lines: "{{ rendered_env.splitlines() }}"
     sleep_targets: suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
     expect_on: "{{ render_case.kiosk_start_expect_on | default(false) }}"
-    exec_line: >-
-      {{ 'ExecStart=/usr/local/libexec/moonlightos/kiosk-start-app --host ' ~ kiosk_start_host
-         ~ ' --wait-sec 90 --kiosk-unit moonlight-kiosk.service --kiosk-user moonlight'
-         ~ ((' --mac ' ~ kiosk_start_host_mac) if kiosk_start_host_mac | length > 0 else '') }}
+    exec_start: >-
+      {{ 'ExecStart=/usr/local/libexec/moonlightos/kiosk-console run --host ' ~ kiosk_start_host
+         ~ ' --wait-sec 90 --kiosk-unit moonlight-kiosk.service --restart-sec 2'
+         ~ ((' --mac ' ~ kiosk_start_host_mac) if kiosk_start_host_mac | length > 0 else '')
+         ~ ' --pad ' ~ power_pad_usb_vendor ~ ':' ~ power_pad_usb_product
+         ~ ('' if kiosk_start_on_boot | bool else ' --no-start-on-boot')
+         ~ ('' if kiosk_start_on_wake | bool else ' --no-start-on-wake') }}
   ansible.builtin.assert:
     that:
       # Off unless a host and an app are set and one switch is on; then kiosk.env carries them.
       - (kiosk_start_enabled | bool) == expect_on
       - ('MOONLIGHTOS_START_HOST=' ~ (kiosk_start_host if expect_on else '')) in env_lines
       - ('MOONLIGHTOS_START_APP="' ~ (kiosk_start_app if expect_on else '') ~ '"') in env_lines
+      - ('MOONLIGHTOS_CONSOLE=' ~ ('1' if expect_on else '0')) in env_lines
+      - ('MOONLIGHTOS_CONSOLE=' ~ ('1' if expect_on else '0')) in conf_lines
       - "'d /run/moonlightos/kiosk 0755 moonlight moonlight -' in tmpfiles"
-      - not expect_on or exec_line in start_unit
-      - "'Type=exec' in start_unit"
-      - "'After=moonlight-kiosk.service' in start_unit"
-      - "'ConditionPathExists=!/etc/moonlightos/maintenance' in start_unit"
-      - "'SyslogIdentifier=moonlightos-start-app' in start_unit"
-      - "'RuntimeMaxSec=150' in start_unit"
-      - "'ReadWritePaths=-/run/moonlightos/kiosk' in start_unit"
-      # Boot and wake each by their own switch; wake ordered after the sleep targets.
-      - ('WantedBy=multi-user.target' in start_unit) == (kiosk_start_on_boot | bool)
-      - (('WantedBy=' ~ sleep_targets) in start_unit) == (kiosk_start_on_wake | bool)
-      - (('After=' ~ sleep_targets) in start_unit) == (kiosk_start_on_wake | bool)
+      # Console mode: the supervisor starts the kiosk; nothing restarts it behind its back.
+      - ('Restart=no' in kiosk_unit_lines) == expect_on
+      - ('Restart=always' in kiosk_unit_lines) == (not expect_on)
+      - ('ConditionPathExists=/run/moonlightos/kiosk/mode' in kiosk_unit_lines) == expect_on
+      - "'OnFailure=getty@tty1.service' in kiosk_unit_lines"
+      - "'WantedBy=multi-user.target' in kiosk_unit_lines"
+      # The supervisor.
+      - not expect_on or exec_start in console_unit
+      - "'After=plymouth-quit.service moonlight-kiosk.service systemd-user-sessions.service moonlightos-cursor.service' in console_unit"
+      # Login prompts get the text cursor back that the supervisor hides.
+      - getty_cursor | select('match', '^ExecStartPre=\\+/bin/sh -c .echo 1 > /sys/module/vt/parameters/global_cursor_default.$') | list | length == 1
+      - "'ConditionPathExists=!/etc/moonlightos/maintenance' in console_unit"
+      - "'Restart=on-failure' in console_unit"
+      - "'SyslogIdentifier=moonlightos-console' in console_unit"
+      - "'WantedBy=multi-user.target' in console_unit"
+      # Started again after every resume; no Conflicts= with the sleep unit (see sleep-and-wake
+      # history: a conflict in the suspend transaction drops the start).
+      - ('After=' ~ sleep_targets) in resume_unit
+      - ('WantedBy=' ~ sleep_targets) in resume_unit
+      - "'ExecStart=/usr/bin/systemctl start --no-block moonlightos-console.service' in resume_unit"
+      # Before every suspend: stop and show the loading screen, bounded in time.
+      - "'Before=sleep.target' in sleep_unit"
+      - "'DefaultDependencies=no' in sleep_unit"
+      - "'WantedBy=sleep.target' in sleep_unit"
+      - "'TimeoutStartSec=15' in sleep_unit"
+      - "'ExecStart=/usr/local/libexec/moonlightos/kiosk-console sleep --kiosk-unit moonlight-kiosk.service' in sleep_unit"
+      - (resume_unit + sleep_unit + console_unit) | select('match', '^Conflicts=') | list | length == 0
     quiet: true
 
 - name: Check rendered power sound units ({{ render_case.name }})

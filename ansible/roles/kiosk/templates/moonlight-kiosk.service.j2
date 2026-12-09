@@ -27,6 +27,11 @@ After={{ kiosk_drm_unit }}
 Conflicts=getty@{{ kiosk_tty }}.service
 ConditionPathExists=/dev/tty0
 ConditionPathExists=!/etc/moonlightos/maintenance
+{% if kiosk_start_enabled | bool %}
+# Console mode: kiosk-console starts this unit after writing the mode, so nothing starts it at boot
+# before then (it stays enabled; the condition skips it). A missing file also stops a stray start.
+ConditionPathExists=/run/moonlightos/kiosk/mode
+{% endif %}
 # Crash loop protection: after {{ kiosk_start_limit_burst }} failed starts in {{ kiosk_start_limit_interval_sec }} s
 # the unit stays failed and {{ kiosk_tty }} gets a normal login prompt instead.
 StartLimitIntervalSec={{ kiosk_start_limit_interval_sec }}
@@ -57,8 +62,14 @@ EnvironmentFile=/etc/moonlightos/kiosk.env
 # "+": as root (the kiosk user may not talk to plymouthd); "-": a failure never stops the kiosk.
 ExecStartPre=-+/bin/sh -c 'command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null && plymouth deactivate || true'
 ExecStart=/usr/local/libexec/moonlightos/kiosk-session
+{% if kiosk_start_enabled | bool %}
+# Console mode: kiosk-console decides what follows an exit (the loading screen, the app again, or
+# the menu) and starts the unit again itself; the start limit below still applies.
+Restart=no
+{% else %}
 # Any exit (crash, or "Exit" chosen in the UI) brings the menu back.
 Restart=always
+{% endif %}
 RestartSec={{ kiosk_restart_sec }}
 TimeoutStopSec=10
 

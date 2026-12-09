@@ -68,10 +68,11 @@
     # The script plugin ships in "plymouth"; plymouth-themes (two-step and its themes) is not needed.
     # For any graphical theme, Debian's Plymouth initramfs hook copies /etc/fonts/fonts.conf and
     # runs fc-cache, and fails without them, so fontconfig is installed here and not left to the
-    # Qt packages of the moonlight role (which runs later).
+    # Qt packages of the moonlight role (which runs later). plymouth-label (the label-pango plugin)
+    # and a font draw the theme's message line on the console's loading screen.
     - name: Install Plymouth
       ansible.builtin.apt:
-        name: [plymouth, fontconfig]
+        name: [plymouth, plymouth-label, fontconfig, fonts-dejavu-core]
         state: present
         install_recommends: false
         update_cache: true
@@ -96,7 +97,25 @@
         - moonlightos.plymouth
         - moonlightos.script
         - logo.png
+        - dot.png
       notify: Update initramfs for the boot screen
+
+    - name: Create the MoonlightOS helper directory
+      ansible.builtin.file:
+        path: /usr/local/libexec/moonlightos
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Shows the logo again after boot: the console's loading screen (kiosk role, kiosk-console).
+    - name: Install the splash helper
+      ansible.builtin.copy:
+        src: moonlightos-splash
+        dest: /usr/local/libexec/moonlightos/moonlightos-splash
+        owner: root
+        group: root
+        mode: "0755"
 
     # Debian's Plymouth initramfs hook copies the selected theme and, with MODULES=most or dep,
     # the DRM drivers (i915 and its firmware included), so the logo can show before the root
@@ -134,6 +153,12 @@
         path: /usr/share/plymouth/themes/moonlightos
         state: absent
       notify: Update initramfs for the boot screen
+
+    # Without it the console's loading screen is a black screen; kiosk-console checks for it.
+    - name: Remove the splash helper
+      ansible.builtin.file:
+        path: /usr/local/libexec/moonlightos/moonlightos-splash
+        state: absent
 
 # --- Logo until Moonlight -------------------------------------------------------------------------
 
