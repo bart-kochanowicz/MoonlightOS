@@ -93,9 +93,16 @@ power-off during the wake retries would send nothing.
 **Retry window after resume.** The wake request waits for a default route and a carrier on its
 interface. It then tries every 2 s, with a 3 s timeout per attempt, until a 2xx answer comes back or
 `power_events_retry_sec` (default 60) has passed. The window can run past a second suspend (a quick
-Home hold): the resume unit is then still running, and systemd stops it before the sleep (a stop is
-ordered before the start of the suspend unit). The suspend unit is `Conflicts=` with the resume unit
-for that reason, so a late "wake" never arrives after a "sleep".
+Home hold): the resume unit is then still running, and its retries go on after the next resume, so
+the wake event still follows that resume. Only an attempt that lands between the sleep event and the
+suspend itself (about a second) can reach Home Assistant after the "sleep", and only when Home
+Assistant did not answer any earlier attempt.
+
+Rejected: `Conflicts=` between the suspend and the resume unit, to stop the retries before a sleep.
+The sleep targets want the resume unit, so the suspend transaction holds both a start job for it
+and the stop job from the conflict, and systemd drops the start: with it deployed, the resume unit
+never ran and no wake event or TV packet was sent after any resume (found on the client on
+2026-12-09; nothing is logged above debug level).
 
 **Magic packet: three broadcasts, link first.** The helper waits up to 15 s for a carrier and a
 default route, then sends the 102-byte packet (6 × `FF`, then 16 × the MAC) to

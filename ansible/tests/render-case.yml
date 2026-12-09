@@ -256,12 +256,12 @@
       - ('After=' ~ sleep_targets) in ev_resume.splitlines()
       - ('WantedBy=' ~ sleep_targets) in ev_resume.splitlines()
       - ('TimeoutStartSec=' ~ (power_events_retry_sec | int + 30)) in ev_resume.splitlines()
-      # Suspend: one bounded attempt, and a wake still being retried is stopped first.
+      # Suspend: one bounded attempt. It must not conflict with the resume unit: the suspend
+      # transaction starts that unit too, and systemd would drop the start (no wake event ever).
       - "'TimeoutStartSec=3' in ev_suspend.splitlines()"
       - "'DefaultDependencies=no' in ev_suspend.splitlines()"
       - "'Before=sleep.target' in ev_suspend.splitlines()"
-      - "'Conflicts=moonlightos-power-events-resume.service' in ev_suspend.splitlines()"
-      - "'After=moonlightos-power-events-resume.service' in ev_suspend.splitlines()"
+      - "'moonlightos-power-events-resume' not in ev_suspend"
       - "'WantedBy=sleep.target' in ev_suspend.splitlines()"
       # Sandboxing and logs, in all three.
       - ev_all.splitlines() | select('equalto', 'DynamicUser=yes') | list | length == 3

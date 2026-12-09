@@ -1,16 +1,15 @@
 # Managed by Ansible (MoonlightOS).
 # Power events, before every suspend: the sleep event (power-notify), one attempt. Power-off is the
 # ExecStop of moonlightos-power-events.service.
-# Wanted by sleep.target and ordered before it; DefaultDependencies=no as for the sleep sound. It stops
-# a wake event that is still being retried (Conflicts=, and the ordering puts that stop first), so a
-# late "wake" never arrives after this "sleep". TimeoutStartSec bounds the delay to the suspend.
+# Wanted by sleep.target and ordered before it; DefaultDependencies=no as for the sleep sound.
+# TimeoutStartSec bounds the delay to the suspend. No Conflicts= with the resume unit: the suspend
+# transaction also starts that unit (the sleep targets want it), and systemd would drop that start,
+# so no wake event would ever be sent.
 #   journalctl -b -1 -t moonlightos-power-events
 [Unit]
 Description=MoonlightOS: sleep event before suspend
 DefaultDependencies=no
 Before=sleep.target
-After=moonlightos-power-events-resume.service
-Conflicts=moonlightos-power-events-resume.service
 
 [Service]
 Type=oneshot
