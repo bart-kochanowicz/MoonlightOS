@@ -126,7 +126,7 @@ its units; the supervisor and the sleep unit use the helper.
 (`Plymouth.SetRefreshFunction`, about 50 frames a second). It gets a message callback
 (`Plymouth.SetDisplayMessageFunction`) that draws one line of `Image.Text` in grey under the dots,
 and `Plymouth.SetHideMessageFunction` to clear it. Plymouth cannot draw shapes, so the dot is an
-image, `dot.png`: a white disc with an anti-aliased edge, made by `scripts/make-boot-logo.py`. It
+image, `dot.png`: a white disc with an anti-aliased edge, made by `scripts/make-loader-dot.py`. It
 scales with the screen like the logo. The text needs `plymouth-label` and `fonts-dejavu-core`,
 which the boot role installs. The text sprite is kept in `global.` variables (see the spike). The
 boot splash shows the same loader.

@@ -7,12 +7,12 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
 
 - [x] 1.1 With the kiosk stopped, start `plymouthd --mode=boot --attach-to-session` and `plymouth show-splash`; verify the logo shows on the TV. Then `plymouth deactivate`, start the kiosk and `plymouth quit --retain-splash` after `plymouth-handoff-wait`; verify Moonlight replaces the logo without a black gap or text (2026-12-09: logo shown with the kiosk stopped, then handed to the menu with no gap or text (owner))
 - [x] 1.2 Show the splash, then `systemctl suspend`; wake with the pad. Verify the logo is the first picture after the wake (not the Moonlight menu) and that `plymouth --ping` still answers (2026-12-09: the logo was the first picture after the pad wake, and Plymouth was still running (owner, debugfs))
-- [ ] 1.3 Install a test theme with a refresh callback (moving dots) and a message callback. Verify that the animation runs at boot, after a resume and after `plymouth show-splash` started by hand, and that `plymouth display-message --text=...` draws the line
+- [x] 1.3 Install a test theme with a refresh callback (moving dots) and a message callback. Verify that the animation runs at boot, after a resume and after `plymouth show-splash` started by hand, and that `plymouth display-message --text=...` draws the line (2026-12-09: the dots pulsed at boot, after a resume and after a manual show-splash; the message showed and hid; see design.md, spike results)
 
 ## 2. Boot role: theme and splash helper [LOCAL]
 
-- [ ] 2.1 Add the loader (three pulsing dots from `dot.png`, made by `scripts/make-boot-logo.py` and scaled like the logo) and the message and hide-message callbacks (global sprites) to `moonlightos.script`, as in the spike. Install `plymouth-label` and `fonts-dejavu-core` with the splash, and rebuild the initramfs when the theme changes, as for the logo. Verify with a local check that the script has balanced braces, uses only the calls the spike used, and that `dot.png` is a valid 64x64 RGBA PNG
-- [ ] 2.2 Add `moonlightos-splash` (`show`, `message`, `handoff`, `quit`) to the boot role, installed only with `boot_splash_enabled`. Verify with shellcheck and a stub test (`ansible/tests/test-moonlightos-splash.py`: the right plymouth calls, `plymouthd` started only when `--ping` fails)
+- [x] 2.1 Add the loader (three pulsing dots from `dot.png`, made by `scripts/make-loader-dot.py` and scaled like the logo) and the message and hide-message callbacks (global sprites) to `moonlightos.script`, as in the spike. Install `plymouth-label` and `fonts-dejavu-core` with the splash, and rebuild the initramfs when the theme changes, as for the logo. Verify with a local check that the script has balanced braces, uses only the calls the spike used, and that `dot.png` is a valid 64x64 RGBA PNG
+- [x] 2.2 Add `moonlightos-splash` (`show`, `message`, `handoff`, `quit`) to the boot role, installed only with `boot_splash_enabled`. Verify with shellcheck and a stub test (`ansible/tests/test-moonlightos-splash.py`: the right plymouth calls, `plymouthd` started only when `--ping` fails)
 
 ## 3. Supervisor [LOCAL]
 

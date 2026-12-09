@@ -1,0 +1,64 @@
+#!/bin/sh
+# Managed by Ansible (MoonlightOS), role boot. Show the boot logo (with its loader) after boot.
+#
+#   moonlightos-splash show              start Plymouth if it is not running and show the splash
+#   moonlightos-splash message [TEXT]    show TEXT under the loader; no TEXT clears the line
+#   moonlightos-splash deactivate        let go of the display, the picture stays (before Moonlight starts)
+#   moonlightos-splash handoff [UNIT]    once UNIT's Moonlight has replaced the picture, quit Plymouth
+#                                        and keep the last frame (plymouth-handoff-wait, as at boot)
+#   moonlightos-splash quit              quit Plymouth (maintenance mode: the login prompt must show)
+#
+# Used by the console supervisor (kiosk-console) and before every suspend. Every Plymouth call has a
+# time limit, and a failure is logged and ignored: a missing logo must never stop the kiosk.
+# The variables below exist only for ansible/tests/test-moonlightos-splash.py.
+set -u
+plymouth=${MOONLIGHTOS_PLYMOUTH:-plymouth}
+plymouthd=${MOONLIGHTOS_PLYMOUTHD:-plymouthd}
+handoff_wait=${MOONLIGHTOS_HANDOFF_WAIT:-/usr/local/libexec/moonlightos/plymouth-handoff-wait}
+limit=5
+
+ply() {
+    timeout "$limit" "$plymouth" "$@" || echo "moonlightos-splash: plymouth $* failed" >&2
+}
+
+running() {
+    timeout "$limit" "$plymouth" --ping 2>/dev/null
+}
+
+case "${1:-}" in
+    show)
+        if ! running; then
+            timeout "$limit" "$plymouthd" --mode=boot --attach-to-session --pid-file=/run/plymouth/pid \
+                || echo "moonlightos-splash: plymouthd did not start" >&2
+        fi
+        ply show-splash
+        ;;
+    message)
+        running || exit 0
+        if [ -n "${2:-}" ]; then
+            ply display-message --text="$2"
+        else
+            ply hide-message --text=""
+        fi
+        ;;
+    deactivate)
+        running || exit 0
+        ply deactivate
+        ;;
+    handoff)
+        running || exit 0
+        if [ -x "$handoff_wait" ]; then
+            "$handoff_wait" "${2:-moonlight-kiosk.service}"
+        fi
+        ply quit --retain-splash
+        ;;
+    quit)
+        running || exit 0
+        ply quit
+        ;;
+    *)
+        echo "Usage: $0 show|message [TEXT]|deactivate|handoff [UNIT]|quit" >&2
+        exit 64
+        ;;
+esac
+exit 0
