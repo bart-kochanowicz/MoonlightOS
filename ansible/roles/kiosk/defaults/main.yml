@@ -78,9 +78,10 @@ kiosk_moonlight_settings:
   mdns: "true"
 
 # --- Start app ----------------------------------------------------------------------------
-# Once per boot and after every resume, as soon as the host answers on TCP 47989, the kiosk streams
-# this app instead of waiting in the menu; when the stream ends the menu is back. Until the host
-# answers, the menu stays (kiosk-start-app, moonlightos-start-app.service).
+# With a start host and app the client works like a console (kiosk-console,
+# moonlightos-console.service): after boot and every resume it shows the boot logo with a loader
+# until the host answers on TCP 47989, then streams this app. The Moonlight menu opens only from
+# the pad (Start+Select+LB+RB, in the stream or on the loading screen) or after the app ended twice.
 # Host: the address or DNS name Moonlight has the host under (host_vars). Empty: off.
 #   kiosk_start_host: "192.0.2.10"
 kiosk_start_host: ""
@@ -92,9 +93,15 @@ kiosk_start_app: ""
 kiosk_start_host_mac: ""
 kiosk_start_on_boot: true
 kiosk_start_on_wake: true
-# How long to wait for the host after boot or resume, in seconds (at least 10).
+# After this many seconds without the host (at least 10), the loading screen says so and names the
+# menu combo; the client keeps waiting.
 kiosk_start_host_wait_sec: 90
 # Derived, do not override.
+kiosk_console_service: moonlightos-console.service
+kiosk_console_units:
+  - moonlightos-console.service
+  - moonlightos-console-resume.service
+  - moonlightos-console-sleep.service
 kiosk_start_enabled: >-
   {{ kiosk_start_host | length > 0 and kiosk_start_app | length > 0
      and (kiosk_start_on_boot | bool or kiosk_start_on_wake | bool) }}

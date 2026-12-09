@@ -11,6 +11,8 @@ set -euo pipefail
 source /etc/moonlightos/moonlightos.conf
 flag=/etc/moonlightos/maintenance
 getty="getty@${MOONLIGHTOS_TTY}.service"
+# Console mode: the supervisor starts the kiosk, so it is the unit to stop and start.
+console=moonlightos-console.service
 
 if [[ $EUID -ne 0 ]]; then
     echo "Run as root (sudo $0 $*)" >&2
@@ -20,6 +22,10 @@ fi
 case "${1:-status}" in
     on)
         touch "$flag"
+        if [[ ${MOONLIGHTOS_CONSOLE:-0} == 1 ]]; then
+            systemctl stop "$console"
+            /usr/local/libexec/moonlightos/moonlightos-splash quit 2>/dev/null || true
+        fi
         systemctl stop "$MOONLIGHTOS_SERVICE"
         systemctl start "$getty"
         echo "Maintenance mode ON. Kiosk stopped, login prompt on ${MOONLIGHTOS_TTY}."
@@ -28,8 +34,14 @@ case "${1:-status}" in
         rm -f "$flag"
         systemctl reset-failed "$MOONLIGHTOS_SERVICE" || true
         # Conflicts= in the kiosk unit stops the getty on this TTY.
-        systemctl start "$MOONLIGHTOS_SERVICE"
-        echo "Maintenance mode OFF. Kiosk started."
+        if [[ ${MOONLIGHTOS_CONSOLE:-0} == 1 ]]; then
+            systemctl stop "$getty"
+            systemctl start "$console"
+            echo "Maintenance mode OFF. Console started (loading screen, then the start app)."
+        else
+            systemctl start "$MOONLIGHTOS_SERVICE"
+            echo "Maintenance mode OFF. Kiosk started."
+        fi
         ;;
     status)
         if [[ -e $flag ]]; then echo "maintenance: on"; else echo "maintenance: off"; fi

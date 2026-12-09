@@ -8,7 +8,9 @@ stream ends with a lost connection, Moonlight logs "Connection terminated: <code
 than 0 (0 is a graceful end: the app on the host quit; a quit from the controller logs nothing).
 The helper then tries the host's Sunshine HTTP port (TCP 47989) every few seconds. If the host
 does not answer for --wait-sec seconds in a row, for example because "Sleep" was chosen on the host,
-it restarts the kiosk to the Moonlight menu, which clears Moonlight's error dialog, and suspends.
+it restarts the kiosk to the Moonlight menu, which clears Moonlight's error dialog, and suspends
+(in console mode, MOONLIGHTOS_CONSOLE=1, the suspend's moonlightos-console-sleep.service stops the
+kiosk and shows the loading screen instead).
 The suspend is the usual one: the sleep sound plays and the sleep event goes out.
 
 A host that refuses the connection is up (Sunshine itself is down) and counts as an answer.
@@ -118,10 +120,13 @@ def blocked(args):
 
 
 # --- Main loop ------------------------------------------------------------------------------------
-def suspend(args, kiosk_unit):
-    restart = run([args.systemctl, "try-restart", kiosk_unit], timeout=60)
-    if restart.returncode != 0:
-        log(f"Restarting {kiosk_unit} failed: {restart.stderr.strip()}")
+def suspend(args, kiosk_unit, console):
+    # Console mode: moonlightos-console-sleep.service stops the kiosk and shows the loading screen
+    # as part of the suspend.
+    if not console:
+        restart = run([args.systemctl, "try-restart", kiosk_unit], timeout=60)
+        if restart.returncode != 0:
+            log(f"Restarting {kiosk_unit} failed: {restart.stderr.strip()}")
     result = run([args.systemctl, "suspend"])
     if result.returncode != 0:
         log(f"Suspend failed: {result.stderr.strip()}")
@@ -133,6 +138,7 @@ def main(argv):
     host = conf.get("SUNSHINE_HOST", "")
     kiosk_unit = conf.get("MOONLIGHTOS_SERVICE", "moonlight-kiosk.service")
     log_id = conf.get("MOONLIGHTOS_LOG_ID", "moonlight-kiosk")
+    console = conf.get("MOONLIGHTOS_CONSOLE", "0") == "1"
     if not host:
         log("No Sunshine host is set; nothing to watch.")
         return 0
@@ -166,6 +172,7 @@ def main(argv):
                     conf = read_conf(args.conf)
                     host = conf.get("SUNSHINE_HOST", "") or host
                     kiosk_unit = conf.get("MOONLIGHTOS_SERVICE", "") or kiosk_unit
+                    console = conf.get("MOONLIGHTOS_CONSOLE", "0") == "1"
                     log(f"Stream lost (code {match.group(1)}); waiting up to {args.wait_sec:g} s for "
                         f"{host} to answer.")
                     lost_at = time.monotonic()
@@ -205,7 +212,7 @@ def main(argv):
                 pending.popleft()
                 continue
             log(f"{host} did not answer for {args.wait_sec:g} s; showing the menu and suspending.")
-            suspend(args, kiosk_unit)
+            suspend(args, kiosk_unit, console)
 
 
 def parse_args(argv):

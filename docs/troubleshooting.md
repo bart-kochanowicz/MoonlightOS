@@ -162,33 +162,36 @@ ip route get <sunshine-address>
 - [ ] Host shows as paired on Sunshine but Moonlight says unpaired: the kiosk user has its own config;
       pair again as the kiosk user (`moonlightos-pair`).
 
-### The start app does not start
+### Console mode: loading screen, start app, menu
 
 ```sh
-journalctl -b -t moonlightos-start-app             # waiting, host answers or not, why it was skipped
-journalctl -b -t moonlight-kiosk | grep "start app" # kiosk-session: streaming, stream ended
-grep MOONLIGHTOS_START /etc/moonlightos/kiosk.env
-systemctl status moonlightos-start-app
+journalctl -b -t moonlightos-console                # states: loading, host answers, stream ended, menu
+journalctl -b -t moonlight-kiosk | grep "start app" # kiosk-session: streaming, outcome
+cat /run/moonlightos/kiosk/mode /run/moonlightos/kiosk/outcome
+systemctl status moonlightos-console moonlight-kiosk
+grep -E 'MOONLIGHTOS_(START|CONSOLE)' /etc/moonlightos/kiosk.env
 # App names exactly as Moonlight sees them; offscreen, so the running kiosk keeps the display:
 sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
 ```
 
-- [ ] No log lines: `kiosk_start_host` is empty or both `kiosk_start_on_boot` and
-      `kiosk_start_on_wake` are false, so the unit is not installed.
-- [ ] `did not answer ... the menu stays`: the host did not wake in `kiosk_start_host_wait_sec`.
-      With `(0 magic packet(s) sent)` the name did not resolve; with packets sent, check Wake on
-      Magic Packet on the host, and ARP offload for a host on another VLAN (a host that wakes after
-      a short sleep but not after 30 minutes has lost its ARP entry on the gateway). Without
-      `kiosk_start_host_mac` the client sends no packets at all.
-- [ ] `not starting the start app: a stream is running` or `maintenance mode is on`: on purpose.
-- [ ] Moonlight shows an error, then the menu: the app name does not match the `list` output
-      exactly, or `kiosk_start_host` is not how Moonlight knows the host (pair it under that address
-      with `moonlightos-pair`).
-- [ ] "Connection terminated" after the host went to sleep during the start app: Moonlight's
-      `stream` waits for its dialog. Close it for the menu; after the next wake the kiosk goes to the
-      menu by itself (`restarted it to the menu` in the log).
-- [ ] Moonlight asks whether to quit another app: something else runs on the host. Quit it or
-      cancel; either way the menu follows.
+- [ ] No `moonlightos-console` log at all: `kiosk_start_host` or `kiosk_start_app` is empty, or both
+      `kiosk_start_on_boot` and `kiosk_start_on_wake` are false, so console mode is off and the
+      kiosk shows the menu as before.
+- [ ] The loading screen stays and says the PC is not answering: the host did not wake in
+      `kiosk_start_host_wait_sec`. The client keeps sending Wake-on-LAN (with `kiosk_start_host_mac`)
+      and starts the app once the host answers. Check Wake on Magic Packet on the host and the
+      gateway's ARP entry for a host on another VLAN. Start+Select+LB+RB opens the menu meanwhile.
+- [ ] A black screen instead of the logo: `boot_splash_enabled` is false (no Plymouth, so no loading
+      screen), or `moonlightos-splash show` failed (the console log says so).
+- [ ] The app starts again and again, then the menu: `outcome host-ended` twice within 2 minutes (the
+      app quits on the host) or `error` twice in a row. For errors, the app name does not match the
+      `list` output exactly, or `kiosk_start_host` is not how Moonlight knows the host (pair it under
+      that address with `moonlightos-pair`).
+- [ ] `failed; leaving the screen to the login prompt`: the kiosk unit hit its start limit; fix the
+      cause, then `sudo systemctl reset-failed moonlight-kiosk` and `sudo systemctl restart
+      moonlightos-console`.
+- [ ] Moonlight asks whether to quit another app: something else runs on the host. Quit it to stream
+      the start app; cancelling counts as an error.
 
 ## 7. Stutter, dropped frames, latency
 

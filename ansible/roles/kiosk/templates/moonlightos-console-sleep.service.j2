@@ -1,0 +1,19 @@
+# Managed by Ansible (MoonlightOS).
+# Before every suspend: stop the console supervisor and the kiosk (that ends a stream, so no dialog
+# is left over) and show the loading screen, which the TV then shows right after the wake.
+# DefaultDependencies=no and the time limit as for the sleep sound and the sleep event. No
+# Conflicts= with the resume unit: the sleep targets want both, and systemd would drop its start.
+#   journalctl -b -t moonlightos-console
+[Unit]
+Description=MoonlightOS console: loading screen before suspend
+DefaultDependencies=no
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/moonlightos/kiosk-console sleep --kiosk-unit {{ kiosk_service_name }}
+TimeoutStartSec=15
+SyslogIdentifier=moonlightos-console
+
+[Install]
+WantedBy=sleep.target

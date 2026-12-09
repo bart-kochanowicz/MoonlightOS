@@ -12,10 +12,10 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
 
-# "enable" does not drop links for targets removed from [Install] (kiosk_start_on_boot or
-# kiosk_start_on_wake turned off); "reenable" rebuilds them. After the daemon reload above.
-- name: Re-enable the start app unit
-  ansible.builtin.command: systemctl reenable moonlightos-start-app.service # noqa: command-instead-of-module
+# "enable" does not drop links for targets removed from [Install]; "reenable" rebuilds them.
+# After the daemon reload above.
+- name: Re-enable the console units
+  ansible.builtin.command: "systemctl reenable {{ kiosk_console_units | join(' ') }}" # noqa: command-instead-of-module
   when: kiosk_start_enabled | bool
   changed_when: true
 
@@ -23,8 +23,10 @@
   ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/moonlightos-kiosk.conf
   changed_when: true
 
+# In console mode the supervisor is restarted instead: it goes back to the loading screen, stops the
+# kiosk, and starts the stream (or the menu) again with the new settings.
 - name: Restart kiosk
   ansible.builtin.systemd_service:
-    name: "{{ kiosk_service_name }}"
+    name: "{{ kiosk_console_service if kiosk_start_enabled | bool else kiosk_service_name }}"
     state: restarted
   when: not (kiosk_maintenance_flag.stat.exists | default(false))

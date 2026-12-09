@@ -16,7 +16,7 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
 
 ## 3. Supervisor [LOCAL]
 
-- [ ] 3.1 Add `ansible/roles/kiosk/files/kiosk-console` as in design.md:
+- [x] 3.1 Add `ansible/roles/kiosk/files/kiosk-console` as in design.md:
   - the states `loading`, `stream` and `menu`;
   - the host wait and Wake-on-LAN (from `kiosk-start-app`);
   - the message after `kiosk_start_host_wait_sec`;
@@ -25,7 +25,7 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
   - the maintenance and failed-unit checks.
 
   Verify with task 3.2
-- [ ] 3.2 Add `ansible/tests/test-kiosk-console.py` (stub `systemctl`, `moonlightos-splash`, a TCP listener as the host, UDP for Wake-on-LAN, a fake event device fed with `struct input_event` records) covering:
+- [x] 3.2 Add `ansible/tests/test-kiosk-console.py` (stub `systemctl`, `moonlightos-splash`, a TCP listener as the host, UDP for Wake-on-LAN, a fake event device fed with `struct input_event` records) covering:
   - boot to `stream` when the host answers;
   - the message after the wait, then `stream` when the host answers late;
   - the combo in `loading` → `menu`;
@@ -34,12 +34,12 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
   - `menu` restarted after an exit;
   - maintenance mode;
   - the kiosk unit failed → no more starts.
-- [ ] 3.3 Remove `kiosk-start-app`, its unit, test and marker handling. Move its Wake-on-LAN and wait tests into 3.2. Verify that `scripts/validate.sh` no longer references them
+- [x] 3.3 Remove `kiosk-start-app`, its unit, test and marker handling. Move its Wake-on-LAN and wait tests into 3.2. Verify that `scripts/validate.sh` no longer references them
 
 ## 4. Kiosk session and units [LOCAL]
 
-- [ ] 4.1 `kiosk-session`: in console mode, read `/run/moonlightos/kiosk/mode`. For `stream`, run the app with the log copied to `$XDG_RUNTIME_DIR/stream.log`, then write the outcome; on `quit`, set the mode to `menu` and `exec` the menu. A missing mode file means the menu. Verify with `ansible/tests/test-kiosk-session.py`, using a stub `moonlight-qt` that prints the lines Moonlight 6.2.0 prints and exits as it does for: the quit combo, a graceful end, an error, a launch failure
-- [ ] 4.2 Templates:
+- [x] 4.1 `kiosk-session`: in console mode, read `/run/moonlightos/kiosk/mode`. For `stream`, run the app with the log copied to `$XDG_RUNTIME_DIR/stream.log`, then write the outcome; on `quit`, set the mode to `menu` and `exec` the menu. A missing mode file means the menu. Verify with `ansible/tests/test-kiosk-session.py`, using a stub `moonlight-qt` that prints the lines Moonlight 6.2.0 prints and exits as it does for: the quit combo, a graceful end, an error, a launch failure
+- [x] 4.2 Templates:
   - `moonlightos-console.service` (`Restart=on-failure`, `WantedBy=multi-user.target`);
   - `moonlightos-console-resume.service` (`After=` and `WantedBy=` the sleep targets; restarts the supervisor);
   - `moonlightos-console-sleep.service` (`Before=sleep.target`, `DefaultDependencies=no`, `TimeoutStartSec=5`; stops the kiosk and runs `moonlightos-splash show`);
@@ -47,16 +47,16 @@ design.md before group 2 starts. If a step fails, stop and revise the design.
   - `MOONLIGHTOS_CONSOLE=1` in `moonlightos.conf`.
 
   Verify with render checks for a case with a start app (console units on, kiosk unit console variant) and one without (no console units, kiosk unit as today)
-- [ ] 4.3 `moonlightos-pair` and `moonlightos-maintenance`: stop the supervisor before stopping the kiosk; `pair` starts it again afterwards, `maintenance off` starts it. Verify with shellcheck and by reading both scripts against design.md decision 8
+- [x] 4.3 `moonlightos-pair` and `moonlightos-maintenance`: stop the supervisor before stopping the kiosk; `pair` starts it again afterwards, `maintenance off` starts it. Verify with shellcheck and by reading both scripts against design.md decision 8
 
 ## 5. Power role [LOCAL]
 
-- [ ] 5.1 `pad-sleep` and `host-sleep`: with `MOONLIGHTOS_CONSOLE=1` in `moonlightos.conf`, stop the kiosk (`systemctl stop`) instead of `try-restart` before suspending. Verify with new cases in `test-pad-sleep.py` and `test-host-sleep.py`
+- [x] 5.1 `pad-sleep` and `host-sleep`: with `MOONLIGHTOS_CONSOLE=1` in `moonlightos.conf`, stop the kiosk (`systemctl stop`) instead of `try-restart` before suspending. Verify with new cases in `test-pad-sleep.py` and `test-host-sleep.py`
 
 ## 6. Documentation and checks [LOCAL]
 
-- [ ] 6.1 Add AC-KIOSK-CONSOLE-BOOT, AC-KIOSK-CONSOLE-WAKE and AC-KIOSK-CONSOLE-MENU to `docs/implementation-plan.md`. Update the start app section of `README.md` (what shows when, how to open the menu) and add a `docs/troubleshooting.md` entry (`journalctl -b -t moonlightos-console`, mode and outcome files, how to get the menu by hand). Verify by reading them against the spec deltas
-- [ ] 6.2 Run `scripts/validate.sh`; verify it ends with `All local checks passed.`
+- [x] 6.1 Add AC-KIOSK-CONSOLE-BOOT, AC-KIOSK-CONSOLE-WAKE and AC-KIOSK-CONSOLE-MENU to `docs/implementation-plan.md`. Update the start app section of `README.md` (what shows when, how to open the menu) and add a `docs/troubleshooting.md` entry (`journalctl -b -t moonlightos-console`, mode and outcome files, how to get the menu by hand). Verify by reading them against the spec deltas
+- [x] 6.2 Run `scripts/validate.sh`; verify it ends with `All local checks passed.`
 
 ## 7. On the client [HW]
 
