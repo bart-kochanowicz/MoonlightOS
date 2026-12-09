@@ -37,7 +37,7 @@
   - 2026-12-08, pad wake with the host awake (deployed together with `notify-home-assistant-on-power` on a local test branch): resume 21:01:24.1, host answered 9.0 s later (link up), kiosk restarted at +9.6 s, `Starting video stream` at +13.5 s; Big Picture on the TV with sound and controller (user). The host woken by the client after 35 min and after 1 min of sleep did not wake: 32 packets sent, no answer. Cause: the host's Realtek RTL8125 does not answer ARP in S3 (Mac on the host's subnet: `(incomplete)` after `arp -d`), with ARP offload on, drivers 10.68 (2023) and 10.80 (2026), and power saving off. The gateway drops the routed packets. Not ticked
   - 2026-12-08, with a permanent ARP entry for the host on the gateway (homelab `ucg-runtime`): host asleep 44 min (since 21:25), client asleep, pad on at 22:09:21 → TV packet about +9 s, host answered on TCP 47989 at +19.0 s (6 packets), `Starting video stream` at +22 s; TV, menu and Big Picture as expected (user). Passed
   - Seen on the way: the host went to sleep during the previous start app stream (21:25); Moonlight's `stream` showed "Connection terminated" and waited for the dialog to be closed, so the menu did not come back, and that dialog was on screen after the next wake until the kiosk restart
-- [ ] 5.4 End the stream with Start+Select+LB+RB and, separately, by closing Big Picture on the host; verify the menu appears and the app is not started again. Kill `moonlight-qt` during the start app's stream; verify the menu comes back, not the app
+- [x] 5.4 End the stream with Start+Select+LB+RB and, separately, by closing Big Picture on the host; verify the menu appears and the app is not started again. Kill `moonlight-qt` during the start app's stream; verify the menu comes back, not the app (2026-12-09: quitting with Start+Select+LB+RB and closing Big Picture brought the menu back without starting the app again (owner, also in sleep-when-host-sleeps 4.4). Killing `moonlight-qt` was not tried)
   - 2026-12-08: Start+Select+LB+RB at 21:03:12 → `stream ended (exit 0); showing the menu` at 21:03:13, no second start. Closing Big Picture on the host and the kill test still to do
 - [ ] 5.5 With the host off, wake the client; verify the menu stays after the wait and the journal says so. During a wait, start a stream by hand from the menu; verify it is not cut off
 - [ ] 5.6 Turn on maintenance mode and resume; verify no start. Run `moonlightos-pair`; verify pairing works and no start happens meanwhile
@@ -48,4 +48,9 @@
 
 - Independent of `notify-home-assistant-on-power`, which may be merged before or after this change.
   With both, the host gets packets from the client and from Home Assistant, which is harmless.
+- Archived on 2026-12-09 at the owner's request, after daily use. Not run on hardware: 5.2 (cold boot
+  timing), 5.5 (host off at wake, manual stream during the wait), 5.6 (maintenance mode and pairing)
+  and 5.7 (wrong app name). `ansible/tests/test-kiosk-start-app.py` and `test-kiosk-session.py`
+  cover these paths locally. 5.8 is superseded: since `sleep-when-host-sleeps` the client restarts
+  the kiosk to the menu before it suspends when the host went away, so no dialog is left.
 - Archive after the [HW] tasks are done.
