@@ -10,10 +10,17 @@ Applied-Upstream: no
 Last-Update: 2026-12-09
 ---
 diff --git a/app/gui/CliStartStreamSegue.qml b/app/gui/CliStartStreamSegue.qml
-index cc1be12..c766def 100644
+index cc1be12..25274fa 100644
 --- a/app/gui/CliStartStreamSegue.qml
 +++ b/app/gui/CliStartStreamSegue.qml
-@@ -49,6 +49,7 @@ Item {
+@@ -1,5 +1,6 @@
+ import QtQuick 2.0
+ import QtQuick.Controls 2.2
++import QtQuick.Window 2.2
+ 
+ import ComputerManager 1.0
+ 
+@@ -49,6 +50,7 @@ Item {
      Row {
          anchors.centerIn: parent
          spacing: 5
@@ -21,13 +28,15 @@ index cc1be12..c766def 100644
  
          BusyIndicator {
              id: stageSpinner
-@@ -65,6 +66,17 @@ Item {
+@@ -65,6 +67,19 @@ Item {
          }
      }
  
 +    // MoonlightOS (quiet-stream-launch): the console's logo on black instead of the stage text.
 +    Image {
-+        visible: window.moonlightosQuietLaunch && status === Image.Ready
++        // Only once the window is full screen: it starts at 1280x600, and the logo would show in
++        // the wrong place for a frame.
++        visible: window.moonlightosQuietLaunch && status === Image.Ready && window.visibility === Window.FullScreen
 +        source: "file:///usr/share/plymouth/themes/moonlightos/logo.png"
 +        anchors.centerIn: parent
 +        width: implicitWidth * parent.width / 3840
@@ -40,7 +49,7 @@ index cc1be12..c766def 100644
          id: errorDialog
  
 diff --git a/app/gui/StreamSegue.qml b/app/gui/StreamSegue.qml
-index d7c0c5d..d89b174 100644
+index d7c0c5d..a1e9b01 100644
 --- a/app/gui/StreamSegue.qml
 +++ b/app/gui/StreamSegue.qml
 @@ -203,6 +203,7 @@ Item {
@@ -51,13 +60,15 @@ index d7c0c5d..d89b174 100644
  
          BusyIndicator {
              id: stageSpinner
-@@ -221,8 +222,20 @@ Item {
+@@ -221,8 +222,22 @@ Item {
          }
      }
  
 +    // MoonlightOS (quiet-stream-launch): the console's logo on black instead of the stage text.
 +    Image {
-+        visible: quitAfter && status === Image.Ready
++        // Only once the window is full screen: it starts at 1280x600, and the logo would show in
++        // the wrong place for a frame.
++        visible: quitAfter && status === Image.Ready && window.visibility === Window.FullScreen
 +        source: "file:///usr/share/plymouth/themes/moonlightos/logo.png"
 +        anchors.centerIn: parent
 +        width: implicitWidth * parent.width / 3840
@@ -73,10 +84,10 @@ index d7c0c5d..d89b174 100644
          anchors.bottomMargin: 50
          anchors.horizontalCenter: parent.horizontalCenter
 diff --git a/app/gui/main.qml b/app/gui/main.qml
-index 84e7d9d..8298a7a 100644
+index 84e7d9d..61d7f40 100644
 --- a/app/gui/main.qml
 +++ b/app/gui/main.qml
-@@ -18,6 +18,10 @@ ApplicationWindow {
+@@ -18,6 +18,16 @@ ApplicationWindow {
      // a retranslate() because AppView breaks for some reason.
      property bool clearOnBack: false
  
@@ -84,10 +95,16 @@ index 84e7d9d..8298a7a 100644
 +    // draws only black and the console's logo until the stream starts; dialogs still show.
 +    readonly property bool moonlightosQuietLaunch: initialView === "qrc:/gui/CliStartStreamSegue.qml"
 +
++    // Black from the very first frame of a quiet launch: Material's own background (#303030) would
++    // show until doEarlyInit() runs. Otherwise the same colour Material uses.
++    background: Rectangle {
++        color: window.moonlightosQuietLaunch ? "black" : window.Material.backgroundColor
++    }
++
      id: window
      width: 1280
      height: 600
-@@ -27,7 +31,11 @@ ApplicationWindow {
+@@ -27,7 +37,11 @@ ApplicationWindow {
          // Override the background color to Material 2 colors for Qt 6.5+
          // in order to improve contrast between GFE's placeholder box art
          // and the background of the app grid.
@@ -100,7 +117,7 @@ index 84e7d9d..8298a7a 100644
              Material.background = "#303030"
          }
  
-@@ -235,6 +243,7 @@ ApplicationWindow {
+@@ -235,6 +249,7 @@ ApplicationWindow {
  
      header: ToolBar {
          id: toolBar

@@ -50,12 +50,23 @@ of size 0, so the screen is black. The hint text at the bottom of `StreamSegue` 
   runs `stream` this way.
 - Rejected: Moonlight's own `--no-...` options. None of them hides these screens in 6.2.0.
 
+**1a. First frames** (from a video of the second hardware test, 10 frames a second). Two things
+showed for a frame or two at the hand-off:
+- Material's own background, `#303030`: `doEarlyInit()` sets the colour from JavaScript, after
+  the window's first frames. A declarative `background: Rectangle` on the window now makes it black
+  from the first frame on a quiet launch, and keeps `Material.backgroundColor` otherwise.
+- The logo out of place: the window starts at 1280x600 and only then goes full screen. The logo
+  images are visible only once `window.visibility === Window.FullScreen`.
+
 **1b. Hide SDL's cursor on KMSDRM** (added after the first hardware test). In SDL 2 (the recipe's
 `SDL2`, `src/video/kmsdrm/SDL_kmsdrmmouse.c`), `KMSDRM_CreateWindow` calls `KMSDRM_InitMouse`, which
 sets and shows a default cursor on the CRTC's cursor plane at (0,0). It stays until Moonlight
 captures input for the stream. `0002-hide-kmsdrm-cursor.patch` calls `SDL_ShowCursor(SDL_DISABLE)`
 right after `m_InputHandler->setWindow(m_Window)` in `Session::exec` when the video driver is
-`KMSDRM`. That is what upstream's FIXME in `SdlInputHandler::~SdlInputHandler` asks for. The input
+`KMSDRM`, and the same after `StreamUtils::createTestWindow` creates the decoder probe's window at
+start-up. The video of the second test showed that the probe's window alone already put the cursor
+on screen, before the stream window existed. That is what upstream's FIXME in
+`SdlInputHandler::~SdlInputHandler` asks for. The input
 handler keeps calling `SDL_ShowCursor` for mouse capture as before, so a mouse still works in a
 stream. The patch is not limited to `stream` launches: the cursor blinks on any KMSDRM stream start.
 - Rejected: an SDL hint or an environment variable. SDL 2's KMSDRM backend has none for the
@@ -70,7 +81,7 @@ exists; without the splash the console shows black anyway, and black is what the
 with a `series` file next to them. Its
 paths are relative to the source tree (`a/app/gui/...`, applied with `-p1`). The build script:
 1. copies `$work_dir/debian` to a temporary `debian/` overlay and adds `patches/` from the repository;
-2. prepends a changelog entry `6.2.0-1moonlightos2` ("MoonlightOS: quiet command-line stream
+2. prepends a changelog entry `6.2.0-1moonlightos3` ("MoonlightOS: quiet command-line stream
    launch");
 3. mounts the overlay as `/opt/debian`.
 

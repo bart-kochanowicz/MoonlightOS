@@ -6,9 +6,9 @@
 # --- Moonlight package (built by scripts/build-moonlight-deb.sh) ---------------
 moonlight_version: "6.2.0"
 # 1moonlightos<N>: upstream revision 1 with the patches in packaging/moonlight-qt/patches/.
-moonlight_package_revision: "1moonlightos2"
+moonlight_package_revision: "1moonlightos3"
 # SHA-256 printed by the build script. Must be set before the moonlight role runs.
-moonlight_deb_sha256: "fc4c5e31ceff77dcc362412dc262e5ef2ada61437fbb726efba43e121cb9d14b"
+moonlight_deb_sha256: "16876511dbfd8e2a858c2e79088f7cc1de951f8c7c0990e291d3813b159be2a4"
 
 # --- Kiosk session ---------------------------------------------------------------
 # kms  = Moonlight Qt directly on DRM/KMS (Qt EGLFS + SDL KMSDRM). Preferred path.

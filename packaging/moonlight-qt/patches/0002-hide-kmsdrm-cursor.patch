@@ -1,9 +1,10 @@
-Description: Hide SDL's KMSDRM cursor when the stream window is created
- SDL's KMSDRM backend shows its default cursor at (0,0) as soon as the stream window exists, and it
- stays until Moonlight captures input, so a mouse pointer blinks in the top-left corner of the TV
- while the stream starts (also before this patch, but invisible on the grey UI). The cursor is
- hidden right after the window is created on KMSDRM; the input handler shows it again whenever the
- mouse needs it, as upstream's own FIXME in app/streaming/input/input.cpp suggests.
+Description: Hide SDL's KMSDRM cursor when SDL windows are created
+ Creating any SDL window makes SDL 2's KMSDRM backend show its default cursor at (0,0), and it stays
+ until Moonlight captures input for a stream. The decoder probe's test window, created at start-up,
+ and the stream window both did this, so a mouse pointer showed in the top-left corner of the TV
+ while the stream started (also before the quiet launch, but invisible on the grey UI). The cursor
+ is hidden right after both windows are created on KMSDRM; the input handler shows it again
+ whenever a mouse needs it, as upstream's own FIXME in app/streaming/input/input.cpp asks.
 Author: MoonlightOS
 Forwarded: not-needed
 Applied-Upstream: no
@@ -27,3 +28,21 @@ index 40c1e59..1635d57 100644
      QSvgRenderer svgIconRenderer(QString(":/res/moonlight.svg"));
      QImage svgImage(ICON_SIZE, ICON_SIZE, QImage::Format_RGBA8888);
      svgImage.fill(0);
+diff --git a/app/streaming/streamutils.cpp b/app/streaming/streamutils.cpp
+index e768e34..8409d02 100644
+--- a/app/streaming/streamutils.cpp
++++ b/app/streaming/streamutils.cpp
+@@ -122,6 +122,13 @@ SDL_Window* StreamUtils::createTestWindow()
+         }
+     }
+ 
++    // MoonlightOS (quiet-stream-launch): creating any window makes SDL's KMSDRM backend show its
++    // default cursor at (0,0). The decoder probe's test window, made at start-up, would leave it on
++    // screen until the stream captures input.
++    if (QString(SDL_GetCurrentVideoDriver()) == "KMSDRM") {
++        SDL_ShowCursor(SDL_DISABLE);
++    }
++
+     return testWindow;
+ }
+ 

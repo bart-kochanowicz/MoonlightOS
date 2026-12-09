@@ -10,7 +10,7 @@ suffix whenever patches are applied, and the build SHALL fail if a patch does no
 
 #### Scenario: Successful build
 - **WHEN** `scripts/build-moonlight-deb.sh` runs on a machine with git and Docker buildx
-- **THEN** `artifacts/` contains one `moonlight-qt_6.2.0-1moonlightos2_amd64.deb` and the script prints a `moonlight_deb_sha256` line with its checksum
+- **THEN** `artifacts/` contains one `moonlight-qt_6.2.0-1moonlightos3_amd64.deb` and the script prints a `moonlight_deb_sha256` line with its checksum
 
 #### Scenario: Missing tool
 - **WHEN** git or Docker is not installed

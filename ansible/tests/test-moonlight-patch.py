@@ -21,7 +21,7 @@ PATCHES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "
 ALLOWED_FILES = {
     "0001-quiet-cli-stream.patch": {"app/gui/main.qml", "app/gui/CliStartStreamSegue.qml",
                                     "app/gui/StreamSegue.qml"},
-    "0002-hide-kmsdrm-cursor.patch": {"app/streaming/session.cpp"},
+    "0002-hide-kmsdrm-cursor.patch": {"app/streaming/session.cpp", "app/streaming/streamutils.cpp"},
 }
 LOGO = "file:///usr/share/plymouth/themes/moonlightos/logo.png"
 
@@ -59,8 +59,9 @@ class PatchSeriesTest(unittest.TestCase):
         added = [line[1:] for line in read("0002-hide-kmsdrm-cursor.patch").splitlines()
                  if line.startswith("+") and not line.startswith("+++")]
         code = [line.strip() for line in added if not line.strip().startswith("//")]
-        self.assertEqual(code, ['if (QString(SDL_GetCurrentVideoDriver()) == "KMSDRM") {',
-                                "SDL_ShowCursor(SDL_DISABLE);", "}", ""])
+        hunk = ['if (QString(SDL_GetCurrentVideoDriver()) == "KMSDRM") {',
+                "SDL_ShowCursor(SDL_DISABLE);", "}", ""]
+        self.assertEqual(code, hunk * 2)  # test window and stream window
 
     def test_logo_path_and_quiet_switches(self):
         text = read("0001-quiet-cli-stream.patch")
@@ -69,6 +70,9 @@ class PatchSeriesTest(unittest.TestCase):
         self.assertIn('initialView === "qrc:/gui/CliStartStreamSegue.qml"', added)
         self.assertIn("visible: !window.moonlightosQuietLaunch", added)
         self.assertIn("visible: !quitAfter", added)
+        # Black from the first frame, and the logo only once the window is full screen.
+        self.assertIn('color: window.moonlightosQuietLaunch ? "black" : window.Material.backgroundColor', added)
+        self.assertEqual(added.count("window.visibility === Window.FullScreen"), 2)
 
     def test_dialogs_are_not_changed(self):
         text = read("0001-quiet-cli-stream.patch")
