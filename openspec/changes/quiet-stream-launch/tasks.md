@@ -37,8 +37,9 @@
 
 ## 4. On the client [HW]
 
-- [ ] 4.1 Run the playbook twice; verify `dpkg -s moonlight-qt` shows `6.2.0-1moonlightos1` and the second run reports `changed=0`
+- [x] 4.1 Run the playbook twice; verify `dpkg -s moonlight-qt` shows `6.2.0-1moonlightos5` and the second run reports `changed=0`
 - [ ] 4.2 In console mode, wake with the pad. Verify the loading screen, then the logo on black, then Big Picture, with no tool bar, text or spinner from Moonlight (AC-KIOSK-CONSOLE-WAKE). Repeat for a cold boot
+  - 2026-12-09, `1moonlightos5` after clearing the stale QML cache by hand (design.md decision 5): the owner confirmed a pad wake looks right. Frames grabbed from the framebuffer show the logo on black, unmoved, until the stream. Still open: a cold boot, and the `Clear Moonlight QML cache` handler on the next package change
 - [ ] 4.3 Set a wrong app name once: Moonlight's error dialog shows on black, and closing it continues as `console-loading-screen` describes
 - [ ] 4.4 Open the menu (Start+Select+LB+RB) and start a stream from it: Moonlight's usual "Starting ..." screen shows
 
