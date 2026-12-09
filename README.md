@@ -136,7 +136,7 @@ effects are set at run time (`HAS_DESKTOP_ENVIRONMENT=0`, `GL_IS_SLOW=0/1`). Det
 | Moonlight log | `journalctl -b -t moonlight-kiosk` |
 | Kiosk starts, stops and restarts | `journalctl -b -u moonlight-kiosk` |
 | Stream statistics of the last session | `journalctl -b -t moonlight-kiosk -o cat \| grep -A16 "Global video stats"` |
-| Put the client to sleep | Hold Home on the controller until it switches off; the client suspends right away. Or switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`) |
+| Put the client to sleep | Hold Home on the controller until it switches off; the client suspends right away, and during a stream it ends the stream first. Or switch the controller off; it suspends after 15 minutes (`power_pad_sleep_grace_sec`), but not while a stream runs |
 | Wake the client | Switch the controller on, or press the power button |
 | Why it did or did not sleep | `journalctl -b -t moonlightos-pad-sleep`; Home holds: `journalctl -b -t moonlightos-pad-guide` |
 | Play the power sound by hand | `sudo systemctl start moonlightos-wake-sound.service` |
