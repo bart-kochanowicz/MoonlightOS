@@ -122,6 +122,36 @@ automation moonlight_client:
 `local_only` accepts calls from private addresses only. Right after it switches on, the TV may
 ignore the first input switch; repeating `select_source` once after a few seconds helps.
 
+`tv_source` must be the input's name as the TV reports it (the `source` attribute of the media
+player). Renaming the input on the TV (for example from `HDMI 3` to `MoonlightOS`) changes it, and
+with an old name the TV is neither switched on wake nor turned off on sleep.
+
+In console mode (`kiosk_start_host_mac` set) the client wakes the host itself before it streams, so
+the host's Wake-on-LAN button in the automation is a second packet only; it does no harm.
+
+### Optional: the PC sleeps with the client
+
+The client cannot put a Windows PC to sleep. Home Assistant can, through an agent on the PC that
+offers a sleep button and a last-input sensor (HASS.Agent: a `Sleep` button and a `LastActive`
+sensor, both over MQTT). In the `sleep` branch, after the TV:
+
+```yaml
+              # Only when nobody used the PC since the client went to sleep (someone may sit at it).
+              - delay: 15
+              - if: >-
+                  {{ states('sensor.sunshine_host_lastactive') in ['unavailable', 'unknown'] or
+                     as_datetime(states('sensor.sunshine_host_lastactive')) <
+                     now() - timedelta(seconds=20) }}
+                then:
+                  - action: button.press
+                    target:
+                      entity_id: button.sunshine_host_sleep
+```
+
+A PC that is already off or asleep reports `unavailable`, and the press then does nothing. The
+reverse direction, "Sleep" in Big Picture putting the client to sleep, needs no Home Assistant: the
+client notices the lost stream itself (`power_host_sleep_wait_sec`, README).
+
 ## Check it
 
 On the client:

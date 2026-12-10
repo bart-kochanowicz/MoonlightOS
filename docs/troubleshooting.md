@@ -172,6 +172,10 @@ systemctl status moonlightos-console moonlight-kiosk
 grep -E 'MOONLIGHTOS_(START|CONSOLE)' /etc/moonlightos/kiosk.env
 # App names exactly as Moonlight sees them; offscreen, so the running kiosk keeps the display:
 sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
+# Open the menu by hand (it stays until the next boot or wake):
+sudo systemctl stop moonlightos-console
+echo menu | sudo -u moonlight tee /run/moonlightos/kiosk/mode
+sudo systemctl start moonlight-kiosk
 ```
 
 - [ ] No `moonlightos-console` log at all: `kiosk_start_host` or `kiosk_start_app` is empty, or both
@@ -192,6 +196,12 @@ sudo -u moonlight -H QT_QPA_PLATFORM=offscreen moonlight-qt list <host>
       moonlightos-console`.
 - [ ] Moonlight asks whether to quit another app: something else runs on the host. Quit it to stream
       the start app; cancelling counts as an error.
+- [ ] After a new Moonlight package the launch still looks like the old one (grey frame, Moonlight's
+      own text, screens sliding): Qt is running compiled QML from its disk cache, because every
+      MoonlightOS revision has the same timestamp. The playbook clears it on each install; after a
+      manual `apt install` run `sudo rm -rf "/home/moonlight/.cache/Moonlight Game Streaming
+      Project/Moonlight/qmlcache"` and `sudo systemctl restart moonlightos-console`
+      (`docs/moonlight-qt-on-debian.md`).
 
 ## 7. Stutter, dropped frames, latency
 
@@ -222,9 +232,13 @@ journalctl -b -k | grep -E "PM: suspend|Waking up from"
       cuts USB power in S3 (enable USB wake, disable ErP). The receiver must change its ID when the pad
       is switched on; a model that does not re-enumerate cannot wake the client this way.
 - [ ] Wakes again right away: something else on USB changed state; check `journalctl -b -k` around
-      the wake for `usb` lines.
+      the wake for `usb` lines. After "Sleep" in Big Picture the pad is still on; switching it off
+      (or its own power-off timer) changes the receiver's ID and wakes the client. In console mode the
+      client then wakes the PC too, and sleeps again after `power_pad_sleep_grace_sec`. Known and
+      accepted (2026-12-09).
 - [ ] After wake the TV stays black: the display path did not come back; `sudo systemctl restart
-      moonlight-kiosk` and note it in the report (AC-POWER-RESUME).
+      moonlight-kiosk` (in console mode `sudo systemctl restart moonlightos-console`) and note it in
+      the report (AC-POWER-RESUME).
 
 ### No power sound
 

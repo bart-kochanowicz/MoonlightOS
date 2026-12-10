@@ -37,6 +37,15 @@ power on → firmware logo → GRUB (menu hidden, Esc within 2 s shows it) → k
 sshd always runs independently of the kiosk.
 ```
 
+In console mode (a start app is set, as on this client) one more unit sits in front of the kiosk:
+
+```
+         → moonlightos-console.service (kiosk-console, root): Plymouth logo + loader as the loading
+             screen, Wake-on-LAN until the host answers, then starts moonlight-kiosk.service with
+             `moonlight-qt stream <host> <app>` (Restart=no); opens the menu on Start+Select+LB+RB
+             or when the app cannot be kept running; suspend and resume go back to the loading screen
+```
+
 - Moonlight Qt **6.2.0**, built with upstream's Debian packaging recipe; see
   [`moonlight-qt-on-debian.md`](moonlight-qt-on-debian.md) for the source, the version and what
   `embedded`/`gpuslow` mean. The kiosk sets their run-time equivalents (`HAS_DESKTOP_ENVIRONMENT=0`,
@@ -282,12 +291,17 @@ has the contract and an example.
 
 ### Start app: straight into the game library
 
-After boot and after every resume, once the host answers on TCP 47989, the kiosk streams one app
-(`kiosk_start_app`, Steam Big Picture) instead of waiting in the menu, and shows the menu when the
-stream ends. Until the host answers the menu stays; meanwhile the client sends Wake-on-LAN packets
-to the host's address if `kiosk_start_host_mac` is set. Moonlight's own `stream` command waits only
-30 s for a host and then shows an error dialog, so the client waits for the host itself first
-(OpenSpec change `start-app-on-wake`).
+After boot and after every resume, once the host answers on TCP 47989, the client streams one app
+(`kiosk_start_app`, Steam Big Picture). Meanwhile it sends Wake-on-LAN packets to the host's address
+if `kiosk_start_host_mac` is set. Moonlight's own `stream` command waits only 30 s for a host and
+then shows an error dialog, so the client waits for the host itself first.
+
+The first version (OpenSpec change `start-app-on-wake`) waited in the Moonlight menu and went back to
+it when the stream ended (AC-KIOSK-START-APP, AC-KIOSK-START-APP-WAKE). Since 2026-12-09 console
+mode (`console-loading-screen` and `quiet-stream-launch`) replaces that: the boot logo with a loader
+is the loading screen, a patched Moonlight shows only the logo on black while it connects, and the
+menu opens only on request or when the app cannot be kept running (AC-KIOSK-CONSOLE-*). The two
+older criteria are kept as a record and no longer apply.
 
 | ID | Criterion |
 | --- | --- |
@@ -341,3 +355,5 @@ the test.
 | HW-24 | Time from resume to the first accepted `wake` event, with the wired link coming back after S3 | `power_events_retry_sec` (AC-POWER-NOTIFY) | open |
 | HW-25 | `moonlight-qt stream <host> <app>` draws and streams under EGLFS on this client, started by `kiosk-session` (the same path `pair` already takes) | `kiosk_start_*` (AC-KIOSK-START-APP) | passed 2026-12-08: after a pad wake `kiosk-session` streamed Steam Big Picture under EGLFS (EGL/GLES + VAAPI on KMSDRM), with sound and controller, 13.5 s after resume; the menu came back after Start+Select+LB+RB |
 | HW-26 | Time from the host's wake (magic packet) to Sunshine answering on TCP 47989, after a sleep of at least 30 minutes | `kiosk_start_host_wait_sec` (AC-KIOSK-START-APP-WAKE) | 2026-12-08: the host (Realtek RTL8125) does not answer ARP in S3, so routed packets need a permanent ARP entry on the gateway (homelab `ucg-runtime`); with it, after 44 min of sleep the host answered 19 s after the client's resume (about 10 s after the client's link came up) |
+| HW-27 | Console mode on this client: the loading screen, the quiet `stream` launch and the menu on request, across a cold boot, every sleep path and errors | `kiosk_start_*`, Moonlight `6.2.0-1moonlightos5` (AC-KIOSK-CONSOLE-*) | passed 2026-12-09: cold boot with the PC asleep streamed 28.7 s after the kernel started (the PC answered after 18.0 s); every sleep path woke to the loading screen; menu combo, the 90 s message, a wrong app name (error, one retry, menu), maintenance mode and pairing as specified. Leaving Big Picture on this host shows the desktop and keeps the stream, so the host-ended path is covered only by the offline tests |
+| HW-28 | "Sleep" in Big Picture: the client, then the TV, go to sleep `power_host_sleep_wait_sec` after the stream is lost, and the PC is not woken again | `power_host_sleep_*` (AC-POWER-HOST-SLEEP) | passed 2026-12-09 with 30 s, then with 10 s (site setting). The pad stays on and wakes the client when it is switched off (accepted by the owner) |
