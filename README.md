@@ -77,7 +77,7 @@ for each part: display, video decoding, audio, controller, network, sleep and th
 | --- | --- |
 | The box | Lenovo M720q Tiny: Core i3-8100T, Intel UHD 630, 8 GB RAM, 256 GB SSD |
 | Display | LG TV, through an active DisplayPort 1.2 → HDMI 2.0 adapter (UGREEN DP139), 4K at 60 Hz |
-| Gaming PC | Ryzen 7 7800X3D, Radeon RX 7900 XTX, Windows with Sunshine and Steam |
+| Gaming PC | Ryzen 7 7800X3D, Radeon RX 7900 XTX; Windows and Bazzite as a dual boot, each with Sunshine and Steam ([`docs/dual-boot-host.md`](docs/dual-boot-host.md)) |
 | Network | Wired. The box and the PC may be on different VLANs |
 | Controller | GameSir Nova Lite with its 2.4 GHz USB receiver, in XInput mode |
 
@@ -109,7 +109,9 @@ You need a PC with Docker to build the Moonlight package, and Ansible on the com
    PC's address and MAC for console mode (`kiosk_start_host`, `kiosk_start_host_mac`), and the
    Home Assistant webhook and the TV's MAC (`power_events_url`, `power_events_tv_mac`).
 
-4. **Pair** with your gaming PC: `sudo moonlightos-pair <sunshine-address>` on the box.
+4. **Pair** with your gaming PC: `sudo moonlightos-pair <sunshine-address>` on the box. A second
+   system on the same PC (dual boot) is paired by a DNS name; see
+   [`docs/dual-boot-host.md`](docs/dual-boot-host.md).
 
 5. **Run the playbook again.** It must report `changed=0`. Every role is written so that a second run
    changes nothing.
@@ -179,6 +181,7 @@ docs/
   first-test-m720q.md         step-by-step manual test on the M720q (phase 1, kept as a record)
   troubleshooting.md          diagnostic checklist (kiosk, display, VA-API, audio, controller, VLANs, sleep)
   home-assistant.md           power events to a Home Assistant webhook: contract and example automation
+  dual-boot-host.md           a gaming PC that dual-boots Windows and Bazzite: Sunshine on Bazzite, pairing both
   acceptance-test-report.md   template for recording measurements
   images/                     pictures for the docs
 packaging/moonlight-qt/patches/  MoonlightOS quilt patches to Moonlight Qt (quiet start app launch, no cursor)
