@@ -39,7 +39,16 @@ This is the setup on the host used here:
 
    A `brew upgrade` installs a new binary without them, so run `setcap` again after each upgrade.
 3. **Start with the session:** enable Sunshine's user unit, `app-dev.lizardbyte.app.Sunshine.service`
-   in `~/.config/systemd/user/`. It is wanted by `graphical-session.target`.
+   in `~/.config/systemd/user/`. It is wanted by `graphical-session.target`. Let the Game Mode
+   session start it as well:
+
+   ```sh
+   systemctl --user add-wants gamescope-session-plus@ogui-steam.service app-dev.lizardbyte.app.Sunshine.service
+   systemctl --user add-wants gamescope-session-plus@steam.service app-dev.lizardbyte.app.Sunshine.service
+   ```
+
+   A switch from the desktop to Game Mode stops Sunshine with the KDE services. It can leave
+   `graphical-session.target` active, and then nothing starts Sunshine again in Game Mode.
 4. **mDNS:** Homebrew's D-Bus library looks for the system bus under the Homebrew prefix, so Sunshine
    cannot publish itself through Avahi. A drop-in for the unit fixes that:
 
@@ -109,15 +118,20 @@ pairing worked, because Moonlight stores the DNS name in lowercase.
 Tested on 2026-12-14:
 
 - Bazzite paired by DNS name, and the Windows pairing was kept.
-- Console mode started a stream from Bazzite by itself, then still Big Picture on the desktop (4K60 HEVC, VA-API, stereo audio,
-  controller).
+- Console mode started a stream from Bazzite by itself, then still Big Picture on the desktop
+  (4K60 HEVC, VA-API, stereo audio, controller).
+- The Game Mode start app, with Bazzite in Desktop mode: Bazzite switched to Game Mode about 4 s
+  after the client connected. On the first try Sunshine did not start in Game Mode, because
+  `graphical-session.target` stayed active, so the client had nothing to reconnect to. On the second
+  try it started, and the client reconnected to Game Mode by itself. The `add-wants` links in
+  step 3 came after these tries.
 
 Still open (HW-29 in the [HW] register):
 
 - Waking each system from sleep with the controller.
 - A Windows stream since Bazzite was paired.
-- The switch from Desktop mode to Game Mode when a stream starts, and the client reconnecting to Game
-  Mode by itself.
+- The switch from Desktop mode to Game Mode with the `add-wants` links: Sunshine starting in Game
+  Mode every time, and the client reconnecting by itself.
 - The client going to sleep when Bazzite goes to sleep during a stream (`host-sleep`).
 - Waking from power-off, which starts GRUB's default entry.
 
