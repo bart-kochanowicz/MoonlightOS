@@ -1,0 +1,122 @@
+# Dual-boot gaming PC: Windows and Bazzite
+
+The gaming PC can start either Windows or [Bazzite](https://bazzite.gg/) from GRUB, each on its own
+disk and each with its own Sunshine. MoonlightOS needs no setting for this. It streams from
+whichever system is running, and its Wake-on-LAN packet wakes whichever one is asleep.
+
+This is Bazzite on the gaming PC, as a Sunshine host. The client is unchanged: the M720q still runs
+no Steam, Gamescope or desktop (see the known issue in [`implementation-plan.md`](implementation-plan.md)).
+
+## How it works
+
+- **Same address, same MAC.** Both systems use the same network card, so they share its MAC and,
+  with a DHCP reservation, its IP address. `kiosk_start_host` and `kiosk_start_host_mac` stay as
+  they are.
+- **One magic packet for both.** The packet wakes the PC, and the system that went to sleep resumes.
+  From power-off the BIOS starts the PC and GRUB boots its default entry. MoonlightOS cannot choose
+  which system starts.
+- **Two PCs in Moonlight.** Each Sunshine has its own host ID (UUID) and its own pairing, so
+  Moonlight keeps two entries for the one address. Moonlight checks the ID of whatever answers at
+  an address. When it streams to that address, the entry whose ID answers comes online and is used.
+  The other entry shows as offline in Moonlight's menu.
+- **Same app name on both.** Console mode starts `kiosk_start_app` by name, so both Sunshines need
+  an app with exactly that name (`Steam Big Picture` here).
+
+## Sunshine on Bazzite
+
+Bazzite recommends Homebrew for Sunshine on its Deck (Game Mode) images, because Game Mode needs
+KMS capture ([Bazzite docs](https://docs.bazzite.gg/Advanced/sunshine/#setting-up-sunshine-on-deck-images)).
+This is the setup on the host used here:
+
+1. **Install:** `brew install lizardbyte/homebrew/sunshine`.
+2. **KMS capture:** set `capture = kms` in `~/.config/sunshine/sunshine.conf` and give the binary its
+   capabilities:
+
+   ```sh
+   sudo setcap cap_sys_admin,cap_sys_nice+p "$(readlink -f "$(command -v sunshine)")"
+   ```
+
+   A `brew upgrade` installs a new binary without them, so run `setcap` again after each upgrade.
+3. **Start with the session:** enable Sunshine's user unit, `app-dev.lizardbyte.app.Sunshine.service`
+   in `~/.config/systemd/user/`. It is wanted by `graphical-session.target`.
+4. **mDNS:** Homebrew's D-Bus library looks for the system bus under the Homebrew prefix, so Sunshine
+   cannot publish itself through Avahi. A drop-in for the unit fixes that:
+
+   ```ini
+   # ~/.config/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/bazzite-dbus.conf
+   [Service]
+   Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+   ```
+
+5. **Virtual controller:** install Sunshine's udev rule for `uinput` as
+   `/etc/udev/rules.d/60-sunshine.rules`.
+6. **Wake-on-LAN:** Wake-on-LAN must be on in the BIOS and in each system. On Bazzite, turn it on in
+   the NetworkManager profile, then reconnect:
+
+   ```sh
+   nmcli connection modify <profile> 802-3-ethernet.wake-on-lan magic
+   sudo ethtool <interface> | grep Wake-on     # must show "Wake-on: g"
+   ```
+
+   Windows has its own setting on the network adapter (see [`home-assistant.md`](home-assistant.md)).
+7. **Firewall:** Bazzite's default zone already allows TCP and UDP 1025-65535, which covers Sunshine.
+8. **Web UI and name:** `origin_web_ui_allowed = pc` keeps the admin page on the PC itself
+   (`https://localhost:47990`). `sunshine_name = Bazzite` gives this system its own name in
+   Moonlight's menu.
+9. **Steam Big Picture app:** in Game Mode, Steam is already on screen, so the app must not open or
+   close Big Picture there. It does so only outside Game Mode:
+
+   ```json
+   {
+     "name": "Steam Big Picture",
+     "detached": [
+       "/bin/sh -c \"systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || exec setsid steam steam://open/bigpicture\""
+     ],
+     "prep-cmd": [
+       {
+         "do": "",
+         "undo": "/bin/sh -c \"systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || exec setsid steam steam://close/bigpicture\""
+       }
+     ],
+     "image-path": "steam.png"
+   }
+   ```
+
+## Pairing the second system
+
+With Windows already paired, pairing by the IP address does not work. Moonlight finds the saved
+Windows entry for that address. Then it sees a different host ID there (`Found unexpected PC` in the
+log) and waits until the time limit.
+
+Pair by a DNS name that resolves to the PC on the client instead, while the second system is running:
+
+```sh
+sudo moonlightos-pair gaming-pc.example.com
+```
+
+Moonlight does not know that name yet, so it adds a new PC for it. It also stores the IP address
+for the new entry, and from then on the entry is found by the address as well. Check the result in
+Sunshine's web UI under Clients. Copy the kiosk user's `Moonlight.conf` before pairing, and compare
+afterwards that the Windows entry and its `srvcert` did not change.
+
+Versions of `moonlightos-pair` before 2026-12-14 can report `Not paired (timed out)` here even though
+pairing worked, because Moonlight stores the DNS name in lowercase.
+
+## Tested and still open [HW]
+
+Tested on 2026-12-14:
+
+- Bazzite paired by DNS name, and the Windows pairing was kept.
+- Console mode started Steam Big Picture on Bazzite by itself (4K60 HEVC, VA-API, stereo audio,
+  controller).
+
+Still open (HW-29 in the [HW] register):
+
+- Waking each system from sleep with the controller.
+- A Windows stream since Bazzite was paired.
+- Sunshine starting in a Game Mode session, and streaming from Game Mode.
+- The client going to sleep when Bazzite goes to sleep during a stream (`host-sleep`).
+- Waking from power-off, which starts GRUB's default entry.
+
+A Home Assistant agent that puts the PC to sleep (see [`home-assistant.md`](home-assistant.md)) runs
+on Windows only. Bazzite needs its own if the PC should sleep with the client there.

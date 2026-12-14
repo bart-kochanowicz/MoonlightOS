@@ -159,6 +159,9 @@ ip route get <sunshine-address>
       return traffic allowed (established/related).
 - [ ] `serverinfo` answers but the stream fails right after starting: UDP is blocked. Test from the
       client during a stream attempt with `sudo tcpdump -ni any udp portrange 47998-48010`.
+- [ ] Two systems on one PC (dual boot) with the same address: pairing the second one by IP times
+      out with `Found unexpected PC` in its log. Pair it by a DNS name instead; see
+      [`dual-boot-host.md`](dual-boot-host.md).
 - [ ] Host shows as paired on Sunshine but Moonlight says unpaired: the kiosk user has its own config;
       pair again as the kiosk user (`moonlightos-pair`).
 
