@@ -83,15 +83,44 @@ This is the setup on the host used here:
      "detached": [
        "/bin/sh -c \"systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || { sleep 3; exec steamosctl switch-to-game-mode; }\""
      ],
-     "image-path": "steam.png"
+     "image-path": "steam.png",
+     "prep-cmd": [
+       {
+         "do": "/var/home/<user>/.local/bin/moonlightos-composite on",
+         "undo": "/var/home/<user>/.local/bin/moonlightos-composite off"
+       }
+     ]
    }
    ```
 
    The switch logs out of the desktop, so unsaved work there is lost. Sunshine stops with the
    desktop session and starts again in Game Mode. The client sees that as one failed stream, shows
    the loading screen again and reconnects. That works only once per wake: `kiosk-console` opens
-   the menu after a second failed stream since the wake. The app has no undo command, so ending the
-   stream leaves Game Mode running.
+   the menu after a second failed stream since the wake. Ending the stream leaves Game Mode running.
+10. **Force Composite during a stream:** without it the Game Mode stream is black, while sound and
+    the controller work. Gamescope shows its picture on two hardware planes of the same output, the
+    primary and an overlay. Sunshine's KMS capture numbers planes, not outputs, so it maps the output
+    to the last plane, the overlay. At capture time that plane has no framebuffer, and the log repeats
+    `Couldn't get drm fb for plane [0]: Invalid argument`. Gamescope's `--disable-layers` did not
+    change that. Steam's Force Composite (`GAMESCOPE_COMPOSITE_FORCE=1` on Gamescope's X root
+    window) leaves a single plane. The app's prep command sets it before the stream and clears it
+    afterwards, so local play keeps direct scan-out:
+
+    ```sh
+    #!/bin/sh
+    # ~/.local/bin/moonlightos-composite on|off: does nothing outside Game Mode.
+    systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || exit 0
+    value=1
+    [ "${1:-on}" = off ] && value=0
+    for display in $(pgrep -a Xwayland | grep -oE ' :[0-9]+'); do
+        xprop -display "$display" -root -f GAMESCOPE_COMPOSITE_FORCE 32c -set GAMESCOPE_COMPOSITE_FORCE "$value"
+    done
+    [ "$value" = 1 ] && sleep 2
+    exit 0
+    ```
+
+    It is a script and not a command in `apps.json`, because Sunshine replaces `$(...)` in app
+    commands with environment variables.
 
 ## Pairing the second system
 
@@ -127,6 +156,10 @@ Tested on 2026-12-14:
   step 3 came after these tries. With them, a third switch (`steamosctl switch-to-game-mode`, no
   client) had Sunshine answering in Game Mode 5 s later. That switch did restart
   `graphical-session.target`, though, so it did not repeat the failing case.
+- Black picture in Game Mode, with sound and controller working: with Force Composite off, the
+  screen had two planes with a framebuffer (primary and overlay), and Sunshine captured index 1.
+  With it on, one plane (index 0), steady for 60 s. In the next Game Mode stream from the client,
+  Sunshine mapped `DP-2` to index 0 and logged no `Couldn't get drm fb` warning.
 
 Still open (HW-29 in the [HW] register):
 
