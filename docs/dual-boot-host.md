@@ -20,7 +20,8 @@ no Steam, Gamescope or desktop (see the known issue in [`implementation-plan.md`
   an address. When it streams to that address, the entry whose ID answers comes online and is used.
   The other entry shows as offline in Moonlight's menu.
 - **Same app name on both.** Console mode starts `kiosk_start_app` by name, so both Sunshines need
-  an app with exactly that name (`Steam Big Picture` here).
+  an app with exactly that name (`Steam Big Picture` here). On Windows it opens Big Picture. On
+  Bazzite it means Game Mode (Steam in Gamescope), never Big Picture on the desktop.
 
 ## Sunshine on Bazzite
 
@@ -63,24 +64,25 @@ This is the setup on the host used here:
 8. **Web UI and name:** `origin_web_ui_allowed = pc` keeps the admin page on the PC itself
    (`https://localhost:47990`). `sunshine_name = Bazzite` gives this system its own name in
    Moonlight's menu.
-9. **Steam Big Picture app:** in Game Mode, Steam is already on screen, so the app must not open or
-   close Big Picture there. It does so only outside Game Mode:
+9. **Game Mode as the start app:** Bazzite starts in Game Mode (its default login), so after a boot
+   the stream shows Steam in Gamescope straight away. When Bazzite went to sleep in Desktop mode,
+   the app switches to Game Mode instead of opening Big Picture on the desktop:
 
    ```json
    {
      "name": "Steam Big Picture",
      "detached": [
-       "/bin/sh -c \"systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || exec setsid steam steam://open/bigpicture\""
-     ],
-     "prep-cmd": [
-       {
-         "do": "",
-         "undo": "/bin/sh -c \"systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || exec setsid steam steam://close/bigpicture\""
-       }
+       "/bin/sh -c \"systemctl --user is-active --quiet gamescope-session-plus@steam.service gamescope-session-plus@ogui-steam.service || { sleep 3; exec steamosctl switch-to-game-mode; }\""
      ],
      "image-path": "steam.png"
    }
    ```
+
+   The switch logs out of the desktop, so unsaved work there is lost. Sunshine stops with the
+   desktop session and starts again in Game Mode. The client sees that as one failed stream, shows
+   the loading screen again and reconnects. That works only once per wake: `kiosk-console` opens
+   the menu after a second failed stream since the wake. The app has no undo command, so ending the
+   stream leaves Game Mode running.
 
 ## Pairing the second system
 
@@ -107,14 +109,15 @@ pairing worked, because Moonlight stores the DNS name in lowercase.
 Tested on 2026-12-14:
 
 - Bazzite paired by DNS name, and the Windows pairing was kept.
-- Console mode started Steam Big Picture on Bazzite by itself (4K60 HEVC, VA-API, stereo audio,
+- Console mode started a stream from Bazzite by itself, then still Big Picture on the desktop (4K60 HEVC, VA-API, stereo audio,
   controller).
 
 Still open (HW-29 in the [HW] register):
 
 - Waking each system from sleep with the controller.
 - A Windows stream since Bazzite was paired.
-- Sunshine starting in a Game Mode session, and streaming from Game Mode.
+- The switch from Desktop mode to Game Mode when a stream starts, and the client reconnecting to Game
+  Mode by itself.
 - The client going to sleep when Bazzite goes to sleep during a stream (`host-sleep`).
 - Waking from power-off, which starts GRUB's default entry.
 
