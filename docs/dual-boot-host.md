@@ -124,14 +124,16 @@ Tested on 2026-12-14:
   after the client connected. On the first try Sunshine did not start in Game Mode, because
   `graphical-session.target` stayed active, so the client had nothing to reconnect to. On the second
   try it started, and the client reconnected to Game Mode by itself. The `add-wants` links in
-  step 3 came after these tries.
+  step 3 came after these tries. With them, a third switch (`steamosctl switch-to-game-mode`, no
+  client) had Sunshine answering in Game Mode 5 s later. That switch did restart
+  `graphical-session.target`, though, so it did not repeat the failing case.
 
 Still open (HW-29 in the [HW] register):
 
 - Waking each system from sleep with the controller.
 - A Windows stream since Bazzite was paired.
-- The switch from Desktop mode to Game Mode with the `add-wants` links: Sunshine starting in Game
-  Mode every time, and the client reconnecting by itself.
+- With the `add-wants` links, a switch that leaves `graphical-session.target` active: Sunshine
+  starting in Game Mode anyway, and the client reconnecting by itself.
 - The client going to sleep when Bazzite goes to sleep during a stream (`host-sleep`).
 - Waking from power-off, which starts GRUB's default entry.
 
