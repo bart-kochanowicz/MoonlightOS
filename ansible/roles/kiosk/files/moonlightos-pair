@@ -43,10 +43,10 @@ conf="${home}/.config/Moonlight Game Streaming Project/Moonlight.conf"
 # True if Moonlight.conf has a host with this address and a server certificate,
 # which Moonlight stores only after a successful pairing. Addresses are compared
 # without a port: "host:port" and "[v6]:port" lose the port, a bare IPv6 address
-# (two or more colons) is kept as it is.
+# (two or more colons) is kept as it is. Moonlight may lowercase DNS names.
 host_paired() {
     [[ -r $conf ]] || return 1
-    awk -v requested="$host" '
+    LC_ALL=C awk -v requested="$host" '
         function bare(a) {
             if (a ~ /^\[[^]]*\](:[0-9]+)?$/) {
                 sub(/^\[/, "", a)
@@ -54,7 +54,7 @@ host_paired() {
                 return a
             }
             if (gsub(/:/, ":", a) == 1) sub(/:[0-9]+$/, "", a)
-            return a
+            return index(a, ":") ? a : tolower(a)
         }
         BEGIN { want = bare(requested) }
         /^\[/ { in_hosts = ($0 == "[hosts]"); next }
