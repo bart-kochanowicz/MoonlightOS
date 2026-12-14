@@ -38,6 +38,11 @@ This is the setup on the host used here:
    ```
 
    A `brew upgrade` installs a new binary without them, so run `setcap` again after each upgrade.
+
+   Also set `encoder = vaapi`. Sunshine picks its Vulkan encoder first on this GPU, and with it the
+   Game Mode stream stays black. Gamescope's framebuffer is `XR30` (10-bit) with AMD DCC
+   compression, a three-plane buffer. The desktop's is `AB48` with a single plane, which works with
+   either encoder. VAAPI imports the framebuffer through EGL and shows the picture.
 3. **Start with the session:** enable Sunshine's user unit, `app-dev.lizardbyte.app.Sunshine.service`
    in `~/.config/systemd/user/`. It is wanted by `graphical-session.target`. Let the Game Mode
    session start it as well:
@@ -159,11 +164,15 @@ Tested on 2026-12-14:
 - Black picture in Game Mode, with sound and controller working: with Force Composite off, the
   screen had two planes with a framebuffer (primary and overlay), and Sunshine captured index 1.
   With it on, one plane (index 0), steady for 60 s. In the next Game Mode stream from the client,
-  Sunshine mapped `DP-2` to index 0 and logged no `Couldn't get drm fb` warning.
+  Sunshine mapped `DP-2` to index 0 and logged no `Couldn't get drm fb` warning, but the picture was
+  still black with the Vulkan encoder (`hevc_vulkan`). With `encoder = vaapi` (`hevc_vaapi`, Mesa
+  radeonsi 26.3.2), the client showed Steam in Game Mode with picture, sound and controller.
 
 Still open (HW-29 in the [HW] register):
 
 - Waking each system from sleep with the controller.
+- A stream from Bazzite's desktop with the VAAPI encoder, and a longer Game Mode stream with a game,
+  with Force Composite still on at the end.
 - A Windows stream since Bazzite was paired.
 - With the `add-wants` links, a switch that leaves `graphical-session.target` active: Sunshine
   starting in Game Mode anyway, and the client reconnecting by itself.
