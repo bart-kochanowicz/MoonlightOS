@@ -11,6 +11,7 @@
 - [x] 2.1 In `moonlightos-pair`, start the pairing unit without `--wait` and with `SyslogIdentifier=moonlightos-pair`, poll the kiosk user's `Moonlight.conf` for the host's `srvcert`, stop the unit when it appears, give up when the pairing log shows `Incorrect PIN` or after `MOONLIGHTOS_PAIR_TIMEOUT` seconds (default 600), and exit 0 only if the host is paired
 - [x] 2.2 Test the certificate check against sample `Moonlight.conf` files (paired, added but not paired, other host, address with port, IPv6 with and without brackets and port), and verify the results with both macOS awk and Debian's mawk. Also matched the real kiosk `Moonlight.conf` on the M720q (paired host with and without port: paired; other address: not paired)
 - [x] 2.3 Update the pairing text in `README.md` and `docs/troubleshooting.md`
+- [x] 2.4 Compare DNS names case-insensitively when checking for a certificate. Cover mixed-case names, two entries sharing an IP address, ports and IPv6 scope IDs in `ansible/tests/test-moonlightos-pair.py`.
 
 ## 3. Integration [LOCAL]
 
@@ -20,7 +21,7 @@
 
 - [x] 4.1 Run the playbook twice; verify the first run restarts the kiosk once and the second reports `changed=0`. 2026-12-07: first run restarted the kiosk once, second run `changed=0`. 2026-12-08: with all roles applied, every second run reported `changed=0` and ran no handlers, so the kiosk was not restarted (runs after the EDID pin removal, PR #16, and PR #17)
 - [ ] 4.2 After a stream, verify `journalctl -b -t moonlight-kiosk` shows `Renderer '` and a `Global video stats` block, and that `sudo moonlightos-diag` shows them in its Moonlight section. 2026-12-08 so far: the journal of a boot with a stream (12:06) has `Renderer 'EGL/GLES' with 'VAAPI' backend chosen` and a `Global video stats` block under `-t moonlight-kiosk`. Still open: `moonlightos-diag` after a stream in the current boot (it reads only the current boot)
-- [ ] 4.3 Run `sudo moonlightos-pair <sunshine-address>` for a host that is not paired yet, enter the PIN, and verify the helper returns by itself with exit code 0 and the kiosk menu comes back
+- [ ] 4.3 Run `sudo moonlightos-pair <sunshine-address>` for a host that is not paired yet, enter the PIN, and verify the helper returns by itself with exit code 0 and the kiosk menu comes back. On 2026-12-14 Moonlight saved the DNS name in lowercase and the helper timed out despite successful pairing. Repeat with a mixed-case name after the fix. The fixed helper was copied to the M720q by hand the same day, and its check matched the real `Moonlight.conf` entry given in upper case, with and without a port. No pairing has been run with it yet.
 - [ ] 4.4 Run it with a wrong PIN; verify it returns within seconds with a non-zero exit code and the kiosk menu comes back. Run it with `MOONLIGHTOS_PAIR_TIMEOUT=60` and no PIN; verify it returns after about a minute the same way
 
 ## Workflow follow-up
