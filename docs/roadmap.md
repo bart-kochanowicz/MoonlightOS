@@ -233,12 +233,15 @@ Blocked until a replacement has been bought.
 ## Cross-repository dependencies
 
 What the homelab repository has to provide, and when. Nothing here is requested before the phase starts.
+The request then says what is needed, from which address, to which port and why. A homelab change that
+touches Skylab (address, DNS, firewall, webhook) is announced to whoever works on this repository before
+it is applied.
 
 | Phase | Homelab change | State on 2026-12-23 |
 | --- | --- | --- |
 | S2 | none | the webhook and its automation are in place |
-| S4 | none for the laptop; a rule and a route for each further device | SSH from one VPN peer is merged (homelab PR #287). Whether it has been applied is for the owner to confirm |
+| S4 | none for the laptop; a rule and a route for each further device | in place for the laptop: SSH rule and route over the VPN (homelab PRs #287 and #290), with key login and a port forward to loopback tested from outside |
 | S6 | backup repository, credentials, server and firewall access | the server accepts only the cluster's nodes |
 | S7 | scrape rule or authenticated endpoint, dashboards, alerts | ingress is denied by default |
-| S8 | network, zone, switch port, reservation, DNS, firewall rules, ARP entry | the network does not exist; its number is free |
+| S8 | network, zone, switch port, reservation, DNS, firewall rules, ARP entry | planned in homelab issue #289; the network does not exist yet and waits for the managed switch |
 | S9 | reservation for the new network card | not needed yet |
