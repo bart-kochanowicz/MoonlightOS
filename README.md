@@ -1,3 +1,22 @@
+# Skylab
+
+**Always-on personal computing hub for game streaming, AI agents and remote development.**
+
+Skylab is a small Debian 13 PC in the living room, set up from this repository with Ansible. It grows in
+phases:
+
+| Part | What it is | State |
+| --- | --- | --- |
+| **MoonlightOS** | the gaming subsystem: a games console under the TV that streams from the gaming PC | in daily use; the guide is below |
+| Always-on operation | the machine stays up while the console sleeps and wakes on top of it | planned ([roadmap](docs/roadmap.md), S2) |
+| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4) |
+
+Until always-on operation is built, the machine sleeps when nobody plays. How the parts fit together,
+what the homelab around it provides, and which name belongs to what:
+[`docs/architecture.md`](docs/architecture.md).
+
+---
+
 <p align="center">
   <img src="docs/images/moonlightos-banner.png" alt="MoonlightOS logo: a crescent moon above the word MoonlightOS, on black, as the TV shows it at boot" width="600">
 </p>
@@ -6,11 +25,9 @@
   <b>A small PC under the TV that feels like a games console, and streams your games from the gaming PC.</b>
 </p>
 
----
+## What MoonlightOS is
 
-## What it is
-
-MoonlightOS turns a Lenovo ThinkCentre M720q Tiny into a streaming box for the living room. It runs
+MoonlightOS is Skylab's gaming subsystem. It turns a Lenovo ThinkCentre M720q Tiny into a streaming box for the living room. It runs
 Debian 13 and [Moonlight Qt](https://github.com/moonlight-stream/moonlight-qt). The games run on a
 gaming PC with [Sunshine](https://github.com/LizardByte/Sunshine), and the box shows them on the TV
 in 4K at 60 frames per second.
@@ -175,8 +192,10 @@ openspec/                     specs (current behaviour) and changes (proposals, 
 skills-lock.json              pinned sources of the installed third-party skills
 .github/workflows/            CI: scripts/validate.sh with every tool installed
 docs/
+  architecture.md             Skylab: subsystems, lifecycles, ownership, integration contracts, names
+  roadmap.md                  Skylab's phases S1 to S9: scope, dependencies, criteria, rollback
   ai-workflow.md              how changes flow through agents: OpenSpec loop, review gates, skills
-  implementation-plan.md      phases, acceptance criteria, idempotency check, [HW] register
+  implementation-plan.md      MoonlightOS: phases, acceptance criteria, idempotency check, [HW] register
   moonlight-qt-on-debian.md   why and how Moonlight is built, the MoonlightOS patches, upgrades
   first-test-m720q.md         step-by-step manual test on the M720q (phase 1, kept as a record)
   troubleshooting.md          diagnostic checklist (kiosk, display, VA-API, audio, controller, VLANs, sleep)
@@ -259,4 +278,5 @@ The flow and the human review gates are described in [`docs/ai-workflow.md`](doc
 - **HDR.** The UHD 630 cannot output it; it waits for newer hardware.
 - **A custom installer image, MQTT, and LG remote control.**
 
-Each of these would be a separate extension; see [`docs/implementation-plan.md`](docs/implementation-plan.md).
+Each of these would be a separate extension; see [`docs/implementation-plan.md`](docs/implementation-plan.md)
+for the console and [`docs/roadmap.md`](docs/roadmap.md) for the platform.
