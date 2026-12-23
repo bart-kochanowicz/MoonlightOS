@@ -22,7 +22,7 @@ D12 in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 Solid lines exist today, dotted lines are planned.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph living["Living room"]
     pad["Controller"]
     tv["LG TV"]
