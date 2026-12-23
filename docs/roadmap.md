@@ -1,9 +1,10 @@
 # Skylab roadmap
 
 How the MoonlightOS console grows into Skylab, an always-on hub for game streaming, AI agents and
-remote development. **Everything from S2 on is planned, not built.** What exists today and how the
-parts fit together: [`architecture.md`](architecture.md). References D1 to D12 are decisions in the
-design of the OpenSpec change `evolve-moonlightos-into-skylab`.
+remote development. **Everything from S2 on is planned, not built**, except that
+`power_always_on` already keeps the machine from sleeping (a stopgap that S2 replaces). What exists
+today and how the parts fit together: [`architecture.md`](architecture.md). References D1 to D12 are
+decisions in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
 Phases are numbered S1 to S9, so they are not confused with phases 0 to 3 of
 [`implementation-plan.md`](implementation-plan.md), which remain the plan and record of the gaming
@@ -59,7 +60,7 @@ before [HW] (AC-KIOSK-CONSOLE-WAKE or its always-on counterpart).
 | --- | --- |
 | Objective | The machine stays up around the clock while the console still feels like a console |
 | Motivation | Remote work needs a machine that is reachable without someone switching on a controller |
-| Scope | `power_mode` (default `console`); idle state in the console supervisor; session start on "controller on"; session end from pad sleep, Home hold and a silent PC; `wake` and `sleep` events, the TV packet and sounds bound to the session; suspend refused; power button policy; hardware watchdog; a limit on how long the loading screen waits (it wakes the PC without end today, and a still logo is bad for an OLED) |
+| Scope | `power_mode` (default `console`), which replaces the stopgap `power_always_on`; idle state in the console supervisor; session start on "controller on"; session end from pad sleep, Home hold and a silent PC; `wake` and `sleep` events, the TV packet and sounds bound to the session; suspend refused; power button policy; hardware watchdog; a limit on how long the loading screen waits (it wakes the PC without end today, and a still logo is bad for an OLED) |
 | Non-goals | Any agent software; new event names; detecting that the TV was switched off, apart from measuring whether the machine can see it |
 | Dependencies | S1. `trial-drm-renderer` decided and `start-kiosk-without-network` archived, because S2 edits the same spec and a machine that freezes should not be called always-on |
 | Homelab | None required: same webhook, same events. Later: wording in its runbook |
