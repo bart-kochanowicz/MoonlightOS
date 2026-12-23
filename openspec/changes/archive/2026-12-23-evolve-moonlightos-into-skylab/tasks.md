@@ -36,8 +36,14 @@ runs, the ruleset blocks the merge until it is green, and T3 Code shows it. No r
 
 ## 5. Hardware [HW]
 
-- [ ] 5.1 After the merge, with a client that was up to date before it, run the playbook once with the unchanged private inventory. Verify `changed=0 failed=0` and that `NRestarts` and `ActiveEnterTimestamp` of the kiosk are the same as before (AC-REPO-4)
-- [ ] 5.2 Run it a second time and verify `changed=0` (AC-ANSIBLE-IDEMPOTENT)
+- [x] 5.1 After the merge, with a client that was up to date before it, run the playbook once with the unchanged private inventory. Verify `changed=0 failed=0` and that `NRestarts` and `ActiveEnterTimestamp` of the kiosk are the same as before (AC-REPO-4)
+- [x] 5.2 Run it a second time and verify `changed=0` (AC-ANSIBLE-IDEMPOTENT)
+
+Record, 2026-12-23: a dry run and then two full runs each reported `ok=109 changed=0 failed=0` (`ok=107`
+in the dry run), and `NRestarts` and `ActiveEnterTimestamp` of the kiosk and the console did not change.
+The runs used commit `88897bb` of the branch `keep-client-awake`, not `main`: that change had been
+applied to the client earlier the same day, and `main` would have undone part of it. The commit contains
+this change (#42) and differs from `main` under `ansible/` only by `power_always_on`.
 
 ## Workflow follow-up
 
