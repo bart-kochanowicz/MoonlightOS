@@ -26,12 +26,13 @@ Only phase S1. Later phases get their own changes (`docs/roadmap.md`). Nothing u
 - [x] 4.1 Before: no pull request is open that someone is working on, the name `skylab` is free in the account, and `main` is green
 - [x] 4.2 Rename the repository to `skylab` in GitHub's settings and set the description to "Always-on personal computing hub for game streaming, AI agents and remote development." Verify that the old web address redirects and that issues, pull requests and the `protect-main` ruleset are there
 - [x] 4.3 Update the remote in each local clone with `git remote set-url origin <new URL>` (worktrees share it). Verify with `git fetch` and `gh repo view`. Leave the local directory name as it is
-- [ ] 4.4 Open a small pull request in the renamed repository; verify that the `validate` check runs, that the ruleset still requires it, and that T3 Code shows the pull request
-- [ ] 4.5 If something fails, rename the repository back; GitHub then redirects the new name. Never create another repository called `MoonlightOS`, because that ends the redirect. Verify that the steps taken, or "no rollback needed", are recorded here
+- [x] 4.4 Open a small pull request in the renamed repository; verify that the `validate` check runs, that the ruleset still requires it, and that T3 Code shows the pull request
+- [x] 4.5 If something fails, rename the repository back; GitHub then redirects the new name. Never create another repository called `MoonlightOS`, because that ends the redirect. Verify that the steps taken, or "no rollback needed", are recorded here
 
 Record, 2026-12-23: an agent renamed the repository at the owner's request, right after the merge of
 #42. The old web, pull request and Git addresses redirect, all 42 pull requests are there (the repository
-has no issues), and `protect-main` is active.
+has no issues), and `protect-main` is active. #43 is the first pull request after the rename: `validate`
+runs, the ruleset blocks the merge until it is green, and T3 Code shows it. No rollback needed.
 
 ## 5. Hardware [HW]
 
