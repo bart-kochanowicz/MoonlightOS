@@ -10,8 +10,12 @@ power_events_on_start: "{{ (['tv'] if power_events_tv | bool else []) + (['wake'
 power_events_url_file: /etc/moonlightos/power-events.url
 power_events_helper: /usr/local/libexec/moonlightos/power-notify
 
+# power_always_on wins over the switches of the three sleep triggers.
+power_pad_sleep_wanted: "{{ power_pad_sleep_enabled | bool and not (power_always_on | bool) }}"
+power_guide_sleep_wanted: "{{ power_guide_sleep_enabled | bool and not (power_always_on | bool) }}"
+
 # Host-away sleep needs the Sunshine host (kiosk role setting, also in moonlightos.conf).
-power_host_sleep_wanted: "{{ power_host_sleep_enabled | bool and (kiosk_sunshine_host | default('')) | length > 0 }}"
+power_host_sleep_wanted: "{{ power_host_sleep_enabled | bool and not (power_always_on | bool) and (kiosk_sunshine_host | default('')) | length > 0 }}"
 
 # Units installed while "wanted" is true, disabled and removed otherwise (tasks/power-unit.yml).
 # The boot unit also carries the sleep event at power-off, from its ExecStop.

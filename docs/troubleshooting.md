@@ -227,6 +227,8 @@ lsusb | grep -i <vendor>                          # receiver ID with the pad on 
 journalctl -b -k | grep -E "PM: suspend|Waking up from"
 ```
 
+- [ ] Never sleeps, and `systemctl is-enabled suspend.target` says `masked`: `power_always_on` is
+      true, which is meant to keep it awake. Set it to false and run the playbook to sleep again.
 - [ ] Does not sleep: the log says why (stream running, maintenance mode, SSH session). An open SSH
       login blocks it on purpose; log out. If the log is empty, the receiver's ID with the pad on does
       not match `power_pad_usb_vendor` / `power_pad_usb_product`.

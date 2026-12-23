@@ -14,6 +14,52 @@
     - /etc/moonlightos
     - /usr/local/libexec/moonlightos
 
+# --- Always on -------------------------------------------------------------------------------
+# With the targets masked, logind and systemctl refuse every kind of sleep, whoever asks for it.
+- name: Mask the sleep targets when always on, unmask them otherwise
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    masked: "{{ power_always_on | bool }}"
+  loop:
+    - sleep.target
+    - suspend.target
+    - hibernate.target
+    - hybrid-sleep.target
+    - suspend-then-hibernate.target
+
+- name: Create logind drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: power_always_on | bool
+
+- name: Make logind ignore idleness and sleep keys when always on
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/90-moonlightos-always-on.conf
+    content: |
+      # Managed by Ansible (MoonlightOS), power_always_on. The power button still powers off.
+      [Login]
+      IdleAction=ignore
+      HandleSuspendKey=ignore
+      HandleSuspendKeyLongPress=ignore
+      HandleHibernateKey=ignore
+      HandleHibernateKeyLongPress=ignore
+    owner: root
+    group: root
+    mode: "0644"
+  when: power_always_on | bool
+  notify: Reload logind
+
+- name: Remove the logind drop-in when not always on
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d/90-moonlightos-always-on.conf
+    state: absent
+  when: not (power_always_on | bool)
+  notify: Reload logind
+
 - name: Write power settings for the pad sleep helper
   ansible.builtin.template:
     src: power.conf.j2
@@ -57,14 +103,14 @@
     owner: root
     group: root
     mode: "0644"
-  when: power_pad_sleep_enabled | bool
+  when: power_pad_sleep_wanted | bool
   notify: Reload udev rules
 
 - name: Remove the pad sleep rule when pad sleep is off
   ansible.builtin.file:
     path: /etc/udev/rules.d/91-moonlightos-pad-sleep.rules
     state: absent
-  when: not (power_pad_sleep_enabled | bool)
+  when: not (power_pad_sleep_wanted | bool)
   notify: Reload udev rules
 
 # Removing the rule does not end a countdown that is already running.
@@ -72,7 +118,7 @@
   ansible.builtin.systemd_service:
     name: moonlightos-pad-sleep.service
     state: stopped
-  when: not (power_pad_sleep_enabled | bool)
+  when: not (power_pad_sleep_wanted | bool)
 
 # --- Sleep with the Home button -------------------------------------------------------------
 - name: Install the Home-button watcher
@@ -99,7 +145,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: power_guide_sleep_enabled | bool
+  when: power_guide_sleep_wanted | bool
   notify:
     - Reload udev rules
     - Start the Home-button watcher for a controller that is already on
@@ -108,7 +154,7 @@
   ansible.builtin.file:
     path: /etc/udev/rules.d/92-moonlightos-pad-guide.rules
     state: absent
-  when: not (power_guide_sleep_enabled | bool)
+  when: not (power_guide_sleep_wanted | bool)
   notify: Reload udev rules
 
 # Removing the rule does not stop a watcher that is already running.
@@ -116,14 +162,14 @@
   ansible.builtin.command: systemctl list-units --plain --no-legend --state=active moonlightos-pad-guide@*.service # noqa: command-instead-of-module
   register: power_guide_watchers
   changed_when: false
-  when: not (power_guide_sleep_enabled | bool)
+  when: not (power_guide_sleep_wanted | bool)
 
 - name: Stop running Home-button watchers when Home sleep is off
   ansible.builtin.systemd_service:
     name: "{{ item.split()[0] }}"
     state: stopped
   loop: "{{ power_guide_watchers.stdout_lines | default([]) }}"
-  when: not (power_guide_sleep_enabled | bool)
+  when: not (power_guide_sleep_wanted | bool)
 
 # --- Power sound -----------------------------------------------------------------------------
 - name: Create the sound directory

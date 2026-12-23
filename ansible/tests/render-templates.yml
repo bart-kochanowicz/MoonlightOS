@@ -121,6 +121,7 @@
     boot_bad_timeouts: [0, 11, "2s", -1]
     # Values the power role must refuse (restore: the role default).
     power_bad_settings:
+      - { var: power_always_on, value: "yes", restore: false }
       - { var: power_events_url, value: "ha.example.com/api/webhook/x", restore: "" }
       - { var: power_events_url, value: "ftp://ha.example.com/x", restore: "" }
       - { var: power_events_url, value: "https://ha.example.com/a b", restore: "" }
@@ -144,6 +145,37 @@
     - name: Load the power role's derived vars
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../roles/power/vars/main.yml"
+
+    # set_fact, because task vars do not override include_vars. Ends with the role defaults.
+    - name: Turn always on set
+      ansible.builtin.set_fact:
+        power_always_on: true
+        kiosk_sunshine_host: 192.0.2.10
+
+    - name: Check the three sleep triggers with always on set
+      ansible.builtin.assert:
+        that:
+          - not (power_pad_sleep_wanted | bool)
+          - not (power_guide_sleep_wanted | bool)
+          - not (power_host_sleep_wanted | bool)
+        quiet: true
+
+    - name: Turn always on unset
+      ansible.builtin.set_fact:
+        power_always_on: false
+        kiosk_sunshine_host: 192.0.2.10
+
+    - name: Check the three sleep triggers with always on unset
+      ansible.builtin.assert:
+        that:
+          - (power_pad_sleep_wanted | bool)
+          - (power_guide_sleep_wanted | bool)
+          - (power_host_sleep_wanted | bool)
+        quiet: true
+
+    - name: Restore the Sunshine host
+      ansible.builtin.set_fact:
+        kiosk_sunshine_host: ""
 
     # Cases set power_sound_mixer with set_fact, which outlives the case; keep the role default.
     - name: Remember the default mixer list

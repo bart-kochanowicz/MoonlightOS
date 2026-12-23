@@ -291,6 +291,7 @@ Acceptance for the parts implemented so far (role `power`):
 | AC-POWER-TV-WAKE | With `power_events_tv_mac` set and the TV in standby with network wake on: the TV switches on within 10 s of a pad wake (record the time). |
 | AC-POWER-CHAIN | Client, TV (standby, other input) and Sunshine host (asleep at least 30 minutes) all off; controller switched on → Moonlight menu on the TV with the host online, with no other input (record the time). |
 | AC-POWER-HOST-SLEEP | "Sleep" in Steam Big Picture on the host during a stream → about `power_host_sleep_wait_sec` (10 in the inventory) s after Moonlight reports the lost connection the client shows the menu, plays the power sound, sends the sleep event (the TV goes off) and suspends; `journalctl -t moonlightos-host-sleep` says the host stopped answering. Quitting the stream from the controller, the app quitting on the host, a host that answers again within the wait, maintenance mode and an SSH session keep the client awake. |
+| AC-POWER-ALWAYS-ON | With `power_always_on: true`, the controller off for more than `power_pad_sleep_grace_sec` with no SSH session, or the TV switched off → the client stays awake and accepts SSH; `systemctl is-enabled suspend.target` prints `masked`, also after a reboot. |
 
 The Home Assistant side of items 3 and 4 lives outside this repository; `docs/home-assistant.md`
 has the contract and an example.

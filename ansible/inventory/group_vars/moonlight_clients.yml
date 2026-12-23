@@ -59,6 +59,12 @@ hardware_alsa_hdmi_pcm: "hdmi:CARD=PCH,DEV=0"
 # acceptance runs pass (docs/implementation-plan.md, AC-STREAM-*).
 kiosk_moonlight_bitrate_kbps: 90000
 
+# --- Power: always on ----------------------------------------------------------------
+# true: the client never sleeps, so SSH stays reachable. It overrides power_pad_sleep_enabled,
+# power_guide_sleep_enabled and power_host_sleep_enabled below; set false to get the sleep
+# behaviour they describe back.
+power_always_on: true
+
 # --- Power: sleep and wake with the controller (phase 3) -----------------------------
 # Switching the pad on wakes the client (USB root hub wakeup). Switching it off suspends the
 # client after power_pad_sleep_grace_sec without the pad, unless a stream is running, maintenance

@@ -54,6 +54,11 @@ One playbook run turns a fresh Debian install into the box.
 
 ## Using it
 
+> **Always on (since 2026-12-23):** `power_always_on: true` keeps the box awake for SSH, so nothing
+> below puts it to sleep: not a Home hold, a controller that is off, or **Sleep** on the PC. While
+> it waits on the loading screen the box keeps waking the PC, so a PC put to sleep during a stream
+> comes back on. To let the PC sleep, stop the picture with `sudo moonlightos-maintenance on`.
+
 ### With the controller
 
 | You want to… | Do this |
@@ -146,6 +151,7 @@ overrides the role defaults. Change them there and run the playbook again. The m
 | `kiosk_start_host`, `kiosk_start_app` | Console mode: which PC and which app (Steam Big Picture here). Empty host: Moonlight starts in its menu, as a plain kiosk |
 | `kiosk_prefer_drm_renderer` | Draw the stream with the DRM plane renderer (`true`) or with EGL (`false`) |
 | `kiosk_session` | `kms` (default, straight to the screen) or `cage` (a Wayland fallback) |
+| `power_always_on` | `true`: the box never sleeps, whatever the sleep settings below say. `false`: they apply again |
 | `power_pad_sleep_grace_sec` | How long the box waits after the controller is switched off (900 s) |
 | `power_host_sleep_wait_sec` | How long the PC must stay silent before the box sleeps (10 s here) |
 | `power_guide_sleep_enabled` | Home-button sleep on or off |
