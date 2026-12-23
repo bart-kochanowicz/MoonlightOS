@@ -41,9 +41,9 @@ runs, the ruleset blocks the merge until it is green, and T3 Code shows it. No r
 
 Record, 2026-12-23: a dry run and then two full runs each reported `ok=109 changed=0 failed=0` (`ok=107`
 in the dry run), and `NRestarts` and `ActiveEnterTimestamp` of the kiosk and the console did not change.
-The runs used commit `88897bb` of the branch `keep-client-awake`, not `main`: that change had been
-applied to the client earlier the same day, and `main` would have undone part of it. The commit contains
-this change (#42) and differs from `main` under `ansible/` only by `power_always_on`.
+The runs used commit `88897bb` of the branch `keep-client-awake`, because that change had been applied to
+the client earlier the same day and was not in `main` yet. The commit contains this change (#42). #44 has
+merged it since, and `ansible/` in `main` is now the same as in the runs.
 
 ## Workflow follow-up
 
