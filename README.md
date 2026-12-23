@@ -8,11 +8,10 @@ phases:
 | Part | What it is | State |
 | --- | --- | --- |
 | **MoonlightOS** | the gaming subsystem: a games console under the TV that streams from the gaming PC | in daily use; the guide is below |
-| Always-on operation | the machine stays up while the console sleeps and wakes on top of it | planned ([roadmap](docs/roadmap.md), S2) |
+| Always-on operation | the machine stays up while the console sleeps and wakes on top of it | partly: the machine no longer sleeps, the console on top of it is planned ([roadmap](docs/roadmap.md), S2) |
 | AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4) |
 
-Until always-on operation is built, the machine sleeps when nobody plays. How the parts fit together,
-what the homelab around it provides, and which name belongs to what:
+How the parts fit together, what the homelab around it provides, and which name belongs to what:
 [`docs/architecture.md`](docs/architecture.md).
 
 ---
@@ -53,6 +52,11 @@ One playbook run turns a fresh Debian install into the box.
 > [`docs/implementation-plan.md`](docs/implementation-plan.md).
 
 ## Using it
+
+> **Always on (since 2026-12-23):** `power_always_on: true` keeps the box awake for SSH, so nothing
+> below puts it to sleep: not a Home hold, a controller that is off, or **Sleep** on the PC. While
+> it waits on the loading screen the box keeps waking the PC, so a PC put to sleep during a stream
+> comes back on. To let the PC sleep, stop the picture with `sudo moonlightos-maintenance on`.
 
 ### With the controller
 
@@ -146,6 +150,7 @@ overrides the role defaults. Change them there and run the playbook again. The m
 | `kiosk_start_host`, `kiosk_start_app` | Console mode: which PC and which app (Steam Big Picture here). Empty host: Moonlight starts in its menu, as a plain kiosk |
 | `kiosk_prefer_drm_renderer` | Draw the stream with the DRM plane renderer (`true`) or with EGL (`false`) |
 | `kiosk_session` | `kms` (default, straight to the screen) or `cage` (a Wayland fallback) |
+| `power_always_on` | `true`: the box never sleeps, whatever the sleep settings below say. `false`: they apply again |
 | `power_pad_sleep_grace_sec` | How long the box waits after the controller is switched off (900 s) |
 | `power_host_sleep_wait_sec` | How long the PC must stay silent before the box sleeps (10 s here) |
 | `power_guide_sleep_enabled` | Home-button sleep on or off |

@@ -1,10 +1,15 @@
 ---
 # Fallback values. inventory/group_vars/moonlight_clients.yml overrides these site settings:
-# power_pad_sleep_enabled, power_pad_usb_vendor, power_pad_usb_product, power_pad_sleep_grace_sec,
-# power_sound_on_*, power_sound_card, power_sound_device, power_sound_mixer,
+# power_always_on, power_pad_sleep_enabled, power_pad_usb_vendor, power_pad_usb_product,
+# power_pad_sleep_grace_sec, power_sound_on_*, power_sound_card, power_sound_device, power_sound_mixer,
 # power_guide_sleep_enabled, power_guide_hold_sec, power_events_on_wake, power_events_on_sleep.
 # power_events_url and power_events_tv_mac are set per host in host_vars.
 # Change them there (or in host_vars), not here, or the change has no effect.
+
+# true: the client never sleeps (always-on server). Masks systemd's sleep targets, makes logind ignore
+# idleness and sleep keys, and turns off pad sleep, Home-button sleep and host-away sleep whatever
+# their own switches say. false: undoes all of that. Power-off and reboot work either way.
+power_always_on: false
 
 # Suspend the client once the controller has been switched off for power_pad_sleep_grace_sec
 # seconds without a break. Waking with the controller (USB root hub wakeup) stays on either way.

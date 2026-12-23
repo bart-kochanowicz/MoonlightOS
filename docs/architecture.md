@@ -82,6 +82,10 @@ flowchart TB
 switching on the controller wakes it. How that works is in the
 [implementation plan](implementation-plan.md) and in the specs `power-control` and `kiosk-session`.
 
+`power_always_on: true`, set in the inventory, is a stopgap until S2: the machine never suspends, but
+nothing takes the place of the suspend. The kiosk keeps running and waking the PC, and no `sleep` event
+is sent.
+
 **Planned (S2):** a setting, `power_mode`, with `console` (today's behaviour, the default) and
 `always_on`. In `always_on` mode the operating system runs until an explicit reboot or power-off, and
 the gaming session comes and goes on top of it.

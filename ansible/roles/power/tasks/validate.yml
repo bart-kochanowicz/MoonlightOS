@@ -3,13 +3,14 @@
 - name: Validate power settings
   ansible.builtin.assert:
     that:
+      - power_always_on | type_debug == 'bool'
       - power_pad_usb_vendor is match('^[0-9A-Fa-f]{4}$')
       - power_pad_usb_product is match('^[0-9A-Fa-f]{4}$')
       - power_pad_sleep_grace_sec | int >= 0
       - power_pad_sleep_poll_sec | int >= 1
     fail_msg: >-
-      power_pad_usb_vendor and power_pad_usb_product must be 4 hex digits each (as lsusb shows them),
-      power_pad_sleep_grace_sec a number of seconds and power_pad_sleep_poll_sec at least 1.
+      power_always_on must be true or false, power_pad_usb_vendor and power_pad_usb_product must be
+      4 hex digits each (as lsusb shows them), power_pad_sleep_grace_sec a number of seconds and power_pad_sleep_poll_sec at least 1.
     quiet: true
 
 - name: Validate power sound settings
