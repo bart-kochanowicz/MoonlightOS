@@ -1,14 +1,19 @@
 # Skylab roadmap
 
-Draft of `docs/roadmap.md` (task 1.2). Architecture and decisions D1 to D12: [`design.md`](design.md).
+How the MoonlightOS console grows into Skylab, an always-on hub for game streaming, AI agents and
+remote development. **Everything from S2 on is planned, not built.** What exists today and how the
+parts fit together: [`architecture.md`](architecture.md). References D1 to D12 are decisions in the
+design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
 Phases are numbered S1 to S9, so they are not confused with phases 0 to 3 of
-`docs/implementation-plan.md`, which remain the plan and record of the gaming subsystem. Each phase is
-one OpenSpec change (S3 may need two), proposed when it is ready to build. A phase that waits for
-hardware or for the homelab has no open change.
+[`implementation-plan.md`](implementation-plan.md), which remain the plan and record of the gaming
+subsystem. Each phase is one OpenSpec change (S3 may need two), proposed when it is ready to build. A
+phase that waits for hardware or for the homelab has no open change. A phase's change also updates this
+file: it holds scope, order and dependencies, not designs.
 
 Criteria named `AC-SKY-*` are proposals. The phase's change confirms them and adds them to
-`docs/implementation-plan.md`. Numbers marked *(measure)* are set after a baseline measurement.
+[`implementation-plan.md`](implementation-plan.md). Numbers marked *(measure)* are set after a baseline
+measurement.
 
 ```mermaid
 flowchart LR
@@ -38,7 +43,7 @@ before [HW] (AC-KIOSK-CONSOLE-WAKE or its always-on counterpart).
 | --- | --- |
 | Objective | Skylab is the platform, MoonlightOS its gaming subsystem; boundaries and order are agreed |
 | Motivation | Later changes need a shared vocabulary and decisions to cite |
-| Scope | This change: documents, agent context, repository rename checklist |
+| Scope | OpenSpec change `evolve-moonlightos-into-skylab`: documents, agent context, repository rename checklist |
 | Non-goals | Anything the playbook deploys |
 | Dependencies | None |
 | Homelab | None. Its texts that mention the client stay correct |

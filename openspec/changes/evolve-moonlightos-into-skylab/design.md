@@ -1,7 +1,7 @@
 # Design
 
 This document fixes the target architecture and the decisions that later phases build on. The phases
-themselves are in [`roadmap.md`](roadmap.md). Motivation and scope: [`proposal.md`](proposal.md).
+themselves are in `docs/roadmap.md`. Motivation and scope: [`proposal.md`](proposal.md).
 
 ## Context
 

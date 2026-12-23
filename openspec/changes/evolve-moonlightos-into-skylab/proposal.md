@@ -19,8 +19,8 @@ nothing on the client.
   (operating system, gaming session), the ownership split with the homelab repository, and the
   contracts between them.
 - **Roadmap.** A new `docs/roadmap.md` holds the phases S1 to S9 with scope, dependencies, risks,
-  acceptance criteria and rollback, drafted in this change's [`roadmap.md`](roadmap.md). Each later
-  phase becomes its own OpenSpec change when it is ready to build.
+  acceptance criteria and rollback. Each later phase
+  becomes its own OpenSpec change when it is ready to build.
 - **Agent context.** `AGENTS.md` and `openspec/config.yaml` describe the platform, and tell agents
   which MoonlightOS names must not be renamed.
 - **Repository rename.** A checklist for renaming the GitHub repository to `skylab`, with checks and a
@@ -66,4 +66,4 @@ S2.
   client was not touched.
 - **Other open changes:** `trial-drm-renderer`, `start-kiosk-without-network`,
   `fix-kiosk-logs-and-pair-exit` and `apply-moonlight-package-updates` are unaffected. The first two
-  should be closed before S2 starts (see `roadmap.md`).
+  should be closed before S2 starts (see `docs/roadmap.md`).

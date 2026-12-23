@@ -3,9 +3,14 @@
 schema: spec-driven
 
 context: |
-  MoonlightOS provisions one physical machine (Lenovo M720q Tiny, Debian 13) with Ansible so that it
-  boots into Moonlight Qt full screen. There is no application code; the deliverables are Ansible roles,
-  shell helpers, systemd units and Markdown docs.
+  Skylab provisions one physical machine (Lenovo M720q Tiny, Debian 13) with Ansible. MoonlightOS is its
+  gaming subsystem and all that exists today: the machine boots into Moonlight Qt full screen and sleeps
+  when nobody plays. Always-on operation and AI agents are planned in docs/roadmap.md; specs describe
+  only what is built. There is no application code; the deliverables are Ansible roles, shell helpers,
+  systemd units and Markdown docs.
+  Subsystems, the boundary with the homelab repository, integration contracts and naming rules are in
+  docs/architecture.md. Gaming identifiers keep their MoonlightOS names; new platform-wide ones start
+  with skylab-.
   Write every artifact in English.
   Most behaviour can only be proven on the hardware. Mark each requirement, scenario and task as [LOCAL]
   (provable with scripts/validate.sh on a workstation) or [HW] (needs the M720q, the TV, the controller
@@ -18,7 +23,7 @@ context: |
 
 rules:
   proposal:
-    - State what stays out of scope, and which phase of docs/implementation-plan.md the change belongs to
+    - State what stays out of scope, and its phase from docs/roadmap.md (platform, S1 to S9) or docs/implementation-plan.md (MoonlightOS, 0 to 3)
     - Name the [HW] checks the change will need, even if they cannot run yet
   design:
     - Record the rejected alternatives and why, when the change picks between session types, renderers or install sources

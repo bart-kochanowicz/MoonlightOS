@@ -3,6 +3,11 @@
 Dedicated Moonlight client for the living-room TV: Debian 13 on a Lenovo ThinkCentre M720q Tiny,
 Moonlight Qt full screen from boot, operated with an Xbox-compatible controller, streaming from Sunshine.
 
+This plan covers **MoonlightOS**, the gaming subsystem of the Skylab platform: phases 0 to 3 and their
+results. The platform's phases (S1 to S9; always-on operation, AI agents and what follows are planned)
+are in [`roadmap.md`](roadmap.md), and how the parts fit together is in
+[`architecture.md`](architecture.md).
+
 Markers used below:
 
 - **[HW]** needs the physical M720q (and usually the TV, controller and Sunshine host). Results are
@@ -66,6 +71,7 @@ kiosk, power), build and validation scripts.
 | AC-REPO-1 | `scripts/validate.sh` passes: bash -n and shellcheck on every shell script, py_compile on the Python scripts, yamllint, agent setup (`AGENTS.md`, skill links), address check (AC-REPO-2), `openspec validate --all --strict`, inventory parse, `ansible-playbook --syntax-check`, template rendering and checks (kms/kms+DRM/cage, power, boot), ansible-lint (production profile) | Run it; CI runs it on every PR and `main` must not merge without it |
 | AC-REPO-2 | No real addresses, users' secrets or keys in the repository | `scripts/validate.sh` (address check) fails on any IPv4 address outside the RFC 5737 documentation ranges (192.0.2.0/24, 198.51.100.0/24), loopback and 0.0.0.0, in tracked and new files; users, keys and secrets are checked by review |
 | AC-REPO-3 | Upstream facts used in the docs are tied to a tag/commit | `moonlight-qt-on-debian.md` |
+| AC-REPO-4 | A change of names or documents leaves `ansible/`, `packaging/` and `scripts/` unchanged; the next playbook run reports `changed=0` | `git diff --stat origin/main -- ansible packaging scripts` prints nothing [LOCAL]; one playbook run after the merge [HW] |
 
 ## Phase 1: manual vertical test on the M720q  [HW]
 
