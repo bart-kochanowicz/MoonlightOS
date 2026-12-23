@@ -305,6 +305,12 @@ lingering, starts at boot, survives logout, binds to localhost by default and re
 `~/.t3/service.env`. Its launcher installs exact versions, tests a new one before it commits, and
 restores the database if the update fails. Skylab uses that service and does not write its own unit.
 
+Sources, at the commit of the tag `v0.1.17` (`7d83e0c`):
+[background service](https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/background-service.md),
+[updating](https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/updating.md) and
+[server updates](https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/internals/07_server-updates.md).
+S4 checks them again for the release it installs.
+
 - Ansible creates the user, enables lingering, installs one pinned release with a verified checksum,
   runs the service installation once and sets the environment. T3 Code's own updater does later updates,
   because it owns the database rollback. Ansible must not downgrade a newer version.
