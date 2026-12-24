@@ -1,0 +1,10 @@
+---
+# Included by ssh-check.yml and by tests/base-bad-setting.yml.
+- name: Refuse to turn off passwords for an administrator without a key
+  ansible.builtin.assert:
+    that:
+      - not (base_ssh_disable_password_auth | bool) or base_ssh_admin_keys.rc == 0
+    fail_msg: >-
+      {{ ansible_user }} has no key in ~/.ssh/authorized_keys on this machine, and password logins are
+      about to be refused. Install a key first (ssh-copy-id), or set base_ssh_disable_password_auth: false.
+    quiet: true

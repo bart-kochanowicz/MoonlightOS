@@ -9,7 +9,7 @@ phases:
 | --- | --- | --- |
 | **MoonlightOS** | the gaming subsystem: a games console under the TV that streams from the gaming PC | in daily use; the guide is below |
 | Always-on operation | the machine stays up while the console sleeps and wakes on top of it | partly: the machine no longer sleeps, the console on top of it is planned ([roadmap](docs/roadmap.md), S2) |
-| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4) |
+| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4). First part built: an account with a boundary around it ([`docs/agent-host.md`](docs/agent-host.md)) |
 
 How the parts fit together, what the homelab around it provides, and which name belongs to what:
 [`docs/architecture.md`](docs/architecture.md).
@@ -114,7 +114,8 @@ You need a PC with Docker to build the Moonlight package, and Ansible on the com
    # → artifacts/moonlight-qt_6.2.0-1moonlightos5_amd64.deb and its SHA-256
    ```
 
-2. **Install Debian 13** (minimal, with SSH) on the box.
+2. **Install Debian 13** (minimal, with SSH) on the box, and install your key: `ssh-copy-id <admin>@<box>`.
+   The playbook turns password logins over SSH off, and stops if there is no key.
 
 3. **Tell Ansible about your box** and run the playbook:
 
@@ -142,8 +143,8 @@ checks the display, decoding and audio before any automation.
 
 ### Changing settings
 
-All settings for this site are in `ansible/inventory/group_vars/moonlight_clients.yml`, and that file
-overrides the role defaults. Change them there and run the playbook again. The most common ones:
+All settings of the console are in `ansible/inventory/group_vars/moonlight_clients.yml`, and that file
+overrides the role defaults. (`all.yml` next to it is for every host, `agent_hosts.yml` for the agents.) Change them there and run the playbook again. The most common ones:
 
 | Setting | What it does |
 | --- | --- |
@@ -199,6 +200,7 @@ skills-lock.json              pinned sources of the installed third-party skills
 docs/
   architecture.md             Skylab: subsystems, lifecycles, ownership, integration contracts, names
   roadmap.md                  Skylab's phases S1 to S9: scope, dependencies, criteria, rollback
+  agent-host.md               the account for AI agents: use, network rules, limits, SSH, updates, removal
   ai-workflow.md              how changes flow through agents: OpenSpec loop, review gates, skills
   implementation-plan.md      MoonlightOS: phases, acceptance criteria, idempotency check, [HW] register
   moonlight-qt-on-debian.md   why and how Moonlight is built, the MoonlightOS patches, upgrades
@@ -213,6 +215,7 @@ scripts/
   build-moonlight-deb.sh      builds moonlight-qt_6.2.0-1moonlightos<N>_amd64.deb with upstream's
                               packaging recipe and the MoonlightOS patches
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
+  find-real-addresses.sh      the address check
   make-power-sound.py         regenerates the power sound (original 4 kHz beep, standard-library Python)
   make-boot-logo.py           regenerates the boot logo (original crescent and wordmark, standard-library Python)
   make-loader-dot.py          regenerates the loading screen's dot (standard-library Python)
@@ -220,11 +223,14 @@ scripts/
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
   site.yml                    base on every host, then for the group moonlight_clients:
-                              hardware → boot → moonlight → kiosk → power
+                              hardware → boot → moonlight → kiosk → power,
+                              and for the group agent_hosts: agent_host
   inventory/hosts.example.yml example inventory (documentation addresses only)
   inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum,
                               boot screen, power)
-  roles/base/                 Debian 13 check, SSH drop-in, persistent journal, quiet console
+  roles/base/                 Debian 13 check, SSH (keys only, changes undo themselves), security
+                              updates, persistent journal, quiet console
+  roles/agent_host/           account for AI agents, its network rules and limits
   roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
                               optional pinned TV EDID (scripts/make-tv-edid.py)
   roles/boot/                 hidden GRUB menu in text mode (Esc shows it), no GRUB text or cursor,
@@ -242,7 +248,7 @@ ansible/
                               power sound on the internal speaker, power events to Home Assistant
                               and the TV's magic packet (power-notify), suspend when the PC goes to
                               sleep during a stream (host-sleep)
-  tests/                      offline tests: renders the templates and checks them (kiosk, boot, power);
+  tests/                      offline tests: renders the templates and checks them (all but moonlight);
                               power-notify, kiosk-session, kiosk-console, pad-sleep, host-sleep,
                               moonlightos-splash and the Moonlight patches with stubs; which roles each
                               inventory group gets

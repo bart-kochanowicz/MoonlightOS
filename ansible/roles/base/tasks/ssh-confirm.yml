@@ -1,0 +1,46 @@
+---
+# A saved copy stays the one from before the first unproven change, however often a run is repeated.
+- name: Schedule the return to the current SSH configuration
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      saved=/run/skylab-ssh-rollback
+      if ! systemctl is-active --quiet skylab-ssh-rollback.timer; then
+          rm -rf "$saved"
+          cp -a /etc/ssh/sshd_config.d "$saved"
+      fi
+      systemctl stop skylab-ssh-rollback.timer 2>/dev/null || true
+      systemctl reset-failed skylab-ssh-rollback.service 2>/dev/null || true
+      systemd-run --quiet --collect --unit=skylab-ssh-rollback \
+          --description="Skylab: take back an unproven SSH configuration" \
+          --on-active={{ base_ssh_rollback_sec | int }} --timer-property=AccuracySec=1s \
+          /bin/sh -c 'rm -rf /etc/ssh/sshd_config.d && cp -a /run/skylab-ssh-rollback /etc/ssh/sshd_config.d && systemctl reload ssh.service'
+  changed_when: true
+
+- name: Install the SSH configuration
+  ansible.builtin.copy:
+    content: "{{ base_ssh_dropin_content }}"
+    dest: "{{ base_ssh_dropin_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+
+- name: Reload sshd now
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    state: reloaded
+
+- name: Drop the current connection
+  ansible.builtin.meta: reset_connection
+
+- name: Log in again
+  ansible.builtin.wait_for_connection:
+    connect_timeout: 10
+    sleep: 5
+    timeout: 45
+
+- name: Keep the SSH configuration
+  ansible.builtin.systemd_service:
+    name: skylab-ssh-rollback.timer
+    state: stopped

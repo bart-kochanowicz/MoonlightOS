@@ -1,0 +1,17 @@
+---
+- name: Reload systemd for the agent host
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+# One nftables transaction: the old rules hold until the new ones do, and no service stops.
+- name: Reload the agent network rules
+  ansible.builtin.systemd_service:
+    name: skylab-agent-egress.service
+    state: reloaded
+  # A first dry run has not written the unit.
+  when: not (ansible_check_mode and agent_host_egress_unit is changed)
+
+# A reload alone leaves the old limits on a running slice until something starts in it.
+- name: Apply the agent limits
+  ansible.builtin.command: systemd-run --quiet --collect --wait --slice=user-{{ agent_host_uid }}.slice /bin/true
+  changed_when: true

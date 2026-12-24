@@ -27,7 +27,7 @@ for the behaviour (AC-SKY-AGENT-USER)
 
 ### Requirement: No access to private networks
 The agent user SHALL reach the Internet and the DNS servers the machine itself uses. Connections to
-private, shared, link-local and multicast IPv4 addresses and to any IPv6 address outside the machine SHALL
+private, shared, link-local, multicast and reserved IPv4 addresses and to any IPv6 address outside the machine SHALL
 be refused at once, and refusals SHALL be logged at a limited rate. This SHALL hold for containers that the
 agent user starts. [LOCAL] for the rules, [HW] for the behaviour (AC-SKY-EGRESS)
 

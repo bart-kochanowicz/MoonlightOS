@@ -35,8 +35,8 @@ Tools that are missing locally are skipped; CI (`.github/workflows/validate.yml`
 - `docs/implementation-plan.md`: MoonlightOS phases and acceptance criteria (AC-* IDs), [HW] register.
 - `docs/ai-workflow.md`: how work flows from idea to merged change, and the skills that drive it.
 - `openspec/specs/`: what the system does now. `openspec/changes/`: proposed and in-progress changes.
-- `ansible/roles/{base,hardware,boot,moonlight,kiosk,power}`: applied in that order by `ansible/site.yml`
-  (`base` on every host, the others on the group `moonlight_clients`).
+- `ansible/roles/`: `base` on every host, then `hardware`, `boot`, `moonlight`, `kiosk`, `power` on the group
+  `moonlight_clients` and `agent_host` on `agent_hosts` (`docs/agent-host.md`), in that order.
 
 ## How to work
 

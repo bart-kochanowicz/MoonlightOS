@@ -1,0 +1,26 @@
+---
+# Included by ssh-check.yml and by tests/render-templates.yml, so the asserts are checked offline too.
+- name: Validate who may log in over SSH
+  ansible.builtin.assert:
+    that:
+      - ansible_user | default('') | length > 0
+      - base_ssh_allowed_users is sequence and base_ssh_allowed_users is not string
+      - base_ssh_allowed_users | reject('match', '^[a-z_][a-z0-9_-]*$') | list | length == 0
+      - ansible_user in base_ssh_allowed_users
+      - "'root' not in base_ssh_allowed_users"
+    fail_msg: >-
+      Set ansible_user in the inventory, and base_ssh_allowed_users to a list of account names that
+      contains it. Without it this run would lock the administrator out.
+    quiet: true
+
+- name: Validate SSH and update settings
+  ansible.builtin.assert:
+    that:
+      - base_ssh_disable_password_auth | string | lower in ['true', 'false']
+      - base_ssh_rollback_sec | string is match('^[0-9]+$')
+      - base_ssh_rollback_sec | int >= 60
+      - base_security_updates | string | lower in ['true', 'false']
+    fail_msg: >-
+      base_ssh_disable_password_auth and base_security_updates must be true or false, and
+      base_ssh_rollback_sec at least 60 seconds.
+    quiet: true

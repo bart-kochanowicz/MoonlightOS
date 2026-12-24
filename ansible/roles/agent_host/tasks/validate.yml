@@ -1,0 +1,40 @@
+---
+# Included by main.yml and by tests/render-templates.yml, so the asserts are checked offline too.
+- name: Validate the agent account settings
+  ansible.builtin.assert:
+    that:
+      - agent_host_user is match('^[a-z_][a-z0-9_-]*$')
+      - agent_host_user not in ['root', ansible_user | default('root'), kiosk_user | default('moonlight')]
+      - agent_host_uid | string is match('^[0-9]+$')
+      - agent_host_uid | int >= 1000
+      - agent_host_uid | int < 60000
+      - agent_host_subid_start | int >= 100000
+      - agent_host_subid_count | int >= 65536
+      - agent_host_authorized_keys is sequence and agent_host_authorized_keys is not string
+      - agent_host_authorized_keys | reject('match', '^(ssh|ecdsa|sk)-[^\n]+$') | list | length == 0
+    fail_msg: >-
+      agent_host_user must be an account of its own (not root, the administrator or the kiosk user),
+      agent_host_uid a normal user ID, agent_host_subid_start at least 100000 with a count of at least
+      65536, and agent_host_authorized_keys a list of public keys.
+    quiet: true
+
+- name: Validate the exceptions to the agent network rules
+  ansible.builtin.assert:
+    that:
+      - item.address is match('^([0-9]{1,3}[.]){3}[0-9]{1,3}$')
+      - item.protocol in ['tcp', 'udp']
+      - item.port | string is match('^[0-9]+$')
+      - item.port | int > 0
+      - item.port | int < 65536
+    fail_msg: "agent_host_egress_allow: each entry needs one IPv4 address, protocol tcp or udp, and one port."
+    quiet: true
+  loop: "{{ agent_host_egress_allow }}"
+
+- name: Validate the agent limits
+  ansible.builtin.assert:
+    that:
+      - agent_host_memory_max | string is match('^[0-9]+(%|[KMG])$')
+      - agent_host_swap_max | string is match('^([0-9]+(%|[KMG])|0)$')
+      - agent_host_tasks_max | string is match('^[0-9]+$')
+    fail_msg: "agent_host_memory_max and agent_host_swap_max need a unit (%, K, M or G), agent_host_tasks_max a number."
+    quiet: true

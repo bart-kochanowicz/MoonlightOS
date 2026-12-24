@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: agent_host
+  author: Skylab
+  description: Unprivileged account for AI agents on Debian 13, with network rules and limits.
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []

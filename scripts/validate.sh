@@ -104,9 +104,7 @@ done
 
 step "no real IP addresses (AC-REPO-2)"
 # Tracked and new files, git-ignored ones excluded (the real inventory may hold real addresses).
-# Allowed: RFC 5737 documentation ranges used here, loopback, and the unspecified address.
-allowed_addresses=':(192\.0\.2\.[0-9]+|198\.51\.100\.[0-9]+|127(\.[0-9]+){3}|0\.0\.0\.0)$'
-address_hits="$(git grep --untracked -nIoE '([0-9]{1,3}\.){3}[0-9]{1,3}' -- . | grep -vE "$allowed_addresses" || true)"
+address_hits="$(scripts/find-real-addresses.sh)" || fail "scripts/find-real-addresses.sh"
 if [[ -n $address_hits ]]; then
     printf '%s\n' "$address_hits" >&2
     fail "real IP addresses found (file:line:address above); use 192.0.2.0/24 or 198.51.100.0/24 in examples"
@@ -132,6 +130,9 @@ ansible-playbook -i "$inventory" site.yml --syntax-check || fail "syntax-check"
 step "render templates for both session types"
 ansible-playbook -i localhost, -c local tests/render-templates.yml || fail "render templates"
 
+step "render the platform roles and refuse bad settings"
+ansible-playbook -i localhost, -c local tests/render-platform.yml || fail "render platform"
+
 step "power event URL kept out of the output (check mode, --diff)"
 if secret_output="$(ansible-playbook -i localhost, -c local --check --diff tests/power-events-secret.yml 2>&1)"; then
     if grep -q 'secret-id-must-not-be-shown' <<<"$secret_output"; then
@@ -147,7 +148,7 @@ fi
 
 step "ansible-lint"
 if have ansible-lint; then
-    ansible-lint site.yml tests/render-templates.yml || fail ansible-lint
+    ansible-lint site.yml tests/render-templates.yml tests/render-platform.yml || fail ansible-lint
 else
     echo "skipped: ansible-lint not installed (pip install -r requirements-dev.txt)"
 fi

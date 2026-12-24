@@ -21,6 +21,13 @@ base_journald_system_max_use: 200M
 # Keep kernel messages off the TV (tty1 is shared with the kiosk).
 base_quiet_console: true
 
-# Disable SSH password logins. Enable only after key-based login works,
-# otherwise you can lock yourself out.
+# SSH: only these accounts may log in. The administrator has to be one of them. Other roles add their
+# own accounts with a drop-in of their own; sshd adds the lists up.
+base_ssh_allowed_users: "{{ [ansible_user | default('')] | select | list }}"
+# Refuse SSH password logins (true in group_vars/all.yml). The administrator needs an authorised key.
 base_ssh_disable_password_auth: false
+# A changed SSH configuration is taken back after this many seconds, unless a new login works.
+base_ssh_rollback_sec: 300
+
+# Install Debian's security updates every day. Never reboots; a login over SSH says when one is needed.
+base_security_updates: true

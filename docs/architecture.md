@@ -4,7 +4,7 @@ Skylab is the platform that provisions one Debian 13 machine. It is becoming an 
 streaming, AI agents and remote development. **MoonlightOS** is its gaming subsystem: the console under
 the TV.
 
-Today only the core and MoonlightOS exist, and the machine sleeps when nobody plays. Everything marked
+Today the core, MoonlightOS and the account for agents exist. T3 Code and the agents themselves do not. Everything marked
 *planned* below is not built yet; the phase number (S2, S3, …) points to the [roadmap](roadmap.md). The decisions behind this document, with the rejected alternatives, are D1 to
 D12 in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
@@ -29,7 +29,7 @@ flowchart TB
     subgraph sky["Skylab (Debian 13)"]
       core["Core: SSH, journal, console"]
       game["MoonlightOS: gaming subsystem"]
-      agents["Agent host: T3 Code, coding agents, toolchain (planned)"]
+      agents["Agent host: account, network rules, limits; T3 Code and tools (planned)"]
     end
   end
   subgraph lab["Owned by the homelab repository"]
@@ -60,19 +60,21 @@ flowchart TB
 
 | Subsystem | Roles | Purpose | State |
 | --- | --- | --- | --- |
-| Core | `base` | Debian check, SSH, journal, quiet console | in use |
+| Core | `base` | Debian check, SSH, security updates, journal, quiet console | in use |
 | MoonlightOS | `hardware`, `boot`, `moonlight`, `kiosk`, `power` | everything the TV and the controller see, and when the machine sleeps | in use |
-| Agent host | `agent_host`, `t3code` | unprivileged user, workspace, toolchain, T3 Code | planned, S3 and S4 |
+| Agent host | `agent_host` | unprivileged user, workspace, network rules, limits ([`agent-host.md`](agent-host.md)) | built, not yet on the machine (S3) |
+| Agent tools | in `agent_host` and `t3code` | toolchain, T3 Code | planned, S3 and S4 |
 | Operations | `backup`, `observability` | clients of the homelab's backup and monitoring | planned, S6 and S7 |
 
 - The five MoonlightOS roles are one unit. They read each other's variables, share `/etc/moonlightos`
   and notify each other's handlers. `hardware` is one of them because it installs only what the
   picture, the sound and the controller need.
 - A new subsystem gets its own roles and must not depend on MoonlightOS, so that a machine without a TV
-  can use it. `base` still has one line about the kiosk user (`DenyUsers`); S3 moves it out.
-- **Inventory groups select capabilities.** `moonlight_clients` is the gaming capability. S3 adds
-  `agent_hosts` *(planned)*, and a machine that does both is in both groups. Leaving a group does not
-  uninstall anything.
+  can use it. `base` knows neither of them: each role that needs a login adds its own account to the
+  list of SSH users.
+- **Inventory groups select capabilities.** `moonlight_clients` is the gaming capability, `agent_hosts`
+  the account for agents. A machine that does both is in both groups. Leaving a group does not uninstall
+  anything.
 - Shared code is extracted when a second user exists. No role is split, renamed or created empty ahead
   of need.
 
@@ -144,7 +146,7 @@ infrastructure.
 | Network | an interface with DHCP, as Debian installed it | networks, switch ports, firewall, address reservation, DNS |
 | Remote access | accepts SSH | WireGuard, routes and the firewall rule that lets a device in |
 | TV and gaming PC | wakes both, streams from the PC, reports power events | Home Assistant's automation: TV input and power, PC sleep and wake |
-| Agents and T3 Code *(planned)* | everything on the machine | nothing for the laptop |
+| Agents, T3 Code *(planned)* | everything on the machine, also what agents may reach from it | nothing for the laptop |
 | Backups *(planned)* | what is saved, when, and the restore test | the server, storage, access for this machine |
 | Monitoring *(planned)* | exporter, log agent, what may leave the machine | storage, dashboards, alerts |
 
@@ -206,10 +208,10 @@ manages it.
 
 | | |
 | --- | --- |
-| Skylab owns | the SSH server and who may log in: role `base` |
+| Skylab owns | the SSH server and who may log in, with keys only: roles `base` and `agent_host` |
 | Homelab owns | the VPN, the route and the firewall rule for each device |
 | Direction and format | device → Skylab, SSH on TCP 22 |
-| Inputs | `ansible_host`, `ansible_user`, `base_ssh_disable_password_auth` |
+| Inputs | `ansible_host`, `ansible_user`, `base_ssh_allowed_users`, `base_ssh_disable_password_auth`, `agent_host_authorized_keys` |
 | When the VPN is down | no access from outside; SSH inside the house works as far as the firewall allows, and the console is unaffected |
 
 T3 Code *(planned, S4)* listens on loopback and is reached through an SSH port forward, so it needs no

@@ -1,0 +1,24 @@
+---
+# Fails before the SSH configuration changes, when the change would lock the administrator out.
+- name: Validate SSH settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Look up the administrator's account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ansible_user }}"
+
+- name: Look for an authorised key of the administrator
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -l
+      - -f
+      - "{{ ansible_facts['getent_passwd'][ansible_user][4] }}/.ssh/authorized_keys"
+  register: base_ssh_admin_keys
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check that the administrator has a key
+  ansible.builtin.import_tasks: ssh-key-check.yml

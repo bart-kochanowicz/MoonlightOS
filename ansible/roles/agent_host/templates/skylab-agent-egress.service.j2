@@ -1,0 +1,15 @@
+# Managed by Ansible (Skylab).
+[Unit]
+Description=Skylab: network rules for the agent user
+Documentation=file:/etc/skylab/agent-egress.nft
+Before=user@{{ agent_host_uid }}.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/skylab/agent-egress.nft
+ExecReload=/usr/sbin/nft -f /etc/skylab/agent-egress.nft
+ExecStop=/usr/sbin/nft delete table inet skylab_agent
+
+[Install]
+WantedBy=multi-user.target
