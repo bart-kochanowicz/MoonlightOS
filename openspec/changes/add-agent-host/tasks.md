@@ -42,11 +42,11 @@ over the VPN, starts with a dry run and needs the owner's approval.
 ## 6. On the client, over the VPN [HW]
 
 - [x] 6.1 After the first pull request: dry run and full run from `main` with the unchanged inventory. Verify `changed=0` and that the kiosk did not restart (AC-SKY-GROUPS). Done 2026-12-24 from `main` at `b81f038`: dry run `ok=108 changed=0 failed=0`, full run `ok=110 changed=0 failed=0`, kiosk and console with the same start time and restart count as before
-- [ ] 6.2 After the second: dry run with `--diff`, then `--tags base`. Verify that a new login with a key works, that a password, root and the kiosk user are refused (AC-SKY-SSH-KEYS), and that no rollback timer is left
-- [ ] 6.3 Add the host to `agent_hosts`, dry run, then `--tags agent_host`. Verify that the kiosk did not restart, and that the stream, waking the TV and the Home Assistant event still work or show no new error in the journal
-- [ ] 6.4 As the agent user: `sudo`, the kiosk user's home and the webhook URL are refused (AC-SKY-AGENT-USER); GitHub and a package registry answer; the TV, the gaming PC, Home Assistant, the router and an IPv6 neighbour are refused at once, and the journal names them (AC-SKY-EGRESS)
-- [ ] 6.5 Start a server as the agent user on all addresses. Verify that the laptop reaches it through a port forward and not directly
-- [ ] 6.6 Run the full playbook again; verify `changed=0 failed=0` (AC-ANSIBLE-IDEMPOTENT)
+- [x] 6.2 After the second: dry run with `--diff`, then `--tags base`. Verify that a new login with a key works, that a password, root and the kiosk user are refused (AC-SKY-SSH-KEYS), and that no rollback timer is left. Done 2026-12-24 from `main` at `f8887f8`: `ok=25 changed=8 failed=0`; the kiosk did not restart
+- [ ] 6.3 Add the host to `agent_hosts`, dry run, then `--tags agent_host`. Verify that the kiosk did not restart, and that the stream, waking the TV and the Home Assistant event still work or show no new error in the journal. Applied 2026-12-24: `ok=35 changed=21 failed=0`; kiosk and console kept their start time and restart count, no error in the journal. Still to do: a session with the stream, the TV and the event, at home
+- [x] 6.4 As the agent user: `sudo`, the kiosk user's home and the webhook URL are refused (AC-SKY-AGENT-USER); GitHub and a package registry answer; the TV, the gaming PC, Home Assistant, the router and an IPv6 neighbour are refused at once, and the journal names them (AC-SKY-EGRESS). Done 2026-12-24: every refusal took under 60 ms and is in the journal. The TV was off and its address unknown, so another address in its network was used. Without a container, which comes with `add-agent-toolchain`
+- [ ] 6.5 Start a server as the agent user on all addresses. Verify that the laptop reaches it through a port forward and not directly. Half done 2026-12-24: the port forward works. The direct connection timed out, but so did one to a server of the administrator: the homelab's firewall drops it first. Repeat from a device on the machine's own network
+- [x] 6.6 Run the full playbook again; verify `changed=0 failed=0` (AC-ANSIBLE-IDEMPOTENT). Done 2026-12-24: `ok=144 changed=0 failed=0`
 - [ ] 6.7 After two days, verify in the log that automatic updates ran and that nothing outside the security archive was installed
 
 ## 7. With someone at home [HW]

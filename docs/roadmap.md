@@ -3,7 +3,7 @@
 How the MoonlightOS console grows into Skylab, an always-on hub for game streaming, AI agents and
 remote development. **Everything from S2 on is planned, not built**, with two exceptions:
 `power_always_on` already keeps the machine from sleeping (a stopgap that S2 replaces), and the first
-change of S3 is built but not yet on the machine. What exists
+change of S3 is on the machine since 2026-12-24. What exists
 today and how the parts fit together: [`architecture.md`](architecture.md). References D1 to D12 are
 decisions in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
