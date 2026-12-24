@@ -1,0 +1,4 @@
+# Managed by Ansible (Skylab). Without the network rules, no services of the agent user.
+[Unit]
+Requires=skylab-agent-egress.service
+After=skylab-agent-egress.service

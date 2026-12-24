@@ -3,8 +3,8 @@
 # placeholders. Addresses below are from the documentation ranges (RFC 5737) and
 # must not be used as-is.
 #
-# A host gets what its groups ask for (see site.yml). moonlight_clients is the gaming client. A second
-# group for AI agents, agent_hosts, is planned; until then leave it out.
+# A host gets what its groups ask for (see site.yml): moonlight_clients is the gaming client, agent_hosts an
+# account for AI agents (docs/agent-host.md). A machine can be in both.
 all:
   children:
     moonlight_clients:
@@ -15,3 +15,6 @@ all:
           # Sunshine host as reachable from the client VLAN. Used only by the
           # diagnostics script (port checks); Moonlight stores paired hosts itself.
           kiosk_sunshine_host: 198.51.100.20
+    # agent_hosts:
+    #   hosts:
+    #     tv-client:

@@ -1,0 +1,32 @@
+---
+# A role's asserts must refuse these settings. Included once per entry of platform_refused.
+# set_fact, because it outranks the include_vars used to load the role defaults.
+- name: Try {{ refused.name }}
+  block:
+    - name: Remember the good settings ({{ refused.name }})
+      ansible.builtin.set_fact:
+        platform_restore: "{{ platform_restore | default({}) | combine({item: lookup('ansible.builtin.vars', item)}) }}"
+      loop: "{{ refused.vars | list }}"
+
+    - name: Set the bad settings ({{ refused.name }})
+      ansible.builtin.set_fact:
+        "{{ item.key }}": "{{ item.value }}"
+      loop: "{{ refused.vars | dict2items }}"
+
+    - name: Run the asserts ({{ refused.name }})
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/{{ refused.tasks }}"
+
+    - name: Note that the setting was accepted ({{ refused.name }})
+      ansible.builtin.set_fact:
+        platform_accepted: "{{ platform_accepted + [refused.name] }}"
+  rescue:
+    - name: Check that an assert refused it, not a mistake in the test ({{ refused.name }})
+      ansible.builtin.assert:
+        that: ansible_failed_task.action is search('assert')
+        fail_msg: "{{ ansible_failed_result.msg | default('unknown failure') }}"
+        quiet: true
+  always:
+    - name: Restore the good settings ({{ refused.name }})
+      ansible.builtin.set_fact:
+        "{{ item.key }}": "{{ item.value }}"
+      loop: "{{ platform_restore | dict2items }}"

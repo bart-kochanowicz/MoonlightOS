@@ -1,14 +1,15 @@
 # Skylab roadmap
 
 How the MoonlightOS console grows into Skylab, an always-on hub for game streaming, AI agents and
-remote development. **Everything from S2 on is planned, not built**, except that
-`power_always_on` already keeps the machine from sleeping (a stopgap that S2 replaces). What exists
+remote development. **Everything from S2 on is planned, not built**, with two exceptions:
+`power_always_on` already keeps the machine from sleeping (a stopgap that S2 replaces), and the first
+change of S3 is built but not yet on the machine. What exists
 today and how the parts fit together: [`architecture.md`](architecture.md). References D1 to D12 are
 decisions in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
 Phases are numbered S1 to S9, so they are not confused with phases 0 to 3 of
 [`implementation-plan.md`](implementation-plan.md), which remain the plan and record of the gaming
-subsystem. Each phase is one OpenSpec change (S3 may need two), proposed when it is ready to build. A
+subsystem. Each phase is one OpenSpec change (S3 has two), proposed when it is ready to build. A
 phase that waits for hardware or for the homelab has no open change. A phase's change also updates this
 file: it holds scope, order and dependencies, not designs.
 
@@ -87,14 +88,15 @@ Acceptance [HW], with `power_mode: always_on`:
 | | |
 | --- | --- |
 | Objective | A safe, reproducible place for agents to work |
+| Changes | 1. `add-agent-host`: groups, account, network rules, limits, SSH, security updates; see [`agent-host.md`](agent-host.md) for how it works. 2. `add-agent-toolchain` *(not proposed yet)*: Git, GitHub CLI, containers, the pinned tools |
 | Motivation | Agents run generated and third-party code. The boundary has to exist before the tools |
 | Scope | Inventory group `agent_hosts` and one play per group (D1), as a first step that changes nothing on the client; agent user without sudo, lingering, private home; workspace layout; SSH keys only and an explicit list of users; egress rule for the agent user; baseline slice settings; Git, GitHub CLI, rootless containers; pinned toolchain (Node.js, pnpm, Python, uv, Ansible, Playwright's system packages; Terraform, kubectl and Helm as tools without credentials); security updates |
 | Non-goals | T3 Code and the agents' CLIs; tuning; infrastructure credentials; local models |
 | Dependencies | S1. Independent of S2 |
 | Homelab | None |
-| Risks | Lock-out when password logins go off: key login is checked first and the current session is kept open. The egress rule blocks something needed: exceptions in the inventory, refusals logged |
+| Risks | Lock-out when password logins go off: the key is checked first, and a timer on the machine takes an SSH change back unless a new login works. The egress rule blocks something needed: exceptions in the inventory, refusals logged |
 | Local validation | Render tests with and without each group; checks that versions are pinned, that the agent user is in no privileged group, and that the example inventory parses |
-| Rollback | Take the host out of `agent_hosts`, disable lingering for the user; the gaming play is untouched |
+| Rollback | The removal steps in [`agent-host.md`](agent-host.md#removing-it); leaving the group alone changes nothing. The gaming play is untouched |
 
 Workspace in the agent user's home:
 
@@ -233,13 +235,14 @@ Blocked until a replacement has been bought.
 ## Cross-repository dependencies
 
 What the homelab repository has to provide, and when. Nothing here is requested before the phase starts.
-The request then says what is needed, from which address, to which port and why. A homelab change that
-touches Skylab (address, DNS, firewall, webhook) is announced to whoever works on this repository before
-it is applied.
+A request is a GitHub issue in the repository that has to act, and says what is needed, from which address, to
+which port and why. Both repositories are public, so real addresses and names go to the owner instead. A
+homelab change that touches Skylab (address, DNS, firewall, webhook) gets an issue here before it is applied.
 
 | Phase | Homelab change | State on 2026-12-23 |
 | --- | --- | --- |
 | S2 | none | the webhook and its automation are in place |
+| S3 | none | agents need no private service, and the machine refuses their traffic itself |
 | S4 | none for the laptop; a rule and a route for each further device | in place for the laptop: SSH rule and route over the VPN (homelab PRs #287 and #290), with key login and a port forward to loopback tested from outside |
 | S6 | backup repository, credentials, server and firewall access | the server accepts only the cluster's nodes |
 | S7 | scrape rule or authenticated endpoint, dashboards, alerts | ingress is denied by default |

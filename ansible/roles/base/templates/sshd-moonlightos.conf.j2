@@ -5,5 +5,6 @@ KbdInteractiveAuthentication no
 {% if base_ssh_disable_password_auth | bool %}
 PasswordAuthentication no
 {% endif %}
-# The kiosk account never logs in over SSH; use "sudo -iu <kiosk user>" instead.
-DenyUsers {{ kiosk_user | default('moonlight') }}
+# Nobody else logs in over SSH, the kiosk account included; use "sudo -iu <user>" instead. Other files
+# in this directory may add accounts: sshd adds the lists up.
+AllowUsers {{ base_ssh_allowed_users | join(' ') }}

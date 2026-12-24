@@ -94,7 +94,8 @@ The timer runs on the machine, so it also works when the VPN or the laptop is wh
 
 One nftables table of its own, `skylab_agent`, with one output chain. In order: everybody else passes;
 loopback passes; DNS to the machine's own servers passes; exceptions from the inventory pass; all other IPv6
-and all private, shared, link-local and multicast IPv4 is logged (rate-limited) and rejected.
+and all private, shared, link-local, multicast and reserved IPv4 is logged (rate-limited) and rejected, TCP with a
+reset: the ICMP answer alone took a second to end an attempt over IPv6.
 
 - **User IDs.** The account's ID and its range of subordinate IDs are fixed in the role, because a container
   that shares the host's network opens connections under a subordinate ID. A rule for the account's ID alone
@@ -125,10 +126,16 @@ shell. That is an administrator doing repairs, not an agent.
 
 ### 6. Limits on the user slice
 
-A drop-in for `user-<id>.slice` sets `MemoryHigh` 60%, `MemoryMax` 75%, `MemorySwapMax` 2 GB and `TasksMax`
-4096. All are variables. At 75% about 2 GB remain for the console, SSH and the system, and a stream uses less
-than that today. Percentages follow the machine when it is replaced (S9). CPU and I/O weights wait for
-measurements in S5.
+A drop-in for `user-<id>.slice` sets `MemoryMax` 75%, `MemorySwapMax` 2 GB and `TasksMax` 4096. All are
+variables. At 75% about 2 GB remain for the console, SSH and the system, and a stream uses less than that
+today. Percentages follow the machine when it is replaced (S9). CPU and I/O weights wait for measurements in
+S5.
+
+- Rejected after the rehearsal: a `MemoryHigh` of 60% below the maximum. The kernel slows a process down so
+  much above it that a runaway one never reached the maximum in six minutes, and every other process of the
+  account hung with it. With the maximum alone it is stopped within seconds.
+- Changed limits need a push: after a `daemon-reload` a running slice keeps the old ones until something
+  starts in it, so the role starts `/bin/true` there.
 
 Files in `/tmp` count as memory of the process that writes them, so they are inside the limit. Large build
 directories belong in the home directory; the documentation says so.
@@ -141,7 +148,8 @@ the kiosk user could not write. With 213 GB free this waits for the disk alert i
 `agent`, with a fixed user ID, a locked password, `/bin/bash`, home mode 0700, no supplementary groups,
 lingering on, and `~/src` for clones. The administrator enters with
 `sudo machinectl shell agent@`, which gives a proper user session. Public keys for logins from the laptop
-come from the private inventory; without one the account has no SSH access.
+come from the private inventory; without one the account has no SSH access. They are in
+`/etc/skylab/agent-authorized-keys`, which belongs to root, so an agent cannot let anybody else in.
 
 A login name says nothing about the owner, so it can be a public default and stays configurable.
 

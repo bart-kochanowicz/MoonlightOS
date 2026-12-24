@@ -1,0 +1,14 @@
+---
+# Input: agent_host_accounts, what getent says ({name: [password, uid, ...]}). The network rules match
+# numbers: with somebody else's ID they would cut off that account.
+- name: Refuse a user ID that belongs to another account
+  ansible.builtin.assert:
+    that:
+      - >-
+        agent_host_accounts | dict2items | rejectattr('key', 'equalto', agent_host_user)
+        | selectattr('value.1', 'equalto', agent_host_uid | string) | list | length == 0
+      - agent_host_user not in agent_host_accounts or agent_host_accounts[agent_host_user][1] == agent_host_uid | string
+    fail_msg: >-
+      User ID {{ agent_host_uid }} belongs to another account, or {{ agent_host_user }} exists with a
+      different ID. Set agent_host_uid.
+    quiet: true

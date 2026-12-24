@@ -1,7 +1,7 @@
 ---
 # Skylab: the base system on every host, then what the host's inventory groups ask for.
 #   moonlight_clients   MoonlightOS, the gaming subsystem: a Moonlight Qt kiosk on the TV
-#   agent_hosts         planned: a place for AI agents to work (openspec/changes/add-agent-host)
+#   agent_hosts         an account for AI agents, with network rules and limits (docs/agent-host.md)
 #
 #   ansible-playbook site.yml                  # full run
 #   ansible-playbook site.yml --tags kiosk     # one role
@@ -27,3 +27,10 @@
       tags: [kiosk]
     - role: power
       tags: [power]
+
+- name: Configure agent hosts
+  hosts: agent_hosts
+  become: true
+  roles:
+    - role: agent_host
+      tags: [agent_host]

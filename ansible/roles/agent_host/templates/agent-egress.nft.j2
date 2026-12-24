@@ -1,0 +1,47 @@
+# Managed by Ansible (Skylab). Loaded by skylab-agent-egress.service.
+# Network rules for the agent user and its containers: the Internet and DNS, nothing on private
+# networks. Only packets of these user IDs are looked at; everybody else, and the kernel, passes.
+table inet skylab_agent
+delete table inet skylab_agent
+
+table inet skylab_agent {
+    set private4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            10.0.0.0/8,
+            100.64.0.0/10,
+            169.254.0.0/16,
+            172.16.0.0/12,
+            192.168.0.0/16,
+            224.0.0.0/4,
+            240.0.0.0/4
+        }
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid { {{ agent_host_uid }}, {{ agent_host_subid_start }}-{{ agent_host_subid_start | int + agent_host_subid_count | int - 1 }} } jump agent
+    }
+
+    chain agent {
+        oif "lo" accept
+{% if agent_host_dns_servers | length > 0 %}
+        ip daddr { {{ agent_host_dns_servers | join(', ') }} } meta l4proto { tcp, udp } th dport 53 accept
+{% endif %}
+{% for rule in agent_host_egress_allow %}
+        ip daddr {{ rule.address }} {{ rule.protocol }} dport {{ rule.port }} accept
+{% endfor %}
+        # No "established" rule on purpose: it would let agents answer the home network, and so publish
+        # their servers there. SSH logins work without it, because sshd's sockets belong to root.
+        meta nfproto ipv6 goto refuse
+        ip daddr @private4 goto refuse
+    }
+
+    chain refuse {
+        limit rate 6/minute burst 10 packets log prefix "skylab-agent-egress "
+        # A reset ends a TCP attempt at once over both IPv4 and IPv6.
+        meta l4proto tcp counter reject with tcp reset
+        counter reject with icmpx admin-prohibited
+    }
+}

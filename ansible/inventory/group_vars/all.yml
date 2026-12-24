@@ -1,0 +1,8 @@
+---
+# Settings for every Skylab host, whatever its groups. They override the role defaults.
+# Per-host values (addresses, accounts, keys) belong in inventory/hosts.yml or host_vars/, both ignored
+# by Git.
+
+# --- SSH ---------------------------------------------------------------------------
+# Keys only. A run refuses to turn passwords off while the administrator has no key on the machine.
+base_ssh_disable_password_auth: true

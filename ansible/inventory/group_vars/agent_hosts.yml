@@ -1,0 +1,11 @@
+---
+# Settings for hosts where AI agents work (docs/agent-host.md). They override the role defaults.
+# Public keys for logins as the agent user belong in host_vars/<host>.yml:
+#   agent_host_authorized_keys:
+#     - ssh-ed25519 AAAA... laptop
+
+# --- Network -----------------------------------------------------------------------
+# Agents reach the Internet and the machine's DNS servers, and nothing on private networks. Exceptions,
+# one address, protocol and port each; real addresses belong in host_vars:
+#   - { address: 192.0.2.30, protocol: tcp, port: 443 }
+agent_host_egress_allow: []

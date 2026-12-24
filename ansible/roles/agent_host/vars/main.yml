@@ -1,0 +1,14 @@
+---
+# Derived, do not override.
+agent_host_home: "/home/{{ agent_host_user }}"
+agent_host_dns_servers: >-
+  {{ ansible_facts['dns']['nameservers'] | default([])
+     | select('match', '^([0-9]{1,3}[.]){3}[0-9]{1,3}$') | reject('match', '^127[.]') | list }}
+# Keys are outside the home, so an agent cannot let anybody in.
+agent_host_sshd_dropin: |
+  # Managed by Ansible (Skylab). Adds to the AllowUsers of 10-moonlightos.conf.
+  AllowUsers {{ agent_host_user }}
+  Match User {{ agent_host_user }}
+      AuthorizedKeysFile /etc/skylab/agent-authorized-keys
+      PasswordAuthentication no
+  Match all

@@ -1,0 +1,165 @@
+---
+- name: Validate the agent host settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Check that the machine has a DNS server for the rules
+  ansible.builtin.assert:
+    that: ansible_facts['dns']['nameservers'] | default([]) | length > 0
+    fail_msg: "/etc/resolv.conf names no DNS server, so the agent user could not resolve any name."
+    quiet: true
+
+- name: Read the accounts
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Check that the user ID is free
+  ansible.builtin.import_tasks: validate-account.yml
+  vars:
+    agent_host_accounts: "{{ ansible_facts['getent_passwd'] }}"
+
+- name: Install agent host packages
+  ansible.builtin.apt:
+    name: "{{ agent_host_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# --- Rules and limits first: they are in place before the account can run anything -------------------
+- name: Create the Skylab configuration directory
+  ansible.builtin.file:
+    path: /etc/skylab
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the agent network rules
+  ansible.builtin.template:
+    src: agent-egress.nft.j2
+    dest: /etc/skylab/agent-egress.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload the agent network rules
+
+- name: Install the unit for the agent network rules
+  ansible.builtin.template:
+    src: skylab-agent-egress.service.j2
+    dest: /etc/systemd/system/skylab-agent-egress.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: agent_host_egress_unit
+  notify: Reload systemd for the agent host
+
+- name: Create the drop-in directories for the agent user
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "user@{{ agent_host_uid }}.service.d"
+    - "user-{{ agent_host_uid }}.slice.d"
+
+- name: Start the agent user's services only with the rules loaded
+  ansible.builtin.template:
+    src: user-service.conf.j2
+    dest: "/etc/systemd/system/user@{{ agent_host_uid }}.service.d/50-skylab-agent.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for the agent host
+
+- name: Limit the memory and processes of the agent user
+  ansible.builtin.template:
+    src: user-slice.conf.j2
+    dest: "/etc/systemd/system/user-{{ agent_host_uid }}.slice.d/50-skylab-agent.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for the agent host
+    - Apply the agent limits
+
+- name: Apply changed units now
+  ansible.builtin.meta: flush_handlers
+
+- name: Load the agent network rules now and at boot
+  ansible.builtin.systemd_service:
+    name: skylab-agent-egress.service
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and agent_host_egress_unit is changed)
+
+# --- Account -------------------------------------------------------------------------------------------
+- name: Create the agent group
+  ansible.builtin.group:
+    name: "{{ agent_host_user }}"
+    gid: "{{ agent_host_uid }}"
+
+# groups: "" also takes the account out of any group it was added to by hand.
+- name: Create the agent user
+  ansible.builtin.user:
+    name: "{{ agent_host_user }}"
+    uid: "{{ agent_host_uid }}"
+    group: "{{ agent_host_user }}"
+    groups: ""
+    comment: Skylab agents
+    home: "{{ agent_host_home }}"
+    shell: /bin/bash
+    password: "!"
+
+- name: Fix the subordinate ID range the network rules name
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^{{ agent_host_user }}:"
+    line: "{{ agent_host_user }}:{{ agent_host_subid_start }}:{{ agent_host_subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [/etc/subuid, /etc/subgid]
+
+- name: Create the home and the workspace
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "0700"
+  loop:
+    - "{{ agent_host_home }}"
+    - "{{ agent_host_home }}/src"
+
+- name: Install the keys that may log in as the agent user
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (Skylab): agent_host_authorized_keys
+      {{ agent_host_authorized_keys | join('\n') }}
+    dest: /etc/skylab/agent-authorized-keys
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Let the agent user log in over SSH
+  ansible.builtin.include_role:
+    name: base
+    tasks_from: ssh-dropin.yml
+  vars:
+    base_ssh_dropin_path: /etc/ssh/sshd_config.d/20-skylab-agent.conf
+    base_ssh_dropin_content: "{{ agent_host_sshd_dropin }}"
+
+- name: Run the agent user's services without a login
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ agent_host_user }}"
+    creates: "/var/lib/systemd/linger/{{ agent_host_user }}"
+
+# Lingering starts it at boot. This brings it back after the rules were stopped or failed to load.
+- name: Check that the agent user's services run
+  ansible.builtin.systemd_service:
+    name: "user@{{ agent_host_uid }}.service"
+    state: started
+  when: not (ansible_check_mode and agent_host_egress_unit is changed)

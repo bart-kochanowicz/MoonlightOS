@@ -1,0 +1,26 @@
+---
+# Installs one sshd drop-in as "commit confirmed": it is taken back by a timer on the machine unless a
+# new login works. Input: base_ssh_dropin_path, base_ssh_dropin_content. Also used by agent_host.
+- name: Compare the SSH configuration ({{ base_ssh_dropin_path | basename }})
+  ansible.builtin.copy:
+    content: "{{ base_ssh_dropin_content }}"
+    dest: "{{ base_ssh_dropin_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  check_mode: true
+  register: base_ssh_pending
+
+# Armed by an earlier run that lost its connection: its change still needs the new login.
+- name: Look for a rollback that is still waiting
+  ansible.builtin.command: systemctl status --no-pager skylab-ssh-rollback.timer
+  register: base_ssh_rollback_timer
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Change the SSH configuration and prove it with a new login
+  ansible.builtin.include_tasks: ssh-confirm.yml
+  when:
+    - not ansible_check_mode
+    - base_ssh_pending is changed or base_ssh_rollback_timer.rc == 0

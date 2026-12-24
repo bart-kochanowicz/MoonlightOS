@@ -1,0 +1,170 @@
+---
+# Offline test of the roles base and agent_host: render templates on the controller, check the result
+# and check that bad settings are refused. No target host is touched.
+#
+#   ansible-playbook -i localhost, -c local tests/render-platform.yml
+- name: Render platform templates locally
+  hosts: localhost
+  gather_facts: false
+  vars:
+    render_root: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/skylab-render"
+    roles_dir: "{{ playbook_dir }}/../roles"
+    ansible_user: hubadmin
+    platform_accepted: []
+    platform_refused:
+      - { name: administrator not on the list, tasks: base/tasks/validate.yml, vars: { base_ssh_allowed_users: [other] } }
+      - { name: empty list, tasks: base/tasks/validate.yml, vars: { base_ssh_allowed_users: [] } }
+      - { name: list as text, tasks: base/tasks/validate.yml, vars: { base_ssh_allowed_users: hubadmin } }
+      - { name: root on the list, tasks: base/tasks/validate.yml, vars: { base_ssh_allowed_users: [hubadmin, root] } }
+      - { name: pattern on the list, tasks: base/tasks/validate.yml, vars: { base_ssh_allowed_users: [hubadmin, "*"] } }
+      - { name: short rollback, tasks: base/tasks/validate.yml, vars: { base_ssh_rollback_sec: 10 } }
+      - { name: updates as text, tasks: base/tasks/validate.yml, vars: { base_security_updates: "maybe" } }
+      - name: passwords off and no key
+        tasks: base/tasks/ssh-key-check.yml
+        vars: { base_ssh_disable_password_auth: true, base_ssh_admin_keys: { rc: 255 } }
+      - { name: agent is root, tasks: agent_host/tasks/validate.yml, vars: { agent_host_user: root } }
+      - { name: agent is the administrator, tasks: agent_host/tasks/validate.yml, vars: { agent_host_user: hubadmin } }
+      - { name: agent is the kiosk user, tasks: agent_host/tasks/validate.yml, vars: { agent_host_user: moonlight } }
+      - { name: system user ID, tasks: agent_host/tasks/validate.yml, vars: { agent_host_uid: 100 } }
+      - { name: key as text, tasks: agent_host/tasks/validate.yml, vars: { agent_host_authorized_keys: "ssh-ed25519 AAAAexample laptop" } }
+      - { name: not a key, tasks: agent_host/tasks/validate.yml, vars: { agent_host_authorized_keys: [laptop] } }
+      - name: exception for a network
+        tasks: agent_host/tasks/validate.yml
+        vars: { agent_host_egress_allow: [{ address: 192.0.2.0/24, protocol: tcp, port: 443 }] }
+      - name: exception for all ports
+        tasks: agent_host/tasks/validate.yml
+        vars: { agent_host_egress_allow: [{ address: 192.0.2.30, protocol: tcp, port: 0 }] }
+      - name: exception for any protocol
+        tasks: agent_host/tasks/validate.yml
+        vars: { agent_host_egress_allow: [{ address: 192.0.2.30, protocol: ip, port: 443 }] }
+      - { name: limit without a unit, tasks: agent_host/tasks/validate.yml, vars: { agent_host_memory_max: 75 } }
+      - name: user ID of another account
+        tasks: agent_host/tasks/validate-account.yml
+        vars: { agent_host_uid: 1000 }
+      - name: agent exists with another ID
+        tasks: agent_host/tasks/validate-account.yml
+        vars: { agent_host_uid: 1200 }
+  tasks:
+    - name: Load role defaults and derived values
+      ansible.builtin.include_vars:
+        file: "{{ roles_dir }}/{{ item }}"
+      loop:
+        - base/defaults/main.yml
+        - agent_host/defaults/main.yml
+        - agent_host/vars/main.yml
+
+    - name: Load the settings for every host
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../inventory/group_vars/all.yml"
+
+    - name: Set what the machine would report
+      ansible.builtin.set_fact:
+        ansible_facts:
+          dns: { nameservers: [192.0.2.1, 127.0.0.53, "2001:db8::1"] }
+        base_ssh_admin_keys: { rc: 0 }
+        agent_host_accounts:
+          root: [x, "0"]
+          hubadmin: [x, "1000"]
+          agent: [x, "1100"]
+        agent_host_authorized_keys: [ssh-ed25519 AAAAexample laptop]
+
+    - name: Accept the default settings
+      ansible.builtin.include_tasks: "{{ roles_dir }}/{{ item }}"
+      loop:
+        - base/tasks/validate.yml
+        - base/tasks/ssh-key-check.yml
+        - agent_host/tasks/validate.yml
+        - agent_host/tasks/validate-account.yml
+
+    - name: Refuse bad settings
+      ansible.builtin.include_tasks: platform-refuse.yml
+      loop: "{{ platform_refused }}"
+      loop_control:
+        loop_var: refused
+        label: "{{ refused.name }}"
+
+    - name: Check that every bad setting was refused
+      ansible.builtin.assert:
+        that: platform_accepted | length == 0
+        fail_msg: "accepted: {{ platform_accepted | join(', ') }}"
+        quiet: true
+
+    - name: Create the render directory
+      ansible.builtin.file:
+        path: "{{ render_root }}"
+        state: directory
+        mode: "0755"
+
+    - name: Add an exception to the network rules
+      ansible.builtin.set_fact:
+        agent_host_egress_allow:
+          - { address: 192.0.2.30, protocol: tcp, port: 443 }
+
+    - name: Render templates
+      ansible.builtin.template:
+        src: "{{ roles_dir }}/{{ item }}"
+        dest: "{{ render_root }}/{{ item | basename | splitext | first }}"
+        mode: "0644"
+      loop:
+        - base/templates/sshd-moonlightos.conf.j2
+        - base/templates/apt-security-updates.conf.j2
+        - agent_host/templates/agent-egress.nft.j2
+        - agent_host/templates/skylab-agent-egress.service.j2
+        - agent_host/templates/user-service.conf.j2
+        - agent_host/templates/user-slice.conf.j2
+
+    - name: Read the files whose content matters
+      ansible.builtin.set_fact:
+        base_text: "{{ lookup('ansible.builtin.pipe', 'cat ' ~ roles_dir ~ '/base/tasks/*.yml ' ~ roles_dir ~ '/base/templates/*') }}"
+        sshd: "{{ lookup('ansible.builtin.file', render_root ~ '/sshd-moonlightos.conf') }}"
+        apt: "{{ lookup('ansible.builtin.file', render_root ~ '/apt-security-updates.conf') }}"
+        rules: "{{ lookup('ansible.builtin.file', render_root ~ '/agent-egress.nft') }}"
+        unit: "{{ lookup('ansible.builtin.file', render_root ~ '/skylab-agent-egress.service') }}"
+        user_service: "{{ lookup('ansible.builtin.file', render_root ~ '/user-service.conf') }}"
+        user_slice: "{{ lookup('ansible.builtin.file', render_root ~ '/user-slice.conf') }}"
+        agent_tasks: "{{ lookup('ansible.builtin.file', roles_dir ~ '/agent_host/tasks/main.yml') | from_yaml }}"
+
+    - name: Check SSH and security updates
+      ansible.builtin.assert:
+        that:
+          - "'AllowUsers hubadmin\n' in sshd ~ '\n'"
+          - "'PasswordAuthentication no' in sshd"
+          - "'KbdInteractiveAuthentication no' in sshd"
+          - "'PermitRootLogin no' in sshd"
+          - "'DenyUsers' not in sshd"
+          - "'kiosk_' not in base_text"
+          - agent_host_sshd_dropin is search('(?m)^AllowUsers agent$')
+          - "'#clear Unattended-Upgrade::Origins-Pattern;' in apt"
+          - apt | regex_findall('"origin=[^"]*"') == ['"origin=Debian,codename=${distro_codename}-security,label=Debian-Security"']
+          - "'Automatic-Reboot \"false\"' in apt"
+        quiet: true
+
+    - name: Check the network rules
+      ansible.builtin.assert:
+        that:
+          - "'meta skuid { 1100, 1000000-1065535 } jump agent' in rules"
+          - "'ip daddr { 192.0.2.1 } meta l4proto { tcp, udp } th dport 53 accept' in rules"
+          - "'ip daddr 192.0.2.30 tcp dport 443 accept' in rules"
+          # Exceptions come before the refusals, and all IPv6 is refused.
+          - rules.index('dport 443 accept') < rules.index('meta nfproto ipv6 goto refuse')
+          - rules.index('meta nfproto ipv6 goto refuse') < rules.index('ip daddr @private4 goto refuse')
+          - rules is not search('(?m)^[^#]*(ct state|established)')
+          - "'flush ruleset' not in rules"
+        quiet: true
+
+    - name: Check the units and the account
+      ansible.builtin.assert:
+        that:
+          - "'Requires=skylab-agent-egress.service' in user_service"
+          - "'After=skylab-agent-egress.service' in user_service"
+          - "'RemainAfterExit=yes' in unit"
+          - "'MemoryHigh' not in user_slice"
+          - "'MemoryMax=75%' in user_slice"
+          - "'MemorySwapMax=2G' in user_slice"
+          - "'TasksMax=4096' in user_slice"
+          - agent_account.groups == ''
+          - agent_account.password == '!'
+          - agent_account.append is not defined
+        quiet: true
+      vars:
+        agent_account: "{{ (agent_tasks | selectattr('name', 'equalto', 'Create the agent user') | first)['ansible.builtin.user'] }}"

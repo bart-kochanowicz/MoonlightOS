@@ -1,0 +1,29 @@
+---
+# Site settings: inventory/group_vars/agent_hosts.yml, keys and real addresses in host_vars.
+
+# --- Account -------------------------------------------------------------------------
+agent_host_user: agent
+# Fixed, because the network rules and the limits name the numbers. The subordinate range belongs to
+# containers of the agent user; a container on the machine's network connects under one of these IDs.
+agent_host_uid: 1100
+agent_host_subid_start: 1000000
+agent_host_subid_count: 65536
+# Public keys that may log in over SSH as the agent user. Empty: no SSH login.
+agent_host_authorized_keys: []
+
+# --- Network -------------------------------------------------------------------------
+# Exceptions to "nothing on private networks": address (IPv4), protocol (tcp or udp) and port.
+agent_host_egress_allow: []
+
+# --- Limits ---------------------------------------------------------------------------
+# For everything the agent user runs, together. At the memory limit the kernel stops the largest process.
+# No MemoryHigh on purpose: it slows a runaway process down so much that it never gets to the limit, and
+# every other process of the account with it. Tuning against a stream is phase S5.
+agent_host_memory_max: 75%
+agent_host_swap_max: 2G
+agent_host_tasks_max: 4096
+
+agent_host_packages:
+  - nftables
+  - systemd-container # machinectl shell: a proper user session for the agent user
+  - dbus-user-session # systemd --user services
