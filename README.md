@@ -219,7 +219,8 @@ scripts/
   make-tv-edid.py             makes a pinned TV EDID with a lower 4K60 pixel clock, for weak DP-to-HDMI links
 artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
-  site.yml                    base → hardware → boot → moonlight → kiosk → power
+  site.yml                    base on every host, then for the group moonlight_clients:
+                              hardware → boot → moonlight → kiosk → power
   inventory/hosts.example.yml example inventory (documentation addresses only)
   inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum,
                               boot screen, power)
@@ -243,7 +244,8 @@ ansible/
                               sleep during a stream (host-sleep)
   tests/                      offline tests: renders the templates and checks them (kiosk, boot, power);
                               power-notify, kiosk-session, kiosk-console, pad-sleep, host-sleep,
-                              moonlightos-splash and the Moonlight patches with stubs
+                              moonlightos-splash and the Moonlight patches with stubs; which roles each
+                              inventory group gets
 ```
 
 </details>

@@ -318,6 +318,19 @@ older criteria are kept as a record and no longer apply.
 | AC-KIOSK-CONSOLE-WAKE | Console mode: every sleep (pad off, Home hold, host-away sleep, `systemctl suspend`) ends on the loading screen, and the pad wake shows it as the first picture, then Big Picture, with no menu in between (record pad on → stream). |
 | AC-KIOSK-CONSOLE-MENU | Console mode: Start+Select+LB+RB in a stream or on the loading screen opens the menu, which stays until the next boot or wake; with the host off the loading screen shows "The PC is not answering. Press Start+Select+LB+RB for the menu." after `kiosk_start_host_wait_sec`; the app quitting on the host restarts it once, twice within 2 minutes opens the menu; two errors in a row open the menu. |
 
+## Platform phase S3: agent host  [LOCAL] + [HW]
+
+In progress, OpenSpec change `add-agent-host`; only the inventory groups exist so far. Scope and order:
+[`roadmap.md`](roadmap.md). The AC-SKY-* criteria belong to the Skylab platform, not to MoonlightOS.
+
+| ID | Criterion | How to check |
+| --- | --- | --- |
+| AC-SKY-GROUPS | Introducing the inventory groups alone reports `changed=0` on the running client, and the kiosk does not restart | [HW] the first playbook run after the groups are merged, with the unchanged private inventory |
+| AC-SKY-PROFILE | A gaming-only and an agents-only inventory each apply only their own roles, and an agents-only run works on a clean Debian 13 machine | [LOCAL] `ansible/tests/test-profiles.py`; the run on a disposable machine |
+| AC-SKY-AGENT-USER | The agent user cannot use sudo, read the kiosk user's home or the webhook URL, or reach a system container socket | [HW] |
+| AC-SKY-EGRESS | As the agent user, also from a container: GitHub and a package registry answer; the TV, the gaming PC, Home Assistant, the router and IPv6 neighbours are refused | [HW]; the container part comes with the change `add-agent-toolchain` |
+| AC-SKY-SSH-KEYS | Password logins are refused; the administrator and the agent user log in with keys; the kiosk user and root do not | [HW] |
+
 ## Separate extensions (not part of the MVP)
 
 | Extension | Notes |

@@ -1,15 +1,22 @@
 ---
-# MoonlightOS: configure a Debian 13 client as a Moonlight Qt kiosk.
+# Skylab: the base system on every host, then what the host's inventory groups ask for.
+#   moonlight_clients   MoonlightOS, the gaming subsystem: a Moonlight Qt kiosk on the TV
+#   agent_hosts         planned: a place for AI agents to work (openspec/changes/add-agent-host)
 #
 #   ansible-playbook site.yml                  # full run
 #   ansible-playbook site.yml --tags kiosk     # one role
 #   ansible-playbook site.yml --check --diff   # dry run (see docs/implementation-plan.md, idempotency)
-- name: Configure MoonlightOS clients
-  hosts: moonlight_clients
+- name: Configure the base system
+  hosts: moonlight_clients:agent_hosts
   become: true
   roles:
     - role: base
       tags: [base]
+
+- name: Configure MoonlightOS clients
+  hosts: moonlight_clients
+  become: true
+  roles:
     - role: hardware
       tags: [hardware]
     - role: boot
