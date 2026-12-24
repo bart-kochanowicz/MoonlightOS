@@ -328,7 +328,8 @@ In progress, OpenSpec change `add-agent-host`; only the inventory groups exist s
 | AC-SKY-GROUPS | Introducing the inventory groups alone reports `changed=0` on the running client, and the kiosk does not restart | [HW] the first playbook run after the groups are merged, with the unchanged private inventory |
 | AC-SKY-PROFILE | A gaming-only and an agents-only inventory each apply only their own roles, and an agents-only run works on a clean Debian 13 machine | [LOCAL] `ansible/tests/test-profiles.py`; the run on a disposable machine |
 | AC-SKY-AGENT-USER | The agent user cannot use sudo, read the kiosk user's home or the webhook URL, or reach a system container socket | [HW] |
-| AC-SKY-EGRESS | As the agent user, also from a container: GitHub and a package registry answer; the TV, the gaming PC, Home Assistant, the router and IPv6 neighbours are refused | [HW]; the container part comes with the change `add-agent-toolchain` |
+| AC-SKY-EGRESS | As the agent user, also from a container: GitHub and a package registry answer; the TV, the gaming PC, Home Assistant, the router and IPv6 neighbours are refused | [HW] |
+| AC-SKY-TOOLCHAIN | As the agent user, the checks of this repository and of the homelab repository run from fresh clones, without `sudo` and without credentials; a repository's own tool versions come first | [LOCAL] the pins, `ansible/tests/test-agent-tools.py`; [HW] the runs |
 | AC-SKY-SSH-KEYS | Password logins are refused; the administrator and the agent user log in with keys; the kiosk user and root do not | [HW] |
 
 ## Separate extensions (not part of the MVP)

@@ -9,7 +9,7 @@ phases:
 | --- | --- | --- |
 | **MoonlightOS** | the gaming subsystem: a games console under the TV that streams from the gaming PC | in daily use; the guide is below |
 | Always-on operation | the machine stays up while the console sleeps and wakes on top of it | partly: the machine no longer sleeps, the console on top of it is planned ([roadmap](docs/roadmap.md), S2) |
-| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4). First part in place: an account with a boundary around it ([`docs/agent-host.md`](docs/agent-host.md)) |
+| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4). In place so far: an account with a boundary around it ([`docs/agent-host.md`](docs/agent-host.md)) |
 
 How the parts fit together, what the homelab around it provides, and which name belongs to what:
 [`docs/architecture.md`](docs/architecture.md).
@@ -200,7 +200,7 @@ skills-lock.json              pinned sources of the installed third-party skills
 docs/
   architecture.md             Skylab: subsystems, lifecycles, ownership, integration contracts, names
   roadmap.md                  Skylab's phases S1 to S9: scope, dependencies, criteria, rollback
-  agent-host.md               the account for AI agents: use, network rules, limits, SSH, updates, removal
+  agent-host.md               the account for AI agents: use, tools, network rules, limits, SSH, updates
   ai-workflow.md              how changes flow through agents: OpenSpec loop, review gates, skills
   implementation-plan.md      MoonlightOS: phases, acceptance criteria, idempotency check, [HW] register
   moonlight-qt-on-debian.md   why and how Moonlight is built, the MoonlightOS patches, upgrades
@@ -216,6 +216,7 @@ scripts/
                               packaging recipe and the MoonlightOS patches
   validate.sh                 local checks (lint, syntax, templates, agent setup, addresses, OpenSpec)
   find-real-addresses.sh      the address check
+  update-agent-tools.sh       new checksums after a tool version changed (role agent_host)
   make-power-sound.py         regenerates the power sound (original 4 kHz beep, standard-library Python)
   make-boot-logo.py           regenerates the boot logo (original crescent and wordmark, standard-library Python)
   make-loader-dot.py          regenerates the loading screen's dot (standard-library Python)
@@ -230,7 +231,7 @@ ansible/
                               boot screen, power)
   roles/base/                 Debian 13 check, SSH (keys only, changes undo themselves), security
                               updates, persistent journal, quiet console
-  roles/agent_host/           account for AI agents, its network rules and limits
+  roles/agent_host/           account for AI agents, its network rules, limits and tools
   roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
                               optional pinned TV EDID (scripts/make-tv-edid.py)
   roles/boot/                 hidden GRUB menu in text mode (Esc shows it), no GRUB text or cursor,

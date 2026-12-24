@@ -12,3 +12,12 @@ agent_host_sshd_dropin: |
       AuthorizedKeysFile /etc/skylab/agent-authorized-keys
       PasswordAuthentication no
   Match all
+
+agent_host_aqua_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+agent_host_aqua_dir: "/usr/local/lib/skylab/aqua-{{ agent_host_aqua_version }}"
+# Literal paths: read by systemd, by bash and by Ansible.
+agent_host_environment:
+  AQUA_GLOBAL_CONFIG: /etc/skylab/aqua/aqua.yaml
+  NPM_CONFIG_PREFIX: "{{ agent_host_home }}/.local"
+  DOCKER_HOST: "unix:///run/user/{{ agent_host_uid }}/podman/podman.sock"
+  PATH: "{{ agent_host_home }}/.local/bin:{{ agent_host_home }}/.local/share/aquaproj-aqua/bin:/usr/local/bin:/usr/bin:/bin"

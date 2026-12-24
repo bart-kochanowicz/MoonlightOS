@@ -1,8 +1,8 @@
 # The agent host
 
 A machine in the inventory group `agent_hosts` has an account, `agent`, in which AI agents work. This page is
-for the person who operates it. The tools (Git, containers, Node.js) and T3 Code are not installed yet: they
-are the next steps of [S3 and S4](roadmap.md).
+for the person who operates it. The account has [tools](#tools), but no agent and no login to GitHub or anything
+else yet: T3 Code, the agents and their credentials are [S4](roadmap.md).
 
 Agents run code that nobody has read, so the account has a boundary around it:
 
@@ -45,7 +45,54 @@ Other settings are in `ansible/inventory/group_vars/agent_hosts.yml` and in the 
 - `/tmp` is in memory and counts towards the memory limit. Put large build directories in the home directory.
 - The keys are in `/etc/skylab/agent-authorized-keys`. `~/.ssh/authorized_keys` of the agent user is not read,
   so an agent cannot let anybody else in.
-- There is no disk quota.
+- There is no disk quota; see [cleaning up](#cleaning-up).
+
+## Tools
+
+| Tool | Comes from | New versions |
+| --- | --- | --- |
+| Git, make, curl, jq, SQLite, yamllint, Podman, the `docker` command | Debian | security updates every morning |
+| Node.js, pnpm, uv, GitHub CLI, ShellCheck | [`aqua`](https://aquaproj.github.io/), checked against checksums in this repository | a pull request here |
+| OpenSpec | npm | a pull request here |
+
+They are the same in a login shell, in a command over SSH and in a service of the agent user.
+
+**A repository's own versions come first.** Inside a repository with an `aqua.yaml`, a command listed there runs
+at that version and is downloaded at its first use. `aqua install` in the repository downloads all of them at
+once, which helps tests with short time limits.
+
+**Something is missing?** Without `sudo` an agent cannot install Debian packages. For one task, use a container.
+For good, add a Debian package to `agent_host_tool_packages`, or a tool to
+`ansible/roles/agent_host/files/aqua.yaml`.
+
+**Raising a version** (on the laptop, with `aqua` installed):
+
+1. Change it in `ansible/roles/agent_host/files/aqua.yaml`.
+2. Run `scripts/update-agent-tools.sh`, which writes the new checksums. `scripts/validate.sh` fails without them.
+3. Open a pull request, and after the merge run the playbook with `--tags agent_host`.
+
+`aqua` itself is `agent_host_aqua_version` with its checksums in the role's defaults. OpenSpec must match
+`.github/workflows/validate.yml`.
+
+## Containers
+
+`docker` and `podman` both use a Podman engine that belongs to the agent user and starts on demand. There is no
+Docker daemon, and root's container services are masked.
+
+- Containers have the same network rules and share the same limits as everything else in the account.
+- A port published on all addresses answers on the machine and through an SSH port forward, not from the home
+  network.
+- **Files in mounted directories:** root in a container is the agent user outside. Any other user ID in a
+  container, also one set with `--user`, belongs to nobody the agent user can act for. Files it writes can only
+  be deleted with `podman unshare rm -r <path>`.
+
+### Cleaning up
+
+```sh
+podman system prune --all        # as the agent user: stopped containers and all unused images
+du -sh ~/.local/share/* ~/.cache # what else takes space
+rm -r ~/.local/share/aquaproj-aqua && aqua install --all   # tools; other versions come back at first use
+```
 
 ## A connection is refused
 
@@ -118,11 +165,20 @@ remove it, take the host out of the group and then, on the machine:
 
 ```sh
 sudo loginctl disable-linger agent
-sudo loginctl terminate-user agent
+sudo systemctl stop user-1100.slice      # ends everything in the account and waits for it
 sudo rm /etc/ssh/sshd_config.d/20-skylab-agent.conf && sudo sshd -t && sudo systemctl reload ssh
 sudo userdel -r agent          # deletes the home with everything in ~/src
 sudo systemctl disable --now skylab-agent-egress.service
 sudo rm -r /etc/systemd/system/skylab-agent-egress.service /etc/systemd/system/user@1100.service.d \
-           /etc/systemd/system/user-1100.slice.d /etc/skylab/agent-egress.nft /etc/skylab/agent-authorized-keys
+           /etc/systemd/system/user-1100.slice.d /etc/skylab/agent-egress.nft /etc/skylab/agent-authorized-keys \
+           /etc/skylab/aqua /usr/local/bin/aqua /usr/local/lib/skylab
 sudo systemctl daemon-reload
+```
+
+Then the packages, if nothing else on the machine uses them:
+
+```sh
+sudo systemctl unmask podman.socket podman.service netavark-dhcp-proxy.socket netavark-dhcp-proxy.service \
+                      netavark-firewalld-reload.service
+sudo apt-get purge podman docker-cli netavark aardvark-dns passt crun
 ```

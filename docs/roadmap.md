@@ -88,10 +88,10 @@ Acceptance [HW], with `power_mode: always_on`:
 | | |
 | --- | --- |
 | Objective | A safe, reproducible place for agents to work |
-| Changes | 1. `add-agent-host`: groups, account, network rules, limits, SSH, security updates; see [`agent-host.md`](agent-host.md) for how it works. 2. `add-agent-toolchain` *(not proposed yet)*: Git, GitHub CLI, containers, the pinned tools |
+| Changes | 1. `add-agent-host`: groups, account, network rules, limits, SSH, security updates; see [`agent-host.md`](agent-host.md) for how it works. 2. `add-agent-toolchain`: Git, rootless Podman, and `aqua` with a small set of pinned tools; built, not yet on the machine |
 | Motivation | Agents run generated and third-party code. The boundary has to exist before the tools |
-| Scope | Inventory group `agent_hosts` and one play per group (D1), as a first step that changes nothing on the client; agent user without sudo, lingering, private home; workspace layout; SSH keys only and an explicit list of users; egress rule for the agent user; baseline slice settings; Git, GitHub CLI, rootless containers; pinned toolchain (Node.js, pnpm, Python, uv, Ansible, Playwright's system packages; Terraform, kubectl and Helm as tools without credentials); security updates |
-| Non-goals | T3 Code and the agents' CLIs; tuning; infrastructure credentials; local models |
+| Scope | Inventory group `agent_hosts` and one play per group (D1), as a first step that changes nothing on the client; agent user without sudo, lingering, private home; workspace layout; SSH keys only and an explicit list of users; egress rule for the agent user; baseline slice settings; Git, GitHub CLI, rootless containers; pinned toolchain (Node.js, pnpm, uv; everything else, such as Terraform, kubectl, Helm and Ansible, comes from the pins of the repository that uses it); security updates |
+| Non-goals | T3 Code and the agents' CLIs; tuning; infrastructure credentials; local models; Playwright's system packages until a repository uses it |
 | Dependencies | S1. Independent of S2 |
 | Homelab | None |
 | Risks | Lock-out when password logins go off: the key is checked first, and a timer on the machine takes an SSH change back unless a new login works. The egress rule blocks something needed: exceptions in the inventory, refusals logged |
@@ -114,6 +114,7 @@ Workspace in the agent user's home:
 | AC-SKY-PROFILE | A gaming-only and an agents-only inventory each apply only their own roles [LOCAL], and an agents-only run works on a clean Debian 13 virtual machine |
 | AC-SKY-AGENT-USER | The agent user cannot use sudo, read the kiosk user's home or the webhook URL, or reach a system container socket [HW] |
 | AC-SKY-EGRESS | As the agent user, also from a container: GitHub and a package registry answer; the TV, the gaming PC and Home Assistant do not [HW] |
+| AC-SKY-TOOLCHAIN | As the agent user, the checks of this repository and of the homelab repository run from fresh clones, without `sudo` or credentials [HW] |
 | AC-SKY-SSH-KEYS | Password logins are refused; the administrator and the agent user log in with keys; the kiosk user and root do not [HW] |
 
 ## S4: T3 Code and AI agents
@@ -125,6 +126,7 @@ Workspace in the agent user's home:
 | Scope | T3 Code through its own background service (D7); Claude Code, Codex and OpenCode at pinned versions; interactive sign-in documented step by step; access through an SSH port forward; update, recovery and removal steps; the flow from worktree to pull request with a human merge |
 | Non-goals | Access from phones; T3 Connect; public or private HTTPS; agents that deploy |
 | Dependencies | S2 (the machine is up), S3 (user, toolchain, limits). A check of the memory that is really free |
+| Decide first | Who the agents are on GitHub. `main` of both repositories requires a pull request but no approval, so a token that may push may also merge, and a merge in the homelab reaches the cluster. Recommended: an account of their own, one required approval, a bypass for the owner's pull requests (design of `add-agent-toolchain`, decision 5) |
 | Homelab | None for the laptop: its SSH rule exists. A phone would need a new rule |
 | Risks | T3 Code's updater and Ansible fight over the version: Ansible installs once and never downgrades. Upstream changes the service: check its documentation again when proposing S4. Telemetry: off by default |
 | Local validation | Rendered environment binds to loopback only; checksum and version are asserted; no credential appears in the repository or in Ansible output |
