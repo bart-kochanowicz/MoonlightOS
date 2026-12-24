@@ -37,6 +37,22 @@
       - name: exception for any protocol
         tasks: agent_host/tasks/validate.yml
         vars: { agent_host_egress_allow: [{ address: 192.0.2.30, protocol: ip, port: 443 }] }
+      - name: author without a committer
+        tasks: agent_host/tasks/validate.yml
+        vars: { agent_host_git_author: { name: Example Owner, email: owner@example.org } }
+      - name: committer without an address
+        tasks: agent_host/tasks/validate.yml
+        vars:
+          agent_host_git_author: { name: Example Owner, email: owner@example.org }
+          agent_host_git_committer: { name: example-agents }
+      - name: name that breaks the file
+        tasks: agent_host/tasks/validate.yml
+        vars:
+          agent_host_git_author: { name: "Example\" Owner", email: owner@example.org }
+          agent_host_git_committer: { name: example-agents, email: agents@example.org }
+      - { name: T3 Code version as latest, tasks: t3code/tasks/validate.yml, vars: { t3code_version: latest } }
+      - { name: T3 Code without a checksum, tasks: t3code/tasks/validate.yml, vars: { t3code_checksums: { x64: "" } } }
+      - { name: T3 Code on a system port, tasks: t3code/tasks/validate.yml, vars: { t3code_port: 443 } }
       - { name: limit without a unit, tasks: agent_host/tasks/validate.yml, vars: { agent_host_memory_max: 75 } }
       - name: user ID of another account
         tasks: agent_host/tasks/validate-account.yml
@@ -52,6 +68,7 @@
         - base/defaults/main.yml
         - agent_host/defaults/main.yml
         - agent_host/vars/main.yml
+        - t3code/defaults/main.yml
 
     - name: Load the settings for every host
       ansible.builtin.include_vars:
@@ -75,6 +92,7 @@
         - base/tasks/ssh-key-check.yml
         - agent_host/tasks/validate.yml
         - agent_host/tasks/validate-account.yml
+        - t3code/tasks/validate.yml
 
     - name: Refuse bad settings
       ansible.builtin.include_tasks: platform-refuse.yml
@@ -100,6 +118,17 @@
         agent_host_egress_allow:
           - { address: 192.0.2.30, protocol: tcp, port: 443 }
 
+    - name: Render Git's settings without names
+      ansible.builtin.template:
+        src: "{{ roles_dir }}/agent_host/templates/gitconfig.j2"
+        dest: "{{ render_root }}/gitconfig-empty"
+        mode: "0644"
+
+    - name: Set the names in the agents' commits
+      ansible.builtin.set_fact:
+        agent_host_git_author: { name: Example Owner, email: owner@example.org }
+        agent_host_git_committer: { name: example-agents, email: agents@example.org }
+
     - name: Render templates
       ansible.builtin.template:
         src: "{{ roles_dir }}/{{ item }}"
@@ -108,6 +137,7 @@
       loop:
         - base/templates/sshd-moonlightos.conf.j2
         - base/templates/apt-security-updates.conf.j2
+        - agent_host/templates/gitconfig.j2
         - agent_host/templates/agent-egress.nft.j2
         - agent_host/templates/skylab-agent-egress.service.j2
         - agent_host/templates/user-service.conf.j2
@@ -137,6 +167,29 @@
           - "'#clear Unattended-Upgrade::Origins-Pattern;' in apt"
           - apt | regex_findall('"origin=[^"]*"') == ['"origin=Debian,codename=${distro_codename}-security,label=Debian-Security"']
           - "'Automatic-Reboot \"false\"' in apt"
+        quiet: true
+
+    # With Git itself: what it reads, and that it refuses to commit without names.
+    - name: Commit with the rendered settings
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          export HOME="$PWD" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$PWD/{{ item }}"
+          unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL EMAIL GIT_DIR GIT_WORK_TREE
+          rm -rf git-test && git init -q git-test && cd git-test
+          git commit -q --allow-empty -m test && git log -1 --format='%an <%ae> %cn <%ce>'
+        chdir: "{{ render_root }}"
+      loop: [gitconfig, gitconfig-empty]
+      register: commits
+      changed_when: false
+      failed_when: false
+
+    - name: Check the names in commits
+      ansible.builtin.assert:
+        that:
+          - commits.results[0].stdout == 'Example Owner <owner@example.org> example-agents <agents@example.org>'
+          - commits.results[1].rc != 0
+          - "'auto-detection is disabled' in commits.results[1].stderr"
         quiet: true
 
     - name: Check the network rules

@@ -2,28 +2,28 @@
 
 ## 1. Agents' programs and identity [LOCAL]
 
-- [ ] 1.1 Add Claude Code, Codex and OpenCode 2 to `ansible/roles/agent_host/files/aqua.yaml` with checksums, and turn off their own updaters in the account's environment. Verify with `ansible/tests/test-agent-tools.py`
-- [ ] 1.2 Add name and e-mail of author and committer as variables of `agent_host` (empty by default) and a Git configuration of the account that refuses to commit without them. Verify with a render test for both cases, and that an incomplete set fails the validation
+- [x] 1.1 Add Claude Code, Codex and OpenCode 2 to `ansible/roles/agent_host/files/aqua.yaml` with checksums, and turn off their own updaters in the account's environment. Verify with `ansible/tests/test-agent-tools.py`
+- [x] 1.2 Add name and e-mail of author and committer as variables of `agent_host` (empty by default) and a Git configuration of the account that refuses to commit without them. Verify with a render test for both cases, and that an incomplete set fails the validation
 
 ## 2. Role `t3code` [LOCAL]
 
-- [ ] 2.1 Create the role with version and checksum in its defaults, the verified download, the policy, `service.env` and the service installation as in `design.md`, decision 5; add it to `site.yml` after `agent_host`. Verify with `ansible-lint` and the syntax check
-- [ ] 2.2 Policy: T3 Connect, telemetry and automatic updates of the agents' programs off; checked before it is written; a change prints the restart command and restarts nothing
-- [ ] 2.3 Tests: the service listens on loopback, the version has a checksum, the policy holds the three settings, and only `agent_hosts` get the role (`test-profiles.py`)
+- [x] 2.1 Create the role with version and checksum in its defaults, the verified download, the policy, `service.env` and the service installation as in `design.md`, decision 5; add it to `site.yml` after `agent_host`. Verify with `ansible-lint` and the syntax check
+- [x] 2.2 Policy: T3 Connect, telemetry and automatic updates of the agents' programs off; checked before it is written; a change prints the restart command and restarts nothing
+- [x] 2.3 Tests: the service listens on loopback, the version has a checksum, the policy holds the three settings, and only `agent_hosts` get the role (`test-profiles.py`)
 
 ## 3. Rehearsal on a disposable machine [LOCAL]
 
-- [ ] 3.1 Apply to a clean Debian 13 machine. Verify that the second run reports `changed=0`, that T3 Code answers on loopback and through a port forward and not at the machine's address, and that the agents' programs start from the service
-- [ ] 3.2 Install the previous version, update it, run the playbook again. Verify that the version stays and nothing restarts
-- [ ] 3.3 Go back to the previous version with the saved data, following the documentation. Verify that a thread created before the update is there
-- [ ] 3.4 Follow the removal steps. Verify that nothing of T3 Code runs, and that the playbook installs it again
+- [x] 3.1 Apply to a clean Debian 13 machine. Verify that the second run reports `changed=0`, that T3 Code answers on loopback and through a port forward and not at the machine's address, and that the agents' programs start from the service. Done 2026-12-24 on arm64: second run `ok=66 changed=0 failed=0`
+- [x] 3.2 Install the previous version, update it, run the playbook again. Verify that the version stays and nothing restarts. Done 2026-12-24 from 0.1.16 to 0.1.17: the run changed only the policy, said that a restart is needed, and the next one reported `changed=0`
+- [x] 3.3 Go back to the previous version with the saved data, following the documentation. Verify that a thread created before the update is there. Done 2026-12-24. Version 0.1.16 does not know the setting `autoUpdateProviders`, so the policy for the rehearsal left it out; the documentation names this case
+- [x] 3.4 Follow the removal steps. Verify that nothing of T3 Code runs, and that the playbook installs it again. Done 2026-12-24
 
 ## 4. Documentation and checks [LOCAL]
 
-- [ ] 4.1 Write `docs/t3code.md`: the GitHub account, the sign-ins and how to revoke them, connecting the laptop, adding a repository, updating and going back, removal
-- [ ] 4.2 Update `docs/agent-host.md`, `docs/architecture.md`, `docs/implementation-plan.md` (AC-SKY-T3-*, new AC-SKY-AGENT-GITHUB) and `README.md`
-- [ ] 4.3 Update S4 in `docs/roadmap.md`: the decision on the GitHub account, S2 no longer a dependency, and AC-SKY-T3-UPDATE, since going back needs the saved data
-- [ ] 4.4 Run `scripts/validate.sh`. Verify `All local checks passed.`
+- [x] 4.1 Write `docs/t3code.md`: the GitHub account, the sign-ins and how to revoke them, connecting the laptop, adding a repository, updating and going back, removal
+- [x] 4.2 Update `docs/agent-host.md`, `docs/architecture.md`, `docs/implementation-plan.md` (AC-SKY-T3-*, new AC-SKY-AGENT-GITHUB) and `README.md`
+- [x] 4.3 Update S4 in `docs/roadmap.md`: the decision on the GitHub account, S2 no longer a dependency, and AC-SKY-T3-UPDATE, since going back needs the saved data
+- [x] 4.4 Run `scripts/validate.sh`. Verify `All local checks passed.`
 
 ## 5. On the client, over the VPN [HW]
 

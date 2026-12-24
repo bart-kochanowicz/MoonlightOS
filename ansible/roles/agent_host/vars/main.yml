@@ -19,5 +19,8 @@ agent_host_aqua_dir: "/usr/local/lib/skylab/aqua-{{ agent_host_aqua_version }}"
 agent_host_environment:
   AQUA_GLOBAL_CONFIG: /etc/skylab/aqua/aqua.yaml
   NPM_CONFIG_PREFIX: "{{ agent_host_home }}/.local"
+  # The versions of files/aqua.yaml stay: no updates by the agents' programs themselves.
+  DISABLE_AUTOUPDATER: "1"
+  OPENCODE_DISABLE_AUTOUPDATE: "1"
   DOCKER_HOST: "unix:///run/user/{{ agent_host_uid }}/podman/podman.sock"
   PATH: "{{ agent_host_home }}/.local/bin:{{ agent_host_home }}/.local/share/aquaproj-aqua/bin:/usr/local/bin:/usr/bin:/bin"

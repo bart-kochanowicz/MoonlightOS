@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: t3code
+  author: Skylab
+  description: T3 Code as a background service of the agent user on Debian 13.
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+# Needs agent_host earlier in the same play: the account, its network rules and its tools.
+dependencies: []

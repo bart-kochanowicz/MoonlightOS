@@ -1,0 +1,52 @@
+---
+# As the agent user: the download passes its network rules, and T3 Code owns these files afterwards.
+- name: Install T3 Code as the agent user
+  become: true
+  become_user: "{{ agent_host_user }}"
+  environment: "{{ t3code_environment }}"
+  block:
+    - name: Create the directories for T3 Code
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0700"
+      loop:
+        - "{{ agent_host_home }}/.cache"
+        - "{{ t3code_home }}"
+        - "{{ t3code_home }}/runtime"
+        - "{{ t3code_home }}/runtime/versions"
+        - "{{ t3code_runtime }}"
+
+    - name: Download T3 Code
+      ansible.builtin.get_url:
+        url: "https://github.com/pingdotgg/t3code/releases/download/v{{ t3code_version }}/{{ t3code_archive | basename }}"
+        dest: "{{ t3code_archive }}"
+        checksum: "sha256:{{ t3code_checksums[t3code_arch] }}"
+        mode: "0600"
+
+    - name: Unpack T3 Code
+      ansible.builtin.unarchive:
+        src: "{{ t3code_archive }}"
+        dest: "{{ t3code_runtime }}"
+        remote_src: true
+        extra_opts: [--strip-components=1]
+        creates: "{{ t3code_runtime }}/t3"
+
+    # The marker of upstream's installer. T3 Code downloads a version again when it is missing.
+    # lineinfile, because copy cannot hand a file to an unprivileged user without the package acl.
+    - name: Mark the version as complete
+      ansible.builtin.lineinfile:
+        path: "{{ t3code_runtime }}/.install-complete"
+        line: "{{ t3code_version }}"
+        create: true
+        mode: "0600"
+
+    - name: Put the t3 command on the path
+      ansible.builtin.command:
+        cmd: "{{ t3code_runtime }}/t3 install"
+        creates: "{{ agent_host_home }}/.local/bin/t3"
+
+    - name: Remove the archive
+      ansible.builtin.file:
+        path: "{{ t3code_archive }}"
+        state: absent

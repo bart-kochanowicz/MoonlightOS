@@ -57,18 +57,18 @@ class Profiles(unittest.TestCase):
         self.assertEqual(roles_per_host({"moonlight_clients": ["tv"]}), {"tv": ["base", *GAMING]})
 
     def test_agents_only_gets_no_gaming_role(self):
-        self.assertEqual(roles_per_host({"agent_hosts": ["box"]}), {"box": ["base", "agent_host"]})
+        self.assertEqual(roles_per_host({"agent_hosts": ["box"]}), {"box": ["base", "agent_host", "t3code"]})
 
     def test_both_groups_apply_base_once(self):
         self.assertEqual(roles_per_host({"moonlight_clients": ["hub"], "agent_hosts": ["hub"]}),
-                         {"hub": ["base", *GAMING, "agent_host"]})
+                         {"hub": ["base", *GAMING, "agent_host", "t3code"]})
 
     def test_two_machines_stay_apart(self):
         self.assertEqual(roles_per_host({"moonlight_clients": ["tv"], "agent_hosts": ["box"]}),
-                         {"tv": ["base", *GAMING], "box": ["base", "agent_host"]})
+                         {"tv": ["base", *GAMING], "box": ["base", "agent_host", "t3code"]})
 
     def test_each_role_runs_alone_with_its_tag(self):
-        for role in ["base", *GAMING, "agent_host"]:
+        for role in ["base", *GAMING, "agent_host", "t3code"]:
             with self.subTest(role=role):
                 self.assertEqual(roles_per_host({"moonlight_clients": ["hub"], "agent_hosts": ["hub"]}, tags=role),
                                  {"hub": [role]})
@@ -83,7 +83,7 @@ class Profiles(unittest.TestCase):
             playbook.write(wrong)
             playbook.flush()
             roles = roles_per_host({"agent_hosts": ["box"]}, playbook=os.path.basename(playbook.name))
-        self.assertEqual(roles, {"box": ["base", "kiosk", "agent_host"]})
+        self.assertEqual(roles, {"box": ["base", "kiosk", "agent_host", "t3code"]})
 
 
 if __name__ == "__main__":

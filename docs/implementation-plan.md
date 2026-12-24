@@ -320,8 +320,8 @@ older criteria are kept as a record and no longer apply.
 
 ## Platform phase S3: agent host  [LOCAL] + [HW]
 
-In progress, OpenSpec change `add-agent-host`; only the inventory groups exist so far. Scope and order:
-[`roadmap.md`](roadmap.md). The AC-SKY-* criteria belong to the Skylab platform, not to MoonlightOS.
+On the machine; the open checks are in the `tasks.md` of the OpenSpec changes `add-agent-host` and
+`add-agent-toolchain`. Scope and order: [`roadmap.md`](roadmap.md). The AC-SKY-* criteria belong to the Skylab platform, not to MoonlightOS.
 
 | ID | Criterion | How to check |
 | --- | --- | --- |
@@ -331,6 +331,19 @@ In progress, OpenSpec change `add-agent-host`; only the inventory groups exist s
 | AC-SKY-EGRESS | As the agent user, also from a container: GitHub and a package registry answer; the TV, the gaming PC, Home Assistant, the router and IPv6 neighbours are refused | [HW] |
 | AC-SKY-TOOLCHAIN | As the agent user, the checks of this repository and of the homelab repository run from fresh clones, without `sudo` and without credentials; a repository's own tool versions come first | [LOCAL] the pins, `ansible/tests/test-agent-tools.py`; [HW] the runs |
 | AC-SKY-SSH-KEYS | Password logins are refused; the administrator and the agent user log in with keys; the kiosk user and root do not | [HW] |
+
+## Platform phase S4: T3 Code and agents  [LOCAL] + [HW]
+
+OpenSpec change `add-t3code`; how it works: [`t3code.md`](t3code.md).
+
+| ID | Criterion | How to check |
+| --- | --- | --- |
+| AC-SKY-AGENT-GITHUB | Agents use a GitHub account of their own. A push to and a merge in the owner's repositories are refused. Commits, also on `main` after a merge, name the owner as author | [LOCAL] the names, `ansible/tests/render-platform.yml`; [HW] the rest |
+| AC-SKY-T3-BOOT | After a reboot T3 Code answers on loopback before anyone logs in, and its port is closed from the network | [HW] |
+| AC-SKY-T3-PERSIST | An agent task keeps running through an SSH logout, the TV going off, a gaming session starting and ending, and `moonlightos-maintenance on` and `off` | [HW] |
+| AC-SKY-T3-REMOTE | From outside the house: VPN, port forward, a task that ends in a pull request, with no other network change | [HW] |
+| AC-SKY-T3-UPDATE | An update keeps threads and settings, and the documented way back restores the data saved before it | [LOCAL] on a disposable machine; [HW] at the next release |
+| AC-SKY-T3-REBOOT | What happens to a running thread after a reboot is recorded, not assumed | [HW] |
 
 ## Separate extensions (not part of the MVP)
 

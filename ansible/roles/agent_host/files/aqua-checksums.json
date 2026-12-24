@@ -1,6 +1,16 @@
 {
   "checksums": [
     {
+      "id": "github_release/github.com/anthropics/claude-code/v2.1.358/claude-linux-arm64.tar.gz",
+      "checksum": "8C9D329420AD10EA5086DABEC1EDCCAA18233C9FDCC76B61C575C499FCC23F97",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/anthropics/claude-code/v2.1.358/claude-linux-x64.tar.gz",
+      "checksum": "CBF003942505C24E9974011E5B06E8228DB7FDA790EC46D0853A9DDDDD59A476",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/astral-sh/uv/0.13.17/uv-aarch64-unknown-linux-musl.tar.gz",
       "checksum": "3DBBF7B37A9D0AF4522AC710A56B76217EE99679F4ADED4B1CEB6F72EE37D825",
       "algorithm": "sha256"
@@ -31,6 +41,16 @@
       "algorithm": "sha256"
     },
     {
+      "id": "github_release/github.com/openai/codex/rust-v0.180.0/codex-package-aarch64-unknown-linux-musl.tar.gz",
+      "checksum": "BB96FB69894E0047233CB116A231CB14048C48245DD3A78CC4133925E5C580D8",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/openai/codex/rust-v0.180.0/codex-package-x86_64-unknown-linux-musl.tar.gz",
+      "checksum": "2CB8BCC392AB7D5A18E767BBD7350FBD88D499ADA25D6BA7BAAF33DC10B70CB2",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/pnpm/pnpm/v11.29.1/pnpm-linux-arm64.tar.gz",
       "checksum": "4988B2D417F9548155812B19EA01B596196646715057EDC1D7C79008A3A554D4",
       "algorithm": "sha256"
@@ -48,6 +68,16 @@
     {
       "id": "http/nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz",
       "checksum": "DDE10A3A9DC4B3A942ECD0AEF322DD9ED3AD869EEBE7988CFBA8101EFD6EA937",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "http/opencode.ai/files/bin/2.6.7/opencode-linux-arm64.tar.gz",
+      "checksum": "0DFA90D9C80B232D017B6D14432306E47ED491EB9E99EFDF2A8C2B4E261EE184",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "http/opencode.ai/files/bin/2.6.7/opencode-linux-x64.tar.gz",
+      "checksum": "528CA8F31E1260AC12E3A1898227637FEC5254FD0286F0B56DBE740B8BA87217",
       "algorithm": "sha256"
     },
     {

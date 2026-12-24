@@ -1,0 +1,9 @@
+---
+# Derived, do not override.
+t3code_arch: "{{ {'x86_64': 'x64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+t3code_home: "{{ agent_host_home }}/.t3"
+# Where T3 Code itself looks for its versions.
+t3code_runtime: "{{ t3code_home }}/runtime/versions/{{ t3code_version }}"
+t3code_unit: "{{ agent_host_home }}/.config/systemd/user/t3code.service"
+t3code_archive: "{{ agent_host_home }}/.cache/t3-{{ t3code_version }}-linux-{{ t3code_arch }}.tar.gz"
+t3code_environment: "{{ agent_host_environment | combine({'XDG_RUNTIME_DIR': '/run/user/' ~ agent_host_uid}) }}"

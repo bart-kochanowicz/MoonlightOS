@@ -1,0 +1,12 @@
+# Managed by Ansible (Skylab): agent_host_git_author, agent_host_git_committer. Own settings belong in ~/.gitconfig.
+[user]
+    # Never make up a name or an address.
+    useConfigOnly = true
+{% if agent_host_git_author %}
+[author]
+    name = "{{ agent_host_git_author.name }}"
+    email = "{{ agent_host_git_author.email }}"
+[committer]
+    name = "{{ agent_host_git_committer.name }}"
+    email = "{{ agent_host_git_committer.email }}"
+{% endif %}

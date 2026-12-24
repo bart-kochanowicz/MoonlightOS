@@ -125,8 +125,8 @@ Workspace in the agent user's home:
 | Motivation | The main reason for the platform |
 | Scope | T3 Code through its own background service (D7); Claude Code, Codex and OpenCode at pinned versions; interactive sign-in documented step by step; access through an SSH port forward; update, recovery and removal steps; the flow from worktree to pull request with a human merge |
 | Non-goals | Access from phones; T3 Connect; public or private HTTPS; agents that deploy |
-| Dependencies | S2 (the machine is up), S3 (user, toolchain, limits). A check of the memory that is really free |
-| Decide first | Who the agents are on GitHub. `main` of both repositories requires a pull request but no approval, so a token that may push may also merge, and a merge in the homelab reaches the cluster. Recommended: an account of their own, one required approval, a bypass for the owner's pull requests (design of `add-agent-toolchain`, decision 5) |
+| Dependencies | S3 (user, toolchain, limits). Not S2: the machine already stays on, but until S2 a hung kernel or a power cut needs somebody at home |
+| Decided | Agents have a GitHub account of their own without write access, and open pull requests from forks. The owner stays the author of the commits (design of `add-t3code`, decisions 1 to 3) |
 | Homelab | None for the laptop: its SSH rule exists. A phone would need a new rule |
 | Risks | T3 Code's updater and Ansible fight over the version: Ansible installs once and never downgrades. Upstream changes the service: check its documentation again when proposing S4. Telemetry: off by default |
 | Local validation | Rendered environment binds to loopback only; checksum and version are asserted; no credential appears in the repository or in Ansible output |
@@ -137,7 +137,8 @@ Workspace in the agent user's home:
 | AC-SKY-T3-BOOT | After a reboot T3 Code answers on loopback before anyone logs in, and its port is closed from the network [HW] |
 | AC-SKY-T3-PERSIST | An agent task keeps running through an SSH logout, the TV going off, a gaming session starting and ending, and `moonlightos-maintenance on` and `off` [HW] |
 | AC-SKY-T3-REMOTE | From outside the house: VPN, port forward, a task that ends in a pull request, with no other network change [HW] |
-| AC-SKY-T3-UPDATE | An update and a return to the previous version keep threads and settings [HW] |
+| AC-SKY-T3-UPDATE | An update keeps threads and settings, and the documented way back restores the data saved before it [HW] |
+| AC-SKY-AGENT-GITHUB | A push to and a merge in the owner's repositories by the agents' account are refused; commits name the owner as author [HW] |
 | AC-SKY-T3-REBOOT | What happens to a running thread after a reboot is recorded, not assumed [HW] |
 
 ## S5: Resource management
