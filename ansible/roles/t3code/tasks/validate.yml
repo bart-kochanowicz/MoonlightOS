@@ -1,0 +1,14 @@
+---
+# Included by main.yml and by tests/render-platform.yml, so the asserts are checked offline too.
+- name: Validate the T3 Code settings
+  ansible.builtin.assert:
+    that:
+      - t3code_version is match('^[0-9]+[.][0-9]+[.][0-9]+$')
+      - t3code_checksums.x64 is match('^[0-9a-f]{64}$')
+      - t3code_port | string is match('^[0-9]+$')
+      - t3code_port | int >= 1024
+      - t3code_port | int < 65536
+    fail_msg: >-
+      t3code_version must be an exact version with its SHA-256 for x64 in t3code_checksums, and t3code_port
+      a port from 1024 to 65535.
+    quiet: true

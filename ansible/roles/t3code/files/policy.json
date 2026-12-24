@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "organization": "Skylab",
+  "settings": {
+    "autoUpdateProviders": { "value": false, "locked": true }
+  },
+  "limits": {
+    "connect": false,
+    "telemetry": false
+  }
+}

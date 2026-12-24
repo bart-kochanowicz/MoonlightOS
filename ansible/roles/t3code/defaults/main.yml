@@ -1,0 +1,9 @@
+---
+# The version of the first installation (docs/t3code.md). T3 Code updates itself afterwards, and this role
+# leaves the version it finds alone. From SHA256SUMS of the release.
+t3code_version: "0.1.17"
+t3code_checksums:
+  x64: bf4f5fb427ccc44d980f67884252febc8f34f5902ac07734c1cac2b2b33f332e
+  arm64: 16e3f22dcad0a3263d8c8908961ab085a7ccdfcbc69abd9400f262a7def0f931 # rehearsals only
+# On 127.0.0.1; reached through SSH.
+t3code_port: 3773

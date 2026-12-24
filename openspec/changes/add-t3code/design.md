@@ -98,7 +98,8 @@ The new role `t3code` runs after `agent_host`, which it needs.
 2. Write the policy after `t3 policy check` accepts it, and `~/.t3/service.env`.
 3. Run `t3 service install`.
 
-All of it happens only while the unit `t3code.service` of the agent user is missing; the policy is always kept in place.
+All of it happens only while the unit `t3code.service` of the agent user is missing; the policy and the address are always
+kept in place.
 *(Tried:* the service answers within seconds, comes back with the user manager, gets the tools and the container engine
 from the account's environment, and answers through a port forward but not at the machine's address.*)*
 

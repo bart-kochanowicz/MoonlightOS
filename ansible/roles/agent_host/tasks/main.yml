@@ -134,6 +134,29 @@
     - "{{ agent_host_home }}"
     - "{{ agent_host_home }}/src"
 
+# ~/.gitconfig stays the agent user's own: Git writes there what programs such as gh set.
+- name: Create the directories and the file for Git's settings
+  ansible.builtin.file:
+    path: "{{ agent_host_home }}/{{ item.path }}"
+    state: "{{ item.state }}"
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "{{ item.mode }}"
+    access_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
+    modification_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
+  loop:
+    - { path: .config, state: directory, mode: "0755" }
+    - { path: .config/git, state: directory, mode: "0755" }
+    - { path: .gitconfig, state: touch, mode: "0644" }
+
+- name: Set the names in the agents' commits
+  ansible.builtin.template:
+    src: gitconfig.j2
+    dest: "{{ agent_host_home }}/.config/git/config"
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "0644"
+
 - name: Install the keys that may log in as the agent user
   ansible.builtin.copy:
     content: |

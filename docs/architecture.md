@@ -4,8 +4,8 @@ Skylab is the platform that provisions one Debian 13 machine. It is becoming an 
 streaming, AI agents and remote development. **MoonlightOS** is its gaming subsystem: the console under
 the TV.
 
-Today the core, MoonlightOS and the account for agents exist. T3 Code and the agents themselves do not. Everything marked
-*planned* below is not built yet; the phase number (S2, S3, …) points to the [roadmap](roadmap.md). The decisions behind this document, with the rejected alternatives, are D1 to
+Today the core, MoonlightOS and the account for agents exist. T3 Code and the agents are built, and not on the machine yet.
+Everything marked *planned* below is not built yet; the phase number (S2, S3, …) points to the [roadmap](roadmap.md). The decisions behind this document, with the rejected alternatives, are D1 to
 D12 in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
 | If you want to… | Read |
@@ -29,7 +29,7 @@ flowchart TB
     subgraph sky["Skylab (Debian 13)"]
       core["Core: SSH, journal, console"]
       game["MoonlightOS: gaming subsystem"]
-      agents["Agent host: account, network rules, limits, tools; T3 Code (planned)"]
+      agents["Agent host: account, network rules, limits, tools, T3 Code"]
     end
   end
   subgraph lab["Owned by the homelab repository"]
@@ -63,8 +63,8 @@ flowchart TB
 | Core | `base` | Debian check, SSH, security updates, journal, quiet console | in use |
 | MoonlightOS | `hardware`, `boot`, `moonlight`, `kiosk`, `power` | everything the TV and the controller see, and when the machine sleeps | in use |
 | Agent host | `agent_host` | unprivileged user, workspace, network rules, limits ([`agent-host.md`](agent-host.md)) | in use (S3) |
-| Agent tools | in `agent_host` | rootless Podman, `aqua`, Node.js, pnpm, uv, GitHub CLI ([`agent-host.md`](agent-host.md#tools)) | in use (S3) |
-| T3 Code | `t3code` | T3 Code, the agents and their logins | planned, S4 |
+| Agent tools | in `agent_host` | rootless Podman, `aqua`, Node.js, pnpm, uv, GitHub CLI, Claude Code, Codex, OpenCode ([`agent-host.md`](agent-host.md#tools)) | in use (S3) |
+| T3 Code | `t3code` | starts agents and shows them on the laptop ([`t3code.md`](t3code.md)) | built, not yet on the machine (S4) |
 | Operations | `backup`, `observability` | clients of the homelab's backup and monitoring | planned, S6 and S7 |
 
 - The five MoonlightOS roles are one unit. They read each other's variables, share `/etc/moonlightos`
@@ -215,8 +215,7 @@ manages it.
 | Inputs | `ansible_host`, `ansible_user`, `base_ssh_allowed_users`, `base_ssh_disable_password_auth`, `agent_host_authorized_keys` |
 | When the VPN is down | no access from outside; SSH inside the house works as far as the firewall allows, and the console is unaffected |
 
-T3 Code *(planned, S4)* listens on loopback and is reached through an SSH port forward, so it needs no
-other rule.
+[T3 Code](t3code.md) listens on loopback and is reached through an SSH port forward, so it needs no other rule.
 
 ### Address and name
 

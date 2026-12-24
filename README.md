@@ -9,7 +9,7 @@ phases:
 | --- | --- | --- |
 | **MoonlightOS** | the gaming subsystem: a games console under the TV that streams from the gaming PC | in daily use; the guide is below |
 | Always-on operation | the machine stays up while the console sleeps and wakes on top of it | partly: the machine no longer sleeps, the console on top of it is planned ([roadmap](docs/roadmap.md), S2) |
-| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | planned ([roadmap](docs/roadmap.md), S3 and S4). In place so far: an account with a boundary around it, and its tools ([`docs/agent-host.md`](docs/agent-host.md)) |
+| AI agents and remote development | T3 Code and coding agents on the machine, used from a laptop | in place: an account with a boundary around it, and its tools ([`docs/agent-host.md`](docs/agent-host.md)). Next: T3 Code and the agents in it ([`docs/t3code.md`](docs/t3code.md), S4) |
 
 How the parts fit together, what the homelab around it provides, and which name belongs to what:
 [`docs/architecture.md`](docs/architecture.md).
@@ -225,13 +225,14 @@ artifacts/                    the built .deb goes here (ignored by Git)
 ansible/
   site.yml                    base on every host, then for the group moonlight_clients:
                               hardware → boot → moonlight → kiosk → power,
-                              and for the group agent_hosts: agent_host
+                              and for the group agent_hosts: agent_host → t3code
   inventory/hosts.example.yml example inventory (documentation addresses only)
   inventory/group_vars/       shared settings (bitrate, session type, ALSA PCM, package checksum,
                               boot screen, power)
   roles/base/                 Debian 13 check, SSH (keys only, changes undo themselves), security
                               updates, persistent journal, quiet console
   roles/agent_host/           account for AI agents, its network rules, limits and tools
+  roles/t3code/               T3 Code, which runs the agents, as a service of that account
   roles/hardware/             i915 firmware, Mesa, iHD VA-API, tools, ALSA default → HDMI,
                               optional pinned TV EDID (scripts/make-tv-edid.py)
   roles/boot/                 hidden GRUB menu in text mode (Esc shows it), no GRUB text or cursor,

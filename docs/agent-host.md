@@ -1,8 +1,8 @@
 # The agent host
 
 A machine in the inventory group `agent_hosts` has an account, `agent`, in which AI agents work. This page is
-for the person who operates it. The account has [tools](#tools), but no agent and no login to GitHub or anything
-else yet: T3 Code, the agents and their credentials are [S4](roadmap.md).
+for the person who operates it. It has [tools](#tools); T3 Code, the agents and their sign-ins are in
+[`t3code.md`](t3code.md).
 
 Agents run code that nobody has read, so the account has a boundary around it:
 
@@ -52,7 +52,7 @@ Other settings are in `ansible/inventory/group_vars/agent_hosts.yml` and in the 
 | Tool | Comes from | New versions |
 | --- | --- | --- |
 | Git, make, curl, jq, SQLite, yamllint, Podman, the `docker` command | Debian | security updates every morning |
-| Node.js, pnpm, uv, GitHub CLI, ShellCheck | [`aqua`](https://aquaproj.github.io/), checked against checksums in this repository | a pull request here |
+| Node.js, pnpm, uv, GitHub CLI, ShellCheck, Claude Code, Codex, OpenCode | [`aqua`](https://aquaproj.github.io/), checked against checksums in this repository | a pull request here |
 | OpenSpec | npm | a pull request here |
 
 They are the same in a login shell, in a command over SSH and in a service of the agent user.

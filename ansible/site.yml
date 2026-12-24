@@ -1,7 +1,8 @@
 ---
 # Skylab: the base system on every host, then what the host's inventory groups ask for.
 #   moonlight_clients   MoonlightOS, the gaming subsystem: a Moonlight Qt kiosk on the TV
-#   agent_hosts         an account for AI agents, with network rules and limits (docs/agent-host.md)
+#   agent_hosts         an account for AI agents, with network rules and limits (docs/agent-host.md),
+#                       and T3 Code in it (docs/t3code.md)
 #
 #   ansible-playbook site.yml                  # full run
 #   ansible-playbook site.yml --tags kiosk     # one role
@@ -34,3 +35,5 @@
   roles:
     - role: agent_host
       tags: [agent_host]
+    - role: t3code
+      tags: [t3code]

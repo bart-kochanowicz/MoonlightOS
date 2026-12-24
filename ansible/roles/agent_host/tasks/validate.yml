@@ -18,6 +18,26 @@
       65536, and agent_host_authorized_keys a list of public keys.
     quiet: true
 
+- name: Validate the names in the agents' commits
+  ansible.builtin.assert:
+    that:
+      - agent_host_git_author is mapping and agent_host_git_committer is mapping
+      - (agent_host_git_author | length > 0) == (agent_host_git_committer | length > 0)
+      - >-
+        [agent_host_git_author, agent_host_git_committer] | select | rejectattr('name', 'defined') | list | length == 0
+      - >-
+        [agent_host_git_author, agent_host_git_committer] | select | rejectattr('email', 'defined') | list | length == 0
+      - >-
+        [agent_host_git_author, agent_host_git_committer] | select | map(attribute='name')
+        | select('search', '["\\\\\n]') | list | length == 0
+      - >-
+        [agent_host_git_author, agent_host_git_committer] | select | map(attribute='email')
+        | reject('match', '^[A-Za-z0-9.+_-]+@[A-Za-z0-9.-]+$') | list | length == 0
+    fail_msg: >-
+      agent_host_git_author and agent_host_git_committer: set both or none, each with a name and an email,
+      without quotes and backslashes.
+    quiet: true
+
 - name: Validate the exceptions to the agent network rules
   ansible.builtin.assert:
     that:

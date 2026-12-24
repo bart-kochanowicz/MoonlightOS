@@ -1,0 +1,86 @@
+---
+# T3 Code for the agent user (docs/t3code.md). Its own service and updater own the version after the first
+# installation. Nothing here restarts it: that interrupts agents.
+- name: Validate the T3 Code settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Look for an installed T3 Code
+  ansible.builtin.stat:
+    path: "{{ t3code_unit }}"
+  register: t3code_service_file
+
+- name: Install T3 Code
+  when: not t3code_service_file.stat.exists and not ansible_check_mode
+  ansible.builtin.include_tasks: install.yml
+
+- name: Tell that a dry run does not install T3 Code
+  ansible.builtin.debug:
+    msg: "T3 Code is not installed yet; a real run installs {{ t3code_version }}."
+  when: not t3code_service_file.stat.exists and ansible_check_mode
+
+# --- Settings ------------------------------------------------------------------------------------------
+- name: Install a copy of the policy to check
+  ansible.builtin.copy:
+    src: policy.json
+    dest: /etc/skylab/t3code-policy.json
+    owner: root
+    group: root
+    mode: "0644"
+
+# T3 Code does not start with a policy it does not accept. As the agent user, who can replace the program.
+- name: Check the policy with the installed version
+  ansible.builtin.command:
+    cmd: "{{ agent_host_home }}/.local/bin/t3 policy check /etc/skylab/t3code-policy.json"
+  become: true
+  become_user: "{{ agent_host_user }}"
+  environment: "{{ t3code_environment }}"
+  changed_when: false
+
+- name: Create the directory for the policy
+  ansible.builtin.file:
+    path: /etc/t3code
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the policy
+  ansible.builtin.copy:
+    src: policy.json
+    dest: /etc/t3code/policy.json
+    owner: root
+    group: root
+    mode: "0644"
+  register: t3code_policy
+
+- name: Listen on the loopback address only
+  ansible.builtin.lineinfile:
+    path: "{{ t3code_home }}/service.env"
+    regexp: "^{{ item.name }}="
+    line: "{{ item.name }}={{ item.value }}"
+    create: true
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "0600"
+  loop:
+    - { name: T3CODE_HOST, value: 127.0.0.1 }
+    - { name: T3CODE_PORT, value: "{{ t3code_port }}" }
+  register: t3code_service_env
+  when: t3code_service_file.stat.exists or not ansible_check_mode
+
+- name: Install and start the background service
+  ansible.builtin.command:
+    cmd: "{{ agent_host_home }}/.local/bin/t3 service install"
+    creates: "{{ t3code_unit }}"
+  become: true
+  become_user: "{{ agent_host_user }}"
+  environment: "{{ t3code_environment }}"
+
+- name: Say that a restart is needed
+  ansible.builtin.debug:
+    msg: >-
+      The settings of T3 Code changed. They apply after a restart, which interrupts running agents:
+      ssh {{ agent_host_user }}@<address> t3 service restart
+  when:
+    - t3code_service_file.stat.exists
+    - t3code_policy is changed or t3code_service_env is changed
