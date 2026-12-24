@@ -4,8 +4,8 @@ Skylab is the platform that provisions one Debian 13 machine. It is becoming an 
 streaming, AI agents and remote development. **MoonlightOS** is its gaming subsystem: the console under
 the TV.
 
-Today the core, MoonlightOS and the account for agents exist. T3 Code and the agents are built, and not on the machine yet.
-Everything marked *planned* below is not built yet; the phase number (S2, S3, …) points to the [roadmap](roadmap.md). The decisions behind this document, with the rejected alternatives, are D1 to
+Today the core, MoonlightOS and the account for agents exist. T3 Code runs on the machine; the agents
+are installed and not signed in yet. Everything marked *planned* below is not built yet; the phase number (S2, S3, …) points to the [roadmap](roadmap.md). The decisions behind this document, with the rejected alternatives, are D1 to
 D12 in the design of the OpenSpec change `evolve-moonlightos-into-skylab`.
 
 | If you want to… | Read |
@@ -64,7 +64,7 @@ flowchart TB
 | MoonlightOS | `hardware`, `boot`, `moonlight`, `kiosk`, `power` | everything the TV and the controller see, and when the machine sleeps | in use |
 | Agent host | `agent_host` | unprivileged user, workspace, network rules, limits ([`agent-host.md`](agent-host.md)) | in use (S3) |
 | Agent tools | in `agent_host` | rootless Podman, `aqua`, Node.js, pnpm, uv, GitHub CLI, Claude Code, Codex, OpenCode ([`agent-host.md`](agent-host.md#tools)) | in use (S3) |
-| T3 Code | `t3code` | starts agents and shows them on the laptop ([`t3code.md`](t3code.md)) | built, not yet on the machine (S4) |
+| T3 Code | `t3code` | starts agents and shows them on the laptop ([`t3code.md`](t3code.md)) | running, agents not signed in yet (S4) |
 | Operations | `backup`, `observability` | clients of the homelab's backup and monitoring | planned, S6 and S7 |
 
 - The five MoonlightOS roles are one unit. They read each other's variables, share `/etc/moonlightos`

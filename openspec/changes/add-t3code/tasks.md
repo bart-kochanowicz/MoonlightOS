@@ -27,7 +27,7 @@
 
 ## 5. On the client, over the VPN [HW]
 
-- [ ] 5.1 Dry run with `--diff`, then `--tags agent_host,t3code`, then a full run. Verify `changed=0 failed=0` on the last (AC-ANSIBLE-IDEMPOTENT) and that the kiosk did not restart
+- [x] 5.1 Dry run with `--diff`, then `--tags agent_host,t3code`, then a full run. Verify `changed=0 failed=0` on the last (AC-ANSIBLE-IDEMPOTENT) and that the kiosk did not restart. Done 2026-12-24 from `main` at `6628bef`: dry run `ok=164 changed=8 failed=0`, `--tags agent_host,t3code` `ok=58 changed=16 failed=0`, full run `ok=168 changed=0 failed=0`; kiosk and console kept their start time and restart count. T3 Code answers through a port forward and not at the machine's address, and Git refuses to commit without the names
 - [ ] 5.2 With the owner: create the agents' GitHub account, set the identity in the private inventory, sign in to GitHub, Claude and Codex
 - [ ] 5.3 Clone both repositories with forks. Verify that a push to and a merge in the owner's repositories are refused, and that no credential of the owner's account is in the account (AC-SKY-AGENT-GITHUB)
 - [ ] 5.4 From the laptop, over the VPN: connect with the desktop app, take a small task to a pull request, and merge it as the owner, once in each repository. Verify author, committer, base branch and fork (AC-SKY-T3-REMOTE), also of the commits on `main` after the merge; document which way of merging keeps them
