@@ -5,10 +5,10 @@ over the VPN, starts with a dry run and needs the owner's approval.
 
 ## 1. Capability groups, first pull request [LOCAL]
 
-- [ ] 1.1 Split `ansible/site.yml` into three plays (decision 1), without the `agent_host` role yet, and add `agent_hosts` to `hosts.example.yml` as a comment. Verify with `--list-tasks` that the tasks and their order for a host in `moonlight_clients` are the same as before the split
-- [ ] 1.2 Add an offline test, called by `scripts/validate.sh`, that lists hosts and tasks for a gaming-only, an agents-only and a combined inventory. Verify that it fails when a gaming role is added to the wrong play
-- [ ] 1.3 Add AC-SKY-GROUPS, AC-SKY-PROFILE, AC-SKY-AGENT-USER, AC-SKY-EGRESS and AC-SKY-SSH-KEYS to `docs/implementation-plan.md`, marked [LOCAL] or [HW]. Verify that each ID in this change's specs is there
-- [ ] 1.4 Run `scripts/validate.sh`; verify that it ends with `All local checks passed.`
+- [x] 1.1 Split `ansible/site.yml` into the base play for both groups and the gaming play (decision 1; the third play comes with its role in 3.1), and mention `agent_hosts` in a comment in `hosts.example.yml`. Verify with `--list-tasks` that the tasks and their order for a host in `moonlight_clients` are the same as before the split
+- [x] 1.2 Add an offline test, called by `scripts/validate.sh`, that lists hosts and tasks for a gaming-only, an agents-only and a combined inventory. Verify that it fails when a gaming role is added to the wrong play
+- [x] 1.3 Add AC-SKY-GROUPS, AC-SKY-PROFILE, AC-SKY-AGENT-USER, AC-SKY-EGRESS and AC-SKY-SSH-KEYS to `docs/implementation-plan.md`, marked [LOCAL] or [HW]. Verify that each ID in this change's specs is there
+- [x] 1.4 Run `scripts/validate.sh`; verify that it ends with `All local checks passed.`
 
 ## 2. SSH and security updates in `base` [LOCAL]
 
@@ -19,7 +19,7 @@ over the VPN, starts with a dry run and needs the owner's approval.
 
 ## 3. Role `agent_host` [LOCAL]
 
-- [ ] 3.1 Create the role with its account, workspace, authorised keys, `AllowUsers` drop-in and lingering (decision 7), and `group_vars/agent_hosts.yml`. Verify in the render test that the account has no supplementary group and that a user ID already in use is refused
+- [ ] 3.1 Create the role and its play with its account, workspace, authorised keys, `AllowUsers` drop-in and lingering (decision 7), and `group_vars/agent_hosts.yml`. Verify in the render test that the account has no supplementary group and that a user ID already in use is refused
 - [ ] 3.2 Add the nftables table, its unit and the drop-in that ties the user manager to it (decisions 4 and 5). Verify the rendered rules in the render test: both user ID ranges, DNS servers, exceptions, all IPv6, no "established" rule
 - [ ] 3.3 Add the slice limits (decision 6). Verify the rendered drop-in
 - [ ] 3.4 Let the address check in `scripts/validate.sh` accept whole reserved blocks only (decision 9). Verify with a test that a private host address, a smaller subnet and a block without its prefix still fail
