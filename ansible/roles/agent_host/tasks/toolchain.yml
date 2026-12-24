@@ -1,0 +1,144 @@
+---
+# Tools for the agent user (docs/agent-host.md#tools). Runs last: the account and its network rules exist.
+- name: Install Debian's tools and the container engine
+  ansible.builtin.apt:
+    name: "{{ agent_host_tool_packages }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+  register: agent_host_tools
+
+# Containers belong to the agent user. Masked, so that no connection can start an engine as root.
+- name: Mask root's container services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    masked: true
+    state: stopped
+  loop:
+    - podman.socket
+    - podman.service
+    - netavark-dhcp-proxy.socket
+    - netavark-dhcp-proxy.service
+    - netavark-firewalld-reload.service
+  when: not (ansible_check_mode and agent_host_tools is changed)
+
+# --- aqua: reads the pins of a repository, or the default set, and checks every download -------------
+- name: Create the directories for aqua
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/skylab/aqua
+    - "{{ agent_host_aqua_dir }}"
+  register: agent_host_aqua_dirs
+
+- name: Download aqua
+  ansible.builtin.get_url:
+    url: "https://github.com/aquaproj/aqua/releases/download/v{{ agent_host_aqua_version }}/aqua_linux_{{ agent_host_aqua_arch }}.tar.gz"
+    dest: "{{ agent_host_aqua_dir }}/aqua.tar.gz"
+    checksum: "sha256:{{ agent_host_aqua_checksums[agent_host_aqua_arch] }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not (ansible_check_mode and agent_host_aqua_dirs is changed)
+
+- name: Unpack aqua
+  ansible.builtin.unarchive:
+    src: "{{ agent_host_aqua_dir }}/aqua.tar.gz"
+    dest: "{{ agent_host_aqua_dir }}"
+    remote_src: true
+    include: [aqua]
+    owner: root
+    group: root
+    mode: "0755"
+  when: not (ansible_check_mode and agent_host_aqua_dirs is changed)
+
+- name: Put aqua on the path
+  ansible.builtin.file:
+    src: "{{ agent_host_aqua_dir }}/aqua"
+    dest: /usr/local/bin/aqua
+    state: link
+  when: not (ansible_check_mode and agent_host_aqua_dirs is changed)
+
+- name: Install the default set of tools and its checksums
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/skylab/aqua/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [aqua.yaml, aqua-checksums.json]
+
+# --- Environment -----------------------------------------------------------------------------------------
+- name: Create the directory for the environment file
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "0755"
+  loop:
+    - "{{ agent_host_home }}/.config"
+    - "{{ agent_host_home }}/.config/environment.d"
+
+- name: Set the environment of the agent user's services
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (Skylab). Read by systemd for services and by ~/.bashrc for shells.
+      {% for name, value in agent_host_environment.items() %}
+      {{ name }}={{ value }}
+      {% endfor %}
+    dest: "{{ agent_host_home }}/.config/environment.d/50-skylab.conf"
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "0644"
+  notify: Reload the agent user's systemd
+
+# At the top: Debian's file stops early for commands over SSH.
+- name: Set the same environment in shells
+  ansible.builtin.lineinfile:
+    path: "{{ agent_host_home }}/.bashrc"
+    regexp: environment\.d/50-skylab\.conf
+    line: set -a; . ~/.config/environment.d/50-skylab.conf; set +a
+    insertbefore: BOF
+    create: true
+    owner: "{{ agent_host_user }}"
+    group: "{{ agent_host_user }}"
+    mode: "0644"
+
+- name: Apply the environment before the tools are installed
+  ansible.builtin.meta: flush_handlers
+
+# --- As the agent user, so the downloads pass its network rules --------------------------------------------
+- name: Install the tools in the agent user's home
+  become: true
+  become_user: "{{ agent_host_user }}"
+  environment: "{{ agent_host_environment | combine({'XDG_RUNTIME_DIR': '/run/user/' ~ agent_host_uid}) }}"
+  when: not (ansible_check_mode and (agent_host_aqua_dirs is changed or agent_host_tools is changed))
+  block:
+    # Silent when everything is there. Without a time limit a stalled download holds up the run.
+    - name: Install the default set of tools
+      ansible.builtin.command:
+        cmd: timeout 15m aqua install --all
+        chdir: "{{ agent_host_home }}"
+      register: agent_host_aqua_install
+      changed_when: agent_host_aqua_install.stderr | length > 0
+
+    - name: Install OpenSpec
+      community.general.npm:
+        name: "@fission-ai/openspec"
+        version: "{{ agent_host_openspec_version }}"
+        global: true
+        ignore_scripts: true
+
+    - name: Start the agent user's container engine on demand
+      ansible.builtin.systemd_service:
+        name: podman.socket
+        scope: user
+        enabled: true
+        state: started

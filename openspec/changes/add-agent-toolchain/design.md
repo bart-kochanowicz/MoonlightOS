@@ -60,7 +60,8 @@ the agent user, so the existing rules apply without a change.
   it, and the homelab's tests then skip themselves silently.
 - Rejected: Docker's own packages. They need another package source and bring a daemon of root that then has to
   be switched off. Docker in rootless mode has the same user ID behaviour as Podman.
-- Podman's socket for root is masked, so that no container service of root can be started by a connection.
+- Podman's services for root are masked, so that no container service of root can be started by a connection.
+  So is `netavark-firewalld-reload`, which Debian's package starts as root and which only serves firewalld.
 - Accepted limit: `kind` clusters are not a goal. Their support for rootless Podman is experimental.
 
 ### 2. `aqua` pins the tools

@@ -15,3 +15,13 @@
 - name: Apply the agent limits
   ansible.builtin.command: systemd-run --quiet --collect --wait --slice=user-{{ agent_host_uid }}.slice /bin/true
   changed_when: true
+
+# Running services keep their environment until they are restarted.
+- name: Reload the agent user's systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    scope: user
+  become: true
+  become_user: "{{ agent_host_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ agent_host_uid }}"

@@ -27,3 +27,28 @@ agent_host_packages:
   - nftables
   - systemd-container # machinectl shell: a proper user session for the agent user
   - dbus-user-session # systemd --user services
+
+# --- Tools ----------------------------------------------------------------------------
+# Debian's packages get security updates by themselves. No Docker daemon: docker-cli talks to Podman.
+agent_host_tool_packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - make
+  - sqlite3
+  - yamllint
+  - podman
+  - uidmap
+  - crun
+  - netavark
+  - aardvark-dns
+  - passt
+  - docker-cli
+# aqua itself. Node.js, pnpm and the others are pinned in files/aqua.yaml.
+agent_host_aqua_version: "2.66.7"
+agent_host_aqua_checksums:
+  amd64: 3b0b97bf537eb3d538687b9817af1c58bed8d7ccbf61bf97d5ab62884185aef4
+  arm64: cdc2dafc131a7166d900597116b93be5602a57772e87708fada24dace6682b61 # rehearsals only
+# The version .github/workflows/validate.yml uses.
+agent_host_openspec_version: 2.0.0

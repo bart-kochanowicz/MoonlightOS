@@ -163,3 +163,6 @@
     name: "user@{{ agent_host_uid }}.service"
     state: started
   when: not (ansible_check_mode and agent_host_egress_unit is changed)
+
+- name: Install the tools
+  ansible.builtin.import_tasks: toolchain.yml
