@@ -3,8 +3,8 @@
 ## Why
 
 The agent account has a boundary and tools, but no agent. This change puts T3 Code and the agents into it, so that
-work can be started and followed from the laptop while the laptop itself sleeps. Agents need to open pull requests,
-and the owner decided on 2026-12-24 that they must not commit from the owner's GitHub account.
+work can be started and followed from the laptop while the laptop itself sleeps. Agents need to open pull requests.
+The owner decided on 2026-12-24 that they must not use the owner's GitHub account.
 
 ## What Changes
 
@@ -14,7 +14,8 @@ and the owner decided on 2026-12-24 that they must not commit from the owner's G
 - **Claude Code, Codex and OpenCode** at pinned versions, next to the tools that `aqua` already installs.
 - **A GitHub account of their own for agents, without write access to the owner's repositories.** They push to
   forks and open pull requests from there. GitHub refuses a merge or a push by them, whatever the branch rules say.
-- **Git identity from the private inventory.** Without it, Git refuses to commit instead of inventing an author.
+- **The owner as author, the agents' account as committer.** Both names come from the private inventory;
+  without them Git refuses to commit.
 - **Instructions** for the sign-ins, connecting the laptop, updating, going back, and removing it all.
 
 Phase: S4 of `docs/roadmap.md`.

@@ -3,11 +3,11 @@
 ## 1. Agents' programs and identity [LOCAL]
 
 - [ ] 1.1 Add Claude Code, Codex and OpenCode 2 to `ansible/roles/agent_host/files/aqua.yaml` with checksums, and turn off their own updaters in the account's environment. Verify with `ansible/tests/test-agent-tools.py`
-- [ ] 1.2 Add `agent_host_git_name` and `agent_host_git_email` (empty by default) and a Git configuration of the account that refuses to commit without them. Verify with a render test for both cases, and that an e-mail without a name fails the validation
+- [ ] 1.2 Add name and e-mail of author and committer as variables of `agent_host` (empty by default) and a Git configuration of the account that refuses to commit without them. Verify with a render test for both cases, and that an incomplete set fails the validation
 
 ## 2. Role `t3code` [LOCAL]
 
-- [ ] 2.1 Create the role with version and checksum in its defaults, the verified download, the policy, `service.env` and the service installation as in `design.md`, decision 4; add it to `site.yml` after `agent_host`. Verify with `ansible-lint` and the syntax check
+- [ ] 2.1 Create the role with version and checksum in its defaults, the verified download, the policy, `service.env` and the service installation as in `design.md`, decision 5; add it to `site.yml` after `agent_host`. Verify with `ansible-lint` and the syntax check
 - [ ] 2.2 Policy: T3 Connect, telemetry and automatic updates of the agents' programs off; checked before it is written; a change prints the restart command and restarts nothing
 - [ ] 2.3 Tests: the service listens on loopback, the version has a checksum, the policy holds the three settings, and only `agent_hosts` get the role (`test-profiles.py`)
 
@@ -30,7 +30,7 @@
 - [ ] 5.1 Dry run with `--diff`, then `--tags agent_host,t3code`, then a full run. Verify `changed=0 failed=0` on the last (AC-ANSIBLE-IDEMPOTENT) and that the kiosk did not restart
 - [ ] 5.2 With the owner: create the agents' GitHub account, set the identity in the private inventory, sign in to GitHub, Claude and Codex
 - [ ] 5.3 Clone both repositories with forks. Verify that a push to and a merge in the owner's repositories are refused, and that no credential of the owner's account is in the account (AC-SKY-AGENT-GITHUB)
-- [ ] 5.4 From the laptop, over the VPN: connect with the desktop app, take a small task to a pull request, and merge it as the owner. Verify author, base branch and fork (AC-SKY-T3-REMOTE)
+- [ ] 5.4 From the laptop, over the VPN: connect with the desktop app, take a small task to a pull request, and merge it as the owner, once in each repository. Verify author, committer, base branch and fork (AC-SKY-T3-REMOTE), also of the commits on `main` after the merge; document which way of merging keeps them
 - [ ] 5.5 Start a long task and disconnect the laptop. Verify that it ends and its result is there (part of AC-SKY-T3-PERSIST)
 - [ ] 5.6 Record the memory of T3 Code idle and with one and two agents, for S5
 - [ ] 5.7 At the next release of T3 Code: save the data, update, verify threads and settings, and that the playbook reports `changed=0` (AC-SKY-T3-UPDATE)

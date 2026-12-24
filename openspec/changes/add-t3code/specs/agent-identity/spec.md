@@ -13,7 +13,7 @@ SHALL be on the machine in reach of the agent user. [HW] (AC-SKY-AGENT-GITHUB)
 
 #### Scenario: Pull request of an agent
 - **WHEN** an agent opens a pull request
-- **THEN** GitHub shows the agents' account as its author, and as the author of its commits
+- **THEN** GitHub shows the agents' account as the author of the pull request
 
 ### Requirement: Merging stays with the owner
 The agents' account SHALL have no write access to the owner's repositories. It SHALL propose changes through pull
@@ -31,17 +31,22 @@ requests from its own forks. [HW] (AC-SKY-AGENT-GITHUB)
 - **WHEN** a pull request of an agent changes a workflow file
 - **THEN** its run has no access to the secrets of the owner's repository
 
-### Requirement: No invented author
-Git's name and e-mail for agents SHALL come from the private inventory. Without them, Git SHALL refuse to commit for the
-agent user. The repository SHALL NOT contain the real values. [LOCAL]
+### Requirement: Owner as author, agents as committer
+Commits of the agent user SHALL name the owner as author and the agents' account as committer. Both SHALL come from the
+private inventory. Without them, Git SHALL refuse to commit for the agent user. The repository SHALL NOT contain the
+real values. [LOCAL] for the configuration, [HW] for the commits on `main` (AC-SKY-AGENT-GITHUB)
 
 #### Scenario: Identity missing
 - **WHEN** the inventory sets no identity and an agent commits
 - **THEN** Git stops with an error, and no commit is made
 
-#### Scenario: Owner's identity
-- **WHEN** an agent commits in a clone made as documented
-- **THEN** author and committer are the agents' account
+#### Scenario: Commit of an agent
+- **WHEN** an agent commits, or rebases its commits
+- **THEN** the owner is the author and the agents' account is the committer
+
+#### Scenario: Merged work
+- **WHEN** the owner merges a pull request of an agent in the documented way
+- **THEN** the owner is the author of the commits on `main`
 
 ### Requirement: New work starts from the owner's current state
 In a clone made as documented, new branches SHALL start from the owner's repository, and a push without a named remote

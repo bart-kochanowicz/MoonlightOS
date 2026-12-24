@@ -59,7 +59,29 @@ T3 Code starts new worktrees from `origin` *(its default setting)*, and it reads
 *(its source at the tag)*. With GitHub's usual names, `origin` for the fork, new work would start from a fork that falls
 behind. Whether T3 Code's own button for pull requests handles this is checked [HW]; `gh pr create` is the fallback.
 
-### 3. One sign-in for GitHub, over HTTPS
+### 3. The owner is the author, the agents' account is the committer
+
+What a push may do depends on the login, not on the names in a commit. So the two are set separately:
+
+| | Account |
+| --- | --- |
+| Sign-in, push, pull request | agents |
+| Committer of a commit | agents |
+| Author of a commit | owner |
+
+The owner is responsible for what is merged and stays the author in the history, as today. The committer, the pull
+request and the agent's `Co-Authored-By` line show who made the commit. Git has separate settings for author and
+committer, and a rebase keeps them *(tried)*. The addresses are GitHub's `noreply` ones, because both repositories are
+public.
+
+- **The way of merging matters.** *Create a merge commit* and *Rebase and merge* should keep the author. *Squash and
+  merge*, which the homelab uses today, makes a new commit, and GitHub's documentation does not say who becomes its
+  author. The homelab requires a linear history, so *Rebase and merge* is the alternative there. The first pull request
+  in each repository shows the result [HW].
+- Rejected: the agents' account as author and the owner in a `Co-authored-by` line. It depends on every agent writing
+  the line every time.
+
+### 4. One sign-in for GitHub, over HTTPS
 
 `gh auth login` with a code that is entered on the laptop, then `gh auth setup-git`. One credential serves Git and the
 API and is revoked in one place. The token has wide scopes, but the account owns nothing except forks. A fine-grained
@@ -67,7 +89,7 @@ token does not help: it reaches only repositories of its own account, so it coul
 
 - Rejected: an additional SSH key. A second credential with no gain.
 
-### 4. T3 Code by its own service, first installation by Ansible
+### 5. T3 Code by its own service, first installation by Ansible
 
 The new role `t3code` runs after `agent_host`, which it needs.
 
@@ -85,10 +107,10 @@ from the account's environment, and answers through a port forward but not at th
 - T3 Code updates itself afterwards, from the laptop or with `t3 update`. The laptop's app and the server have to
   match, and T3 Code owns the database that an update changes.
 
-### 5. A policy that agents cannot change
+### 6. A policy that agents cannot change
 
 T3 Code reads `/etc/t3code/policy.json`, which only root can write. It turns off T3 Connect, telemetry, and the automatic
-update of the agents' programs, which are pinned (decision 7).
+update of the agents' programs, which are pinned (decision 8).
 
 - *(Tried:* a policy that allows only clients on the machine also refuses the pairing codes needed over SSH. So that
   limit is not set; the loopback address and the network rules keep other devices out.*)*
@@ -96,12 +118,12 @@ update of the agents' programs, which are pinned (decision 7).
 - A changed policy needs a restart, which interrupts agents. The role prints the command and leaves the moment to the
   operator.
 
-### 6. Connecting from the laptop
+### 7. Connecting from the laptop
 
 The desktop app has a connection type SSH: it logs in as the agent user, finds the running service, and forwards the
 port itself. A manual `ssh -L` with a browser is the documented alternative. Both use the key that is in the inventory.
 
-### 7. Claude Code, Codex and OpenCode through `aqua`
+### 8. Claude Code, Codex and OpenCode through `aqua`
 
 All three are in `aqua`'s registry, so they get the same pins, checksums and script as the other tools. Their own
 updaters are turned off. OpenCode is version 2; T3 Code supports version 1 only in part.
@@ -112,7 +134,7 @@ updaters are turned off. OpenCode is version 2; T3 Code supports version 1 only 
 - Rejected: letting them update themselves. It saves small pull requests, but programs that hold the logins would then
   change without a check.
 
-### 8. Permission mode
+### 9. Permission mode
 
 T3 Code's default is full access: agents do not ask before each command. That stays. The account, the network rules and
 the missing rights on GitHub are the boundary, and tasks that wait for a click do not run while the laptop sleeps.
@@ -143,6 +165,6 @@ Rollback: `t3 uninstall` keeps the data; deleting `~/.t3` removes it. Revoke the
 ## Open Questions
 
 - **Agents on the laptop.** They commit from the owner's account today, this change included. The same account and forks
-  can be used there, as a second login that T3 Code selects for each project. Proposed: decide after the first weeks
-  with Skylab, because the work is meant to move there.
+  can be used there, as a second login that T3 Code selects for each project, again with the owner as author. Proposed: decide
+  after the first weeks with Skylab, because the work is meant to move there.
 - **OpenCode** needs a model provider of its own. It is installed, and signed in only if the owner wants it.
